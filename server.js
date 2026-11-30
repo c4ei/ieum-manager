@@ -18,6 +18,7 @@ import {jwtAdmin,jwtUser} from './lib/admin-auth.js';
 import {ACCRUAL_DAILY_CAP_WEI,buildAccrualGrant,buildIncidentEvent,incidentConfirmation,kstDate} from './lib/accrual.js';
 import {createTrialMailer,createVerificationToken,emailDigest,normalizeEmail,validEmail,verificationDigest} from './lib/trial-email.js';
 import {buildNameTx,lookupName,namesContract,normalizeName,ownedNames,priceTable,reverseName} from './lib/names.js';
+import {questProgress} from './lib/learn.js';
 const namesCache=new Map();async function cachedNames(key,load){const hit=namesCache.get(key);if(hit&&hit.at>Date.now()-15000)return hit.value;const value=await load();if(namesCache.size>2000)namesCache.clear();namesCache.set(key,{at:Date.now(),value});return value;}
 
 const root = new URL('.', import.meta.url).pathname;
@@ -437,6 +438,26 @@ async function confirmCheckins(identity){
   for(const row of rows){try{const receipt=(await rpc(voucherRpcUrl,'eth_getTransactionReceipt',[row.payout_hash])).result;if(receipt)await query("UPDATE ieum_accrual_checkins SET status='confirmed',updated_at=now() WHERE id=$1",[row.id]);}catch{}}
 }
 
+async function learnApi(req,res,url){
+  if(req.method!=='GET'||url.pathname!=='/api/learn/progress')return json(res,404,{error:'Not found'});
+  const address=String(url.searchParams.get('address')||'').trim();
+  if(!validAddress(address))return json(res,400,{error:'0x로 시작하는 올바른 지갑 주소를 입력하세요.'});
+  const target=address.toLowerCase(),contract=namesContract();
+  const data=await cachedNames(`learn:${target}`,async()=>{
+    const pick=r=>r.status==='fulfilled'?r.value:null;
+    const [bal,nonce,checkins,guilds,names,primary,accrual]=(await Promise.allSettled([
+      rpc(voucherRpcUrl,'eth_getBalance',[target,'latest']).then(r=>r.result),
+      rpc(voucherRpcUrl,'eth_getTransactionCount',[target,'latest']).then(r=>Number(r.result)),
+      query("SELECT count(*)::int n FROM ieum_accrual_checkins WHERE lower(address)=$1 AND status IN ('sent','confirmed')",[target]).then(r=>r.rows[0].n),
+      query('SELECT count(*)::int n FROM guild_members WHERE lower(wallet)=$1',[target]).then(r=>r.rows[0].n),
+      contract?ownedNames(voucherRpcUrl,contract,target).then(x=>x.length):0,
+      contract?reverseName(voucherRpcUrl,contract,target):null,
+      rpc(voucherRpcUrl,'ieum_accrualStatus',[target]).then(r=>r.result),
+    ])).map(pick);
+    return {address:target,primaryName:primary,...questProgress({address:target,balanceWei:bal,nonce,checkins,guilds,names,primaryName:primary,bonded:accrual?.bonded})};
+  });
+  return json(res,200,data);
+}
 async function namesApi(req,res,url){
   if(req.method!=='GET')return json(res,405,{error:'GET만 지원합니다.'});
   const contract=namesContract();if(!contract||!voucherRpcUrl)return json(res,200,{enabled:false});
@@ -739,6 +760,7 @@ async function handleRequest(req,res){
   if(url.pathname==='/api/session')return json(res,200,{admin:Boolean(aahAdmin(req))});
   if(url.pathname.startsWith('/api/guilds')){try{return await guildApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
   if(url.pathname.startsWith('/api/names/'))return await namesApi(req,res,url);
+  if(url.pathname.startsWith('/api/learn/'))return await learnApi(req,res,url);
   if(url.pathname==='/rpc')return await publicRpc(req,res);
   if(url.pathname.startsWith('/api/rewards/')){try{return await rewardApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
   if(url.pathname==='/api/purchases'){try{return await purchaseApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
@@ -754,7 +776,7 @@ async function handleRequest(req,res){
   }
   const pathname = new URL(req.url, 'http://localhost').pathname;
   const detailRoutes=new Set(['/nodes','/validators','/accounts','/transactions','/explorer']);const entityRoute=/^\/(?:tx|address|block)\/[^/]+$/;const adminRoutes=/^\/admin(?:\/dashboard|\/rpc|\/waf|\/blocked|\/audit|\/peers|\/rewards)?$/;
-  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
+  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
   const safe=normalize(requested).replace(/^(\.\.(\/|\\|$))+/,''); const path=join(root,'public',safe);
   try{let body=await readFile(path);const contentType=mime[extname(path)]||'application/octet-stream';if(contentType.startsWith('text/html')&&/^\/trial\/[A-F0-9]{12}$/.test(pathname)){const campaign=(await query('SELECT * FROM ieum_trial_campaigns WHERE public_id=$1',[pathname.slice(-12)])).rows[0];let html=body.toString('utf8'),metadata=campaign?trialMetadata(campaign):'<meta name="robots" content="noindex,nofollow">';html=html.replace('</head>',`${metadata}</head>`);if(campaign)html=html.replace('<title>IEUM 첫 체험</title>',`<title>${escapeMeta(campaign.name)} · ${escapeMeta(formatVoucherAmount(campaign.reward_wei))} IEUM 첫 체험</title>`);body=Buffer.from(html);}if(contentType.startsWith('text/html')&&pathname.startsWith('/admin/')){let html=body.toString('utf8');if(!html.includes('/admin-nav.css'))html=html.replace('</head>','<link rel="stylesheet" href="/admin-nav.css?v=10014"></head>');if(!html.includes('/admin-nav.js'))html=html.replace('</body>','<script src="/admin-nav.js?v=10014"></script></body>');body=Buffer.from(html);}res.writeHead(200,{'content-type':contentType,'cache-control':'public, max-age=300'});res.end(body);}
   catch{res.writeHead(404);res.end('Not found');}
