@@ -1,4 +1,9 @@
-# IEUM Manager 1.0.0.21
+# IEUM Manager 1.0.0.22
+
+관리 정책 파일이 전원 차단 등으로 비었을 때 서버가 반복 종료되던 문제의 수정과 복구 방법은
+[`docs/VERSION_1.0.0.22_POLICY_DURABILITY.md`](docs/VERSION_1.0.0.22_POLICY_DURABILITY.md)를 참고하세요.
+
+## 이전 1.0.0.21
 
 출석 진행 막대의 작은 적립 표시 개선과 사고 대응 호스트 에이전트 설치 순서는
 [`docs/VERSION_1.0.0.21_PROGRESS_AGENT.md`](docs/VERSION_1.0.0.21_PROGRESS_AGENT.md)를 참고하세요.

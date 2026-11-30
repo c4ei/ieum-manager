@@ -671,7 +671,12 @@ async function snapshot() {
 }
 
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.xml':'application/xml; charset=utf-8','.txt':'text/plain; charset=utf-8'};
-export const server=http.createServer(async(req,res)=>{
+export const server=http.createServer((req,res)=>handleRequest(req,res).catch(error=>{
+  // 요청 하나의 예기치 못한 오류로 Manager 전체가 죽지 않게 막습니다.
+  console.error(`요청 처리 오류 ${req.method} ${String(req.url).slice(0,200)}: ${error?.stack||error}`);
+  if(!res.headersSent)json(res,500,{error:'일시적인 서버 오류입니다. 잠시 후 다시 시도하세요.'});else res.end();
+}));
+async function handleRequest(req,res){
   res.setHeader('x-content-type-options','nosniff'); res.setHeader('referrer-policy','no-referrer');
   res.setHeader('x-frame-options','DENY');res.setHeader('permissions-policy','camera=(), microphone=(), geolocation=()');
   res.setHeader('cross-origin-resource-policy','same-origin');
@@ -702,7 +707,7 @@ export const server=http.createServer(async(req,res)=>{
   const safe=normalize(requested).replace(/^(\.\.(\/|\\|$))+/,''); const path=join(root,'public',safe);
   try{let body=await readFile(path);const contentType=mime[extname(path)]||'application/octet-stream';if(contentType.startsWith('text/html')&&/^\/trial\/[A-F0-9]{12}$/.test(pathname)){const campaign=(await query('SELECT * FROM ieum_trial_campaigns WHERE public_id=$1',[pathname.slice(-12)])).rows[0];let html=body.toString('utf8'),metadata=campaign?trialMetadata(campaign):'<meta name="robots" content="noindex,nofollow">';html=html.replace('</head>',`${metadata}</head>`);if(campaign)html=html.replace('<title>IEUM 첫 체험</title>',`<title>${escapeMeta(campaign.name)} · ${escapeMeta(formatVoucherAmount(campaign.reward_wei))} IEUM 첫 체험</title>`);body=Buffer.from(html);}if(contentType.startsWith('text/html')&&pathname.startsWith('/admin/')){let html=body.toString('utf8');if(!html.includes('/admin-nav.css'))html=html.replace('</head>','<link rel="stylesheet" href="/admin-nav.css?v=10014"></head>');if(!html.includes('/admin-nav.js'))html=html.replace('</body>','<script src="/admin-nav.js?v=10014"></script></body>');body=Buffer.from(html);}res.writeHead(200,{'content-type':contentType,'cache-control':'public, max-age=300'});res.end(body);}
   catch{res.writeHead(404);res.end('Not found');}
-});
+}
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   readFile(join(root,'db/migrate-1.0.0.19.sql'),'utf8').then(sql=>query(sql)).then(()=>console.log('DB 1.0.0.19 스키마 확인 완료')).catch(error=>console.error(`DB 1.0.0.19 스키마 적용 실패: ${error.message}`));
