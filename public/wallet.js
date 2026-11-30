@@ -198,10 +198,11 @@ async function buyName(){
 }
 async function setPrimary(name){
   touch();say('n-msg','대표 이름으로 정하는 중…');
-  try{const d=await api(`/api/names/tx?action=setPrimary&name=${encodeURIComponent(name)}`);if(await signAndSend(d.tx,'n-msg')){say('my-name',`${name}.ieum`);loadMine();}}
+  try{const d=await api(`/api/names/tx?action=setPrimary&name=${encodeURIComponent(name)}`);if(await signAndSend(d.tx,'n-msg')){say('my-name',`${name}.ieum`);loadMine(`${name}.ieum`);}}
   catch(e){say('n-msg',e.shortMessage||e.message);}
 }
-async function loadMine(){
+// 서버 조회는 15초 캐시라 방금 바꾼 대표 이름은 primary로 직접 넘긴다.
+async function loadMine(primary){
   if(!wallet)return;const box=$('n-mine');
   try{
     const [owned,rev]=await Promise.all([api(`/api/names/owned?address=${wallet.address}`),api(`/api/names/reverse?address=${wallet.address}`)]);
@@ -212,7 +213,7 @@ async function loadMine(){
       const t=document.createElement('b');t.textContent=n.fullName;row.append(t);
       const exp=n.expiresAt?new Date(Number(n.expiresAt)>1e12?Number(n.expiresAt):Number.isFinite(Number(n.expiresAt))?Number(n.expiresAt)*1000:n.expiresAt):null;
       if(exp&&!Number.isNaN(exp.getTime())){const s=document.createElement('span');s.className='muted';s.textContent=` · ${exp.toLocaleDateString('ko-KR')}까지`;row.append(s);}
-      if(rev.name===n.fullName){const b=document.createElement('span');b.className='badge';b.textContent='대표';row.append(b);}
+      if((primary||rev.name)===n.fullName){const b=document.createElement('span');b.className='badge';b.textContent='대표';row.append(b);}
       else{const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent='대표 이름으로';b.onclick=()=>setPrimary(n.name);row.append(' ',b);}
       box.append(row);
     }
