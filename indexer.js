@@ -5,12 +5,14 @@ import {rpc,hexToBigInt,toNumber} from './lib/rpc.js';
 import {selectIndexingQuorum} from './lib/quorum.js';
 import {applyPolicy,loadPolicy} from './lib/admin-policy.js';
 import {actualTransactionFee} from './lib/transaction-fee.js';
+import {NODE_STATUS_MS,diffBalances,isDue,shouldRefreshBalances} from './lib/indexer-sync.js';
 
 const root = new URL('.', import.meta.url).pathname;
 const config = JSON.parse(await readFile(process.env.IEUM_MANAGER_CONFIG || join(root,'config.json'),'utf8'));
 const interval = Number(process.env.INDEX_INTERVAL_MS || 3000);
 const confirmations = Number(process.env.INDEX_CONFIRMATIONS || 0);
 let stopping = false;
+const balanceCache = new Map(); let lastTip = null, lastBalanceAt = 0, lastNodesAt = 0;
 
 async function indexingQuorum() {
   const policy=await loadPolicy();const eligibleNodes=applyPolicy(config.nodes,policy).filter(node=>!node.admin.blocked);
@@ -61,14 +63,22 @@ async function indexBlock(url, height) {
 }
 
 async function refreshBalances(url) {
-  let offset=0; const limit=1000;
+  let offset=0; const limit=1000, changed=[];
   while (true) {
     const page=(await rpc(url,'ieum_addressBalances',[offset,limit],15000)).result;
-    for (const item of page.accounts||[]) await query(`INSERT INTO address_balances(address,balance,locked,updated_at) VALUES($1,$2,$3,now())
-      ON CONFLICT(address) DO UPDATE SET balance=EXCLUDED.balance,locked=EXCLUDED.locked,updated_at=now()`,[item.address,String(item.balance),Boolean(item.locked)]);
+    changed.push(...diffBalances(balanceCache,page.accounts||[]));
     offset += (page.accounts||[]).length;
     if (!page.accounts?.length || offset>=Number(page.total)) break;
   }
+  // 바뀐 주소만 1000건 단위로 묶어서 한 번에 기록합니다.
+  for (let i=0;i<changed.length;i+=1000) {
+    const chunk=changed.slice(i,i+1000);
+    await query(`INSERT INTO address_balances(address,balance,locked,updated_at)
+      SELECT a,b::numeric,l,now() FROM unnest($1::text[],$2::text[],$3::boolean[]) AS t(a,b,l)
+      ON CONFLICT(address) DO UPDATE SET balance=EXCLUDED.balance,locked=EXCLUDED.locked,updated_at=now()`,
+      [chunk.map(x=>x.address),chunk.map(x=>x.balance),chunk.map(x=>x.locked)]);
+  }
+  return changed.length;
 }
 
 async function repairLegacyTransactionFees(url) {
@@ -98,6 +108,7 @@ async function ensureChainIdentity(url, tip) {
       await client.query("DELETE FROM explorer_state WHERE key='last_height'");
       await client.query('COMMIT');
       console.warn(new Date().toISOString(),'chain reset detected; explorer index cleared');
+      balanceCache.clear();
     } catch (error) { await client.query('ROLLBACK'); throw error; } finally { client.release(); }
   }
   await query(`INSERT INTO explorer_state(key,value) VALUES('genesis_hash',$1)
@@ -106,7 +117,20 @@ async function ensureChainIdentity(url, tip) {
 
 async function cycle() {
   const quorum=await indexingQuorum(); const url=quorum[0].node.rpcUrl; const tip=quorum[0].finalized.height-confirmations;
+  const now=Date.now();
+  if (isDue(lastNodesAt,now,NODE_STATUS_MS)) { lastNodesAt=now; await refreshNodes(); }
+  if (!shouldRefreshBalances({tip,lastTip,lastRefreshAt:lastBalanceAt,now})) return;
   await ensureChainIdentity(url,tip);
+  const state=await query("SELECT value FROM explorer_state WHERE key='last_height'");
+  let next=state.rows.length?Number(state.rows[0].value)+1:0;
+  const hadNewBlocks=next<=tip;
+  while (next<=tip && !stopping) { await indexBlock(url,next++); }
+  if (hadNewBlocks || lastTip===null) await repairLegacyTransactionFees(url);
+  await refreshBalances(url);
+  lastTip=tip; lastBalanceAt=now;
+}
+
+async function refreshNodes() {
   await query('UPDATE discovered_nodes SET online=false WHERE source_node_id IS NOT NULL');
   for (const node of config.nodes) {
     try {
@@ -124,11 +148,6 @@ async function cycle() {
       } catch {}
     } catch { await query('UPDATE discovered_nodes SET online=false WHERE node_id=$1',[node.id]); }
   }
-  const state=await query("SELECT value FROM explorer_state WHERE key='last_height'");
-  let next=state.rows.length?Number(state.rows[0].value)+1:0;
-  while (next<=tip && !stopping) { await indexBlock(url,next++); }
-  await repairLegacyTransactionFees(url);
-  await refreshBalances(url);
 }
 
 process.on('SIGTERM',()=>{stopping=true}); process.on('SIGINT',()=>{stopping=true});

@@ -1,7 +1,7 @@
-# IEUM Manager 1.0.0.22
+# IEUM Manager 1.0.0.24
 
 관리 정책 파일이 전원 차단 등으로 비었을 때 서버가 반복 종료되던 문제의 수정과 복구 방법은
-[`docs/VERSION_1.0.0.22_POLICY_DURABILITY.md`](docs/VERSION_1.0.0.22_POLICY_DURABILITY.md)를 참고하세요.
+[`docs/VERSION_1.0.0.24_NAMES.md`](docs/VERSION_1.0.0.24_NAMES.md)를 참고하세요.
 
 ## 이전 1.0.0.21
 
