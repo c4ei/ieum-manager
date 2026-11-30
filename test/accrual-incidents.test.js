@@ -25,9 +25,11 @@ test('incident events reject unsafe input',()=>{
   assert.throws(()=>buildIncidentEvent({kind:'recover',caseId:'c',from:hacker,payments:[{address:hacker,amount:'1'}]}));
   assert.throws(()=>buildIncidentEvent({kind:'delete',caseId:'c'}));
 });
-test('payout nonce reservation covers vouchers, trials and check-ins',async()=>{
+test('payout nonce reservation covers vouchers, trials, check-ins and faucet',async()=>{
   const source=await readFile(new URL('../server.js',import.meta.url),'utf8');
-  assert.match(source,/PAYOUT_NONCE_SQL='SELECT greatest\(.*ieum_vouchers.*ieum_trial_claims.*ieum_accrual_checkins/);
+  const shared=await readFile(new URL('../lib/payout-nonce.js',import.meta.url),'utf8');
+  assert.match(source,/import \{PAYOUT_NONCE_SQL\} from '\.\/lib\/payout-nonce\.js'/);
+  assert.match(shared.replace(/\s+/g,' '),/SELECT greatest\(.*ieum_vouchers.*ieum_trial_claims.*ieum_accrual_checkins.*ieum_faucet_claims/);
   assert.doesNotMatch(source,/max\(payout_nonce\)::text AS nonce FROM ieum_vouchers WHERE/);
 });
 test('host agent only accepts known actions and keeps events in every node',async()=>{

@@ -5,8 +5,8 @@ import {readFileSync} from 'node:fs';
 import {Interface,Wallet,formatEther,getAddress,parseEther} from 'ethers';
 import {pool} from '../lib/db.js';
 import {rpc} from '../lib/rpc.js';
+import {PAYOUT_NONCE_SQL} from '../lib/payout-nonce.js';
 
-const PAYOUT_NONCE_SQL='SELECT greatest(coalesce((SELECT max(payout_nonce) FROM ieum_vouchers),-1),coalesce((SELECT max(payout_nonce) FROM ieum_trial_claims),-1),coalesce((SELECT max(payout_nonce) FROM ieum_accrual_checkins),-1))::text AS nonce';
 const RESERVED=['ieum','aah','admin','root','system','official','support','help','security','wallet','node','validator','manager','explorer','staking'];
 const args=process.argv.slice(2),opt=(k,d)=>{const i=args.indexOf(`--${k}`);return i>=0?args[i+1]:d;};
 const dryRun=args.includes('--dry-run');

@@ -4,8 +4,8 @@ import {readFile} from 'node:fs/promises';
 import {consumeDaily,dailyLimits,judge,kstDay,quarantineEntry} from '../lib/ip-limits.js';
 
 test('하루 한도 기본값과 환경변수',()=>{
-  assert.deepEqual(dailyLimits({}),{'wallet-create':5,'rpc-send':100});
-  assert.deepEqual(dailyLimits({IEUM_WALLET_CREATE_PER_IP_DAY:'2',IEUM_RPC_SEND_PER_IP_DAY:'x'}),{'wallet-create':2,'rpc-send':100});
+  assert.deepEqual(dailyLimits({}),{'wallet-create':5,'rpc-send':100,faucet:1});
+  assert.deepEqual(dailyLimits({IEUM_WALLET_CREATE_PER_IP_DAY:'2',IEUM_RPC_SEND_PER_IP_DAY:'x'}),{'wallet-create':2,'rpc-send':100,faucet:1});
 });
 
 test('한도 판정과 3배 초과 시 격리',()=>{
@@ -40,8 +40,20 @@ test('웹 지갑 서버 연결과 보안 규칙',async()=>{
 test('지갑 페이지는 키를 서버로 보내지 않는다',async()=>{
   const js=await readFile(new URL('../public/wallet.js',import.meta.url),'utf8');
   const posts=[...js.matchAll(/api\('([^']+)',\{([^}]*)\}/g)].map(m=>[m[1],m[2]]);
-  assert.deepEqual(posts,[['/api/wallet/register','address,captchaToken']]);
+  assert.deepEqual(posts,[['/api/wallet/register','address,captchaToken'],['/api/wallet/faucet','address:wallet.address,captchaToken']]);
   assert.doesNotMatch(js,/privateKey|sessionStorage/);
   const html=await readFile(new URL('../public/wallet.html',import.meta.url),'utf8');
   assert.doesNotMatch(html,/style=|<script>[^<]/);assert.match(html,/src="\/vendor\/ethers\.umd\.min\.js"/);
+});
+
+test('첫 IEUM 지급 규칙과 nonce 공유',async()=>{
+  assert.equal(dailyLimits({}).faucet,1);
+  const src=await readFile(new URL('../server.js',import.meta.url),'utf8');
+  const fn=src.slice(src.indexOf('async function claimFaucet'),src.indexOf('async function walletApi'));
+  for(const rule of [/faucetReady\(\)/,/FROM ieum_web_wallets/,/FROM ieum_faucet_claims WHERE address/,/dailyGate\(ip,'faucet'\)/,/balance>0n\|\|nonce>0/,/pg_advisory_lock\(\$1\)',\[210040006\]/,/used>=faucetDailyMax/,/PAYOUT_NONCE_SQL/,/isPayoutHash/])assert.match(fn,rule);
+  assert.match(src,/IEUM_FAUCET_ENABLED==='1'/);assert.match(src,/v<=10n\*\*19n/);
+  assert.doesNotMatch(src,/const PAYOUT_NONCE_SQL=/);
+  const {PAYOUT_NONCE_SQL}=await import('../lib/payout-nonce.js');
+  for(const t of ['ieum_vouchers','ieum_trial_claims','ieum_accrual_checkins','ieum_faucet_claims'])assert.ok(PAYOUT_NONCE_SQL.includes(t),t);
+  for(const f of ['deploy-names.mjs','admin-register-name.mjs']){const s=await readFile(new URL(`../scripts/${f}`,import.meta.url),'utf8');assert.match(s,/from '\.\.\/lib\/payout-nonce\.js'/,f);}
 });

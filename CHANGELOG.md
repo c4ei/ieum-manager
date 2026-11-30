@@ -1,5 +1,16 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.28 - 2026-11-30
+
+- 웹 지갑에서 이름 사기: 이름 확인 → 기간·가격 확인 → 서명, 내 이름 목록과 "대표 이름으로"
+- 웹 지갑 첫 IEUM 받기(`POST /api/wallet/faucet`, 기본 꺼짐 `IEUM_FAUCET_ENABLED`)
+  - 이 웹 지갑으로 등록된, 잔액·거래가 0인 주소에 한 번만
+  - 같은 IP 하루 1번(`IEUM_FAUCET_PER_IP_DAY`), 하루 총 50건(`IEUM_FAUCET_DAILY_MAX`), 한 번 2 IEUM(`IEUM_FAUCET_AMOUNT`, 최대 10)
+  - 지급 지갑 잠금(210040006)과 nonce 예약 규칙을 그대로 사용, 결과 불확실 시 `uncertain`으로 남김
+- 지급 nonce SQL을 `lib/payout-nonce.js` 하나로 모으고 첫 IEUM 지급 테이블을 포함(테이블이 없는 DB에서도 안전)
+- 웹 지갑 송금·이름 거래를 공통 서명 함수로 정리, `/learn` 첫 IEUM 퀘스트를 웹 지갑으로 연결
+- DB: `db/migrate-1.0.0.28.sql`(`ieum_faucet_claims`), 시작 시 자동 적용
+
 ## 1.0.0.27 - 2026-11-30
 
 - `/wallet` 웹 지갑: 브라우저에서 키 생성, 복구 문구 확인 퀴즈, 비밀번호 암호화(scrypt keystore) 저장, 복구 문구 가져오기

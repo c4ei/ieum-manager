@@ -20,6 +20,7 @@ import {createTrialMailer,createVerificationToken,emailDigest,normalizeEmail,val
 import {buildNameTx,lookupName,namesContract,normalizeName,ownedNames,priceTable,reverseName} from './lib/names.js';
 import {questProgress} from './lib/learn.js';
 import {consumeDaily,dailyLimits,quarantineEntry} from './lib/ip-limits.js';
+import {PAYOUT_NONCE_SQL} from './lib/payout-nonce.js';
 const namesCache=new Map();async function cachedNames(key,load){const hit=namesCache.get(key);if(hit&&hit.at>Date.now()-15000)return hit.value;const value=await load();if(namesCache.size>2000)namesCache.clear();namesCache.set(key,{at:Date.now(),value});return value;}
 
 const root = new URL('.', import.meta.url).pathname;
@@ -58,6 +59,8 @@ const voucherArchiveKey=process.env.IEUM_VOUCHER_ARCHIVE_KEY||'';
 const trialFingerprintKey=process.env.IEUM_TRIAL_FINGERPRINT_KEY||voucherArchiveKey;
 const turnstileSecret=process.env.IEUM_TURNSTILE_SECRET||'';
 const turnstileSiteKey=process.env.IEUM_TURNSTILE_SITE_KEY||'';
+const faucetEnabled=process.env.IEUM_FAUCET_ENABLED==='1',faucetDailyMax=Math.max(0,Number.parseInt(process.env.IEUM_FAUCET_DAILY_MAX||'50',10)||0);
+const faucetWei=(()=>{try{const v=parseVoucherAmount(process.env.IEUM_FAUCET_AMOUNT||'2');return v<=10n**19n?v:0n;}catch{return 0n;}})();
 const walletCaptcha=process.env.IEUM_WALLET_CAPTCHA==='1'&&Boolean(process.env.IEUM_TURNSTILE_SECRET);
 const trialMailer=createTrialMailer();
 const trialEmailVerificationMinutes=Math.min(Math.max(Number(process.env.IEUM_TRIAL_EMAIL_VERIFICATION_MINUTES)||1440,15),10080);
@@ -67,7 +70,6 @@ const checkinAccrualWei=(()=>{try{const value=BigInt(process.env.IEUM_CHECKIN_AC
 // 웹 보상(출석·미션)으로 한 주소에 넣는 하루 합계 상한(기본 0.01 IEUM). 노드 적립은 체인 한도 0.3을 따로 씁니다.
 const webAccrualDailyCapWei=(()=>{try{const value=BigInt(process.env.IEUM_WEB_ACCRUAL_DAILY_CAP_WEI??'10000000000000000');return value>0n&&value<=ACCRUAL_DAILY_CAP_WEI?value:10000000000000000n;}catch{return 10000000000000000n;}})();
 // 같은 운영 지갑을 쓰는 상품권·체험·출석 적립이 nonce를 겹치지 않게 예약합니다.
-const PAYOUT_NONCE_SQL='SELECT greatest(coalesce((SELECT max(payout_nonce) FROM ieum_vouchers),-1),coalesce((SELECT max(payout_nonce) FROM ieum_trial_claims),-1),coalesce((SELECT max(payout_nonce) FROM ieum_accrual_checkins),-1))::text AS nonce';
 
 const trialHash=value=>createHmac('sha256',trialFingerprintKey).update(String(value||'')).digest('hex');
 const requestCountry=req=>{if(process.env.IEUM_MANAGER_TRUST_PROXY!=='1')return null;const value=String(req.headers['cf-ipcountry']||'').toUpperCase();return /^[A-Z]{2}$/.test(value)&&value!=='XX'&&value!=='T1'?value:null;};
@@ -501,12 +503,53 @@ async function dailyGate(ip,kind){
   return r;
 }
 
+const faucetReady=()=>faucetEnabled&&faucetWei>0n&&faucetDailyMax>0&&Boolean(voucherPrivateKey&&voucherRpcUrl);
+
+// 웹 지갑 첫 IEUM: 웹 지갑으로 만든 빈 주소에 한 번만, IP당 하루 횟수와 하루 총 건수를 넘지 않게 준다.
+async function claimFaucet(target,ip,captchaToken){
+  if(!faucetReady())return [403,{error:'첫 IEUM 받기가 아직 열리지 않았어요.'}];
+  if(!(await query('SELECT 1 FROM ieum_web_wallets WHERE address=$1',[target])).rowCount)return [400,{error:'이 웹 지갑에서 만든 주소만 받을 수 있어요.'}];
+  if((await query('SELECT 1 FROM ieum_faucet_claims WHERE address=$1',[target])).rowCount)return [409,{error:'이 지갑은 이미 첫 IEUM을 받았어요.'}];
+  if(walletCaptcha&&!await verifyTurnstile(captchaToken,ip))return [400,{error:'보안 확인을 다시 해 주세요.'}];
+  const gate=await dailyGate(ip,'faucet');
+  if(!gate.allowed)return [429,{error:`이 네트워크에서는 오늘 더 받을 수 없어요. (하루 ${gate.limit}번)`}];
+  const [balance,nonce,freeze]=await Promise.all([rpc(voucherRpcUrl,'eth_getBalance',[target,'latest']).then(r=>BigInt(r.result)),rpc(voucherRpcUrl,'eth_getTransactionCount',[target,'latest']).then(r=>Number(r.result)),rpc(voucherRpcUrl,'ieum_freezeStatus',[target]).then(r=>r.result).catch(()=>null)]);
+  if(freeze?.frozen)return [403,{error:'동결된 주소에는 보낼 수 없어요.'}];
+  if(balance>0n||nonce>0)return [409,{error:'처음 쓰는 빈 지갑만 받을 수 있어요.'}];
+  const run=async()=>{
+    const client=await pool.connect(),today=kstDate();let signed;
+    try{
+      await client.query('SELECT pg_advisory_lock($1)',[210040006]);
+      const used=Number((await client.query('SELECT count(*)::int n FROM ieum_faucet_claims WHERE kst_date=$1',[today])).rows[0].n);
+      if(used>=faucetDailyMax)throw new Error('오늘 준비된 첫 IEUM이 모두 나갔어요. 내일 다시 와 주세요.');
+      try{await client.query("INSERT INTO ieum_faucet_claims(address,ip,kst_date,amount_wei,status) VALUES($1,$2,$3,$4,'paying')",[target,ip.slice(0,64),today,faucetWei.toString()]);}
+      catch(error){if(error.code==='23505')throw new Error('이 지갑은 이미 첫 IEUM을 받았어요.');throw error;}
+      const provider=new JsonRpcProvider(voucherRpcUrl,21004,{staticNetwork:true}),wallet=new Wallet(voucherPrivateKey);
+      const nonceNext=Math.max(await provider.getTransactionCount(wallet.address,'pending'),Number((await client.query(PAYOUT_NONCE_SQL)).rows[0].nonce)+1);
+      signed=await buildVoucherPayout(voucherPrivateKey,{nonce:nonceNext,to:target,value:faucetWei});
+      await client.query('UPDATE ieum_faucet_claims SET payout_nonce=$2,payout_raw_tx=$3,payout_hash=$4,updated_at=now() WHERE address=$1',[target,nonceNext,signed.raw,signed.expectedHash]);
+      let returned;
+      try{returned=(await rpc(voucherRpcUrl,'eth_sendRawTransaction',[signed.raw])).result;}
+      catch(error){
+        if(uncertainSend(error)){await client.query("UPDATE ieum_faucet_claims SET status='uncertain',last_error=$2,updated_at=now() WHERE address=$1",[target,String(error.message).slice(0,500)]);throw new Error(`보낸 결과를 확인하지 못했어요. 거래 ${signed.expectedHash}를 확인해 주세요.`);}
+        await client.query('DELETE FROM ieum_faucet_claims WHERE address=$1',[target]);throw new Error(`체인이 지급을 거절했어요: ${error.message}`);
+      }
+      if(!isPayoutHash(returned,signed.raw,signed.expectedHash)){await client.query("UPDATE ieum_faucet_claims SET status='uncertain',last_error='hash mismatch',updated_at=now() WHERE address=$1",[target]);throw new Error('노드가 돌려준 거래 해시가 예상과 달라요.');}
+      await client.query("UPDATE ieum_faucet_claims SET status='sent',updated_at=now() WHERE address=$1",[target]);
+      await audit({action:'faucet-sent',ip,address:target,txHash:signed.expectedHash,nonce:nonceNext,amount:formatVoucherAmount(faucetWei)});
+      return [200,{ok:true,amount:formatVoucherAmount(faucetWei),txHash:signed.expectedHash}];
+    }finally{await client.query('SELECT pg_advisory_unlock($1)',[210040006]).catch(()=>{});client.release();}
+  };
+  const payout=voucherPayout.then(run,run);voucherPayout=payout.catch(()=>{});return payout;
+}
+
 async function walletApi(req,res,url){
-  if(req.method==='GET'&&url.pathname==='/api/wallet/config'){const l=dailyLimits();return json(res,200,{chainId:21004,rpcUrl:'/rpc',limits:{walletCreatePerDay:l['wallet-create'],sendPerDay:l['rpc-send']},turnstileSiteKey:walletCaptcha?turnstileSiteKey:''});}
-  if(req.method!=='POST'||url.pathname!=='/api/wallet/register')return json(res,404,{error:'Not found'});
+  if(req.method==='GET'&&url.pathname==='/api/wallet/config'){const l=dailyLimits();return json(res,200,{chainId:21004,rpcUrl:'/rpc',limits:{walletCreatePerDay:l['wallet-create'],sendPerDay:l['rpc-send']},faucet:{enabled:faucetReady(),amount:formatVoucherAmount(faucetWei),perIpDay:l.faucet},turnstileSiteKey:walletCaptcha?turnstileSiteKey:''});}
+  if(req.method!=='POST'||!['/api/wallet/register','/api/wallet/faucet'].includes(url.pathname))return json(res,404,{error:'Not found'});
   if(!sameOrigin(req))return json(res,403,{error:'허용되지 않은 Origin입니다.'});
   const input=await readJson(req),address=String(input.address||'').trim().toLowerCase(),ip=requestIp(req);
   if(!validAddress(address))return json(res,400,{error:'올바른 지갑 주소가 아닙니다.'});
+  if(url.pathname==='/api/wallet/faucet'){try{const [code,body]=await claimFaucet(address,ip,input.captchaToken);return json(res,code,body);}catch(error){return json(res,400,{error:error.message});}}
   if((await query('SELECT 1 FROM ieum_web_wallets WHERE address=$1',[address])).rowCount)return json(res,200,{ok:true,existing:true});
   if(walletCaptcha&&!await verifyTurnstile(input.captchaToken,ip))return json(res,400,{error:'보안 확인을 다시 해 주세요.'});
   const gate=await dailyGate(ip,'wallet-create');
@@ -815,6 +858,6 @@ async function handleRequest(req,res){
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   readFile(join(root,'db/migrate-1.0.0.19.sql'),'utf8').then(sql=>query(sql)).then(()=>console.log('DB 1.0.0.19 스키마 확인 완료')).catch(error=>console.error(`DB 1.0.0.19 스키마 적용 실패: ${error.message}`));
-  readFile(join(root,'db/migrate-1.0.0.27.sql'),'utf8').then(sql=>query(sql)).then(()=>console.log('DB 1.0.0.27 스키마 확인 완료')).catch(error=>console.error(`DB 1.0.0.27 스키마 적용 실패: ${error.message}`));
+  readFile(join(root,'db/migrate-1.0.0.27.sql'),'utf8').then(sql=>query(sql)).then(()=>console.log('DB 1.0.0.27 스키마 확인 완료')).then(()=>readFile(join(root,'db/migrate-1.0.0.28.sql'),'utf8')).then(sql=>query(sql)).then(()=>console.log('DB 1.0.0.28 스키마 확인 완료')).catch(error=>console.error(`DB 1.0.0.27~28 스키마 적용 실패: ${error.message}`));
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
 }

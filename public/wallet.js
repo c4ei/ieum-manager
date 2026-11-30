@@ -101,12 +101,16 @@ async function openWallet(w){
   wallet=w;show('v-main');touch();
   say('my-addr',w.address);say('my-name','내 지갑');
   try{localStorage.setItem('ieum.learn.address',w.address);}catch{}
-  refresh();
+  refresh();loadMine();
   api(`/api/names/reverse?address=${w.address}`).then(d=>{if(d.name)say('my-name',d.name);}).catch(()=>{});
 }
 async function refresh(){
   if(!wallet)return;say('balance','…');
-  try{say('balance',fmt(await provider.getBalance(wallet.address)));}catch{say('balance','확인 불가');}
+  try{
+    const b=await provider.getBalance(wallet.address);say('balance',fmt(b));
+    const f=cfg.faucet||{};$('faucet-card').hidden=!(f.enabled&&b===0n);
+    if(f.enabled&&b===0n){say('faucet-amount',f.amount);loadCaptcha();}
+  }catch{say('balance','확인 불가');}
 }
 
 // 보내기: 먼저 받는 사람·금액·수수료를 보여 주고, 한 번 더 눌러야 서명한다.
@@ -134,20 +138,85 @@ async function preview(){
     $('confirm').hidden=false;say('send-msg','');
   }catch(e){say('send-msg',e.shortMessage||e.message);}
 }
+// 서명·전송 공통: 이음체인 블록 형식에 기대지 않도록 직접 서명하고 원시 거래만 보낸다.
+async function signAndSend(tx,msgId){
+  const req={from:wallet.address,to:tx.to,data:tx.data||'0x',value:BigInt(tx.value||0)};
+  const [estimated,price,balance,nonce]=await Promise.all([tx.gasLimit??provider.estimateGas(req),tx.gasPrice??provider.send('eth_gasPrice',[]),provider.getBalance(wallet.address),provider.getTransactionCount(wallet.address,'pending')]);
+  const gasPrice=BigInt(price||1),gasLimit=req.data==='0x'?BigInt(estimated):BigInt(estimated)*12n/10n;
+  if(balance<req.value+gasLimit*gasPrice)throw new Error(`잔액이 부족해요. (보유 ${fmt(balance)} IEUM)`);
+  const hash=await provider.send('eth_sendRawTransaction',[await wallet.signTransaction({to:req.to,data:req.data,value:req.value,gasLimit,gasPrice,nonce,type:0,chainId:CHAIN_ID})]);
+  say(msgId,`보냈어요. 블록에 담기길 기다리는 중… ${short(hash)}`);
+  let receipt=null;for(let i=0;i<45&&!receipt;i++){await new Promise(r=>setTimeout(r,2000));receipt=await provider.send('eth_getTransactionReceipt',[hash]).catch(()=>null);}
+  const msg=$(msgId);msg.textContent=!receipt?'아직 처리 중이에요. ':receipt.status==='0x1'?'완료됐어요. ':'실패했어요. ';
+  const a=document.createElement('a');a.href=`/tx/${hash}`;a.textContent='거래 보기';msg.append(a);
+  return receipt?.status==='0x1';
+}
 async function send(){
   touch();if(!draft||!wallet)return;
   const tx=draft;draft=null;$('confirm').hidden=true;$('preview').disabled=true;say('send-msg','서명해서 보내는 중…');
-  try{
-    // 이음체인 블록 형식에 기대지 않도록 직접 서명하고 원시 거래만 보낸다.
-    const nonce=await provider.getTransactionCount(wallet.address,'pending');
-    const hash=await provider.send('eth_sendRawTransaction',[await wallet.signTransaction({...tx,nonce})]);
-    say('send-msg',`보냈어요. 블록에 담기길 기다리는 중… ${short(hash)}`);
-    let receipt=null;for(let i=0;i<45&&!receipt;i++){await new Promise(r=>setTimeout(r,2000));receipt=await provider.send('eth_getTransactionReceipt',[hash]).catch(()=>null);}
-    const msg=$('send-msg');msg.textContent=!receipt?'아직 처리 중이에요. ':receipt.status==='0x1'?'완료됐어요. ':'실패했어요. ';
-    const a=document.createElement('a');a.href=`/tx/${hash}`;a.textContent='거래 보기';msg.append(a);
-    $('to').value='';$('amount').value='';refresh();
-  }catch(e){say('send-msg',e.shortMessage||e.message);}
+  try{if(await signAndSend(tx,'send-msg')){$('to').value='';$('amount').value='';}refresh();}
+  catch(e){say('send-msg',e.shortMessage||e.message);}
   finally{$('preview').disabled=false;}
+}
+
+// 첫 IEUM 받기
+async function claimFaucet(){
+  touch();if(cfg.turnstileSiteKey&&!captchaToken)return say('faucet-msg','위쪽 보안 확인을 먼저 해 주세요.');
+  $('faucet').disabled=true;say('faucet-msg','보내는 중…');
+  try{
+    const d=await api('/api/wallet/faucet',{address:wallet.address,captchaToken});
+    say('faucet-msg',`${d.amount} IEUM을 보냈어요. 블록에 담기면 잔액에 보여요.`);
+    for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,3000));if(!wallet)return;const b=await provider.getBalance(wallet.address).catch(()=>0n);if(b>0n){$('faucet-card').hidden=true;return refresh();}}
+  }catch(e){say('faucet-msg',e.message);$('faucet').disabled=false;}
+  finally{resetCaptcha();}
+}
+
+// 이름 사기
+let nameDraft=null;
+async function checkName(){
+  touch();$('n-confirm').hidden=true;nameDraft=null;
+  const name=$('n-name').value.trim().toLowerCase().replace(/\.ieum$/,''),years=Number($('n-years').value);
+  say('n-msg','확인 중…');
+  try{
+    const d=await api(`/api/names/lookup?name=${encodeURIComponent(name)}`);
+    if(!d.enabled)return say('n-msg','이름 서비스가 아직 준비되지 않았어요.');
+    if(!d.valid)return say('n-msg','3~32자 소문자·숫자·하이픈만 쓸 수 있어요. 하이픈으로 시작하거나 끝날 수 없어요.');
+    if(!d.available)return say('n-msg',`${d.fullName}은(는) 이미 주인이 있거나 예약된 이름이에요.`);
+    nameDraft={name:d.name,years};say('n-full',d.fullName);say('n-term',`${years}년`);
+    say('n-price',ethers.formatEther(BigInt(d.yearlyPriceWei)*BigInt(years)));$('n-confirm').hidden=false;say('n-msg','');
+  }catch(e){say('n-msg',e.message);}
+}
+async function buyName(){
+  touch();if(!nameDraft||!wallet)return;const {name,years}=nameDraft;nameDraft=null;$('n-confirm').hidden=true;$('n-buy').disabled=true;
+  say('n-msg','서명해서 보내는 중…');
+  try{
+    const d=await api(`/api/names/tx?action=register&name=${encodeURIComponent(name)}&owner=${wallet.address}&years=${years}`);
+    if(await signAndSend(d.tx,'n-msg')){$('n-name').value='';loadMine();}
+    refresh();
+  }catch(e){say('n-msg',e.shortMessage||e.message);}
+  finally{$('n-buy').disabled=false;}
+}
+async function setPrimary(name){
+  touch();say('n-msg','대표 이름으로 정하는 중…');
+  try{const d=await api(`/api/names/tx?action=setPrimary&name=${encodeURIComponent(name)}`);if(await signAndSend(d.tx,'n-msg')){say('my-name',`${name}.ieum`);loadMine();}}
+  catch(e){say('n-msg',e.shortMessage||e.message);}
+}
+async function loadMine(){
+  if(!wallet)return;const box=$('n-mine');
+  try{
+    const [owned,rev]=await Promise.all([api(`/api/names/owned?address=${wallet.address}`),api(`/api/names/reverse?address=${wallet.address}`)]);
+    box.replaceChildren();if(!owned.enabled||!owned.names?.length)return;
+    const h=document.createElement('h3');h.textContent='내 이름';box.append(h);
+    for(const n of owned.names){
+      const row=document.createElement('div');row.className='name-item';
+      const t=document.createElement('b');t.textContent=n.fullName;row.append(t);
+      const exp=n.expiresAt?new Date(Number(n.expiresAt)>1e12?Number(n.expiresAt):Number.isFinite(Number(n.expiresAt))?Number(n.expiresAt)*1000:n.expiresAt):null;
+      if(exp&&!Number.isNaN(exp.getTime())){const s=document.createElement('span');s.className='muted';s.textContent=` · ${exp.toLocaleDateString('ko-KR')}까지`;row.append(s);}
+      if(rev.name===n.fullName){const b=document.createElement('span');b.className='badge';b.textContent='대표';row.append(b);}
+      else{const b=document.createElement('button');b.type='button';b.className='ghost small';b.textContent='대표 이름으로';b.onclick=()=>setPrimary(n.name);row.append(' ',b);}
+      box.append(row);
+    }
+  }catch{box.replaceChildren();}
 }
 
 // 보안 메뉴
@@ -188,6 +257,8 @@ $('forgot').onclick=()=>{if(confirm('이 브라우저에 저장된 지갑을 지
 $('lock').onclick=lock;$('reload').onclick=()=>{touch();refresh();};
 $('copy').onclick=async()=>{touch();try{await navigator.clipboard.writeText(wallet.address);say('send-msg','주소를 복사했어요.');}catch{say('send-msg','복사하지 못했어요. 직접 선택해 주세요.');}};
 $('preview').onclick=preview;$('c-cancel').onclick=()=>{draft=null;$('confirm').hidden=true;};$('c-send').onclick=send;
+$('faucet').onclick=claimFaucet;$('n-check').onclick=checkName;$('n-buy').onclick=buyName;$('n-cancel').onclick=()=>{nameDraft=null;$('n-confirm').hidden=true;};
+$('n-name').addEventListener('keydown',e=>{if(e.key==='Enter')checkName();});
 $('show-phrase').onclick=()=>askSecret('phrase');$('remove').onclick=()=>askSecret('remove');$('export').onclick=exportKeystore;$('secret-ok').onclick=secretOk;
 for(const ev of ['click','keydown'])document.addEventListener(ev,touch);
 window.addEventListener('pagehide',()=>{wallet=null;pending=null;});

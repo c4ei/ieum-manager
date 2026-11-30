@@ -5,8 +5,8 @@ import {Interface,Wallet,getAddress} from 'ethers';
 import {pool} from '../lib/db.js';
 import {rpc} from '../lib/rpc.js';
 import {lookupName,namesContract,normalizeName} from '../lib/names.js';
+import {PAYOUT_NONCE_SQL} from '../lib/payout-nonce.js';
 
-const PAYOUT_NONCE_SQL='SELECT greatest(coalesce((SELECT max(payout_nonce) FROM ieum_vouchers),-1),coalesce((SELECT max(payout_nonce) FROM ieum_trial_claims),-1),coalesce((SELECT max(payout_nonce) FROM ieum_accrual_checkins),-1))::text AS nonce';
 const [rawName,rawOwner,rawYears='1']=process.argv.slice(2);
 const key=process.env.IEUM_VOUCHER_PRIVATE_KEY,url=process.env.IEUM_VOUCHER_RPC_URL,contract=namesContract();
 if(!rawName||!rawOwner){console.error('사용법: node scripts/admin-register-name.mjs <이름> <소유자주소> [년수]');process.exit(1);}
