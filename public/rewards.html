@@ -3,13 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- seo:start -->
 <title>IEUM SNS 참여 보상</title>
 <meta name="description" content="IEUM 사용 후기를 SNS에 공유하고 계정당 1회 참여 보상을 신청합니다.">
+<link rel="canonical" href="https://iem.aah.name/rewards.html">
+<meta name="theme-color" content="#06131d">
+<meta property="og:type" content="website"><meta property="og:site_name" content="IEUM 이음 체인"><meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="IEUM SNS 참여 보상"><meta property="og:description" content="IEUM 사용 후기를 SNS에 공유하고 계정당 1회 참여 보상을 신청합니다."><meta property="og:url" content="https://iem.aah.name/rewards.html">
+<meta property="og:image" content="https://iem.aah.name/og-ieum.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://iem.aah.name/"},{"@type":"ListItem","position":2,"name":"SNS 참여 보상","item":"https://iem.aah.name/rewards.html"}]}</script>
+<!-- seo:end -->
 <link rel="stylesheet" href="/styles.css">
-</head>
+<link rel="stylesheet" href="/site-bar.css?v=10032"></head>
 <body>
-<main class="reward-page">
-<header><div><p class="eyebrow">IEUM PIONEER REWARD</p><h1>SNS 체험 후기 <span>참여 보상</span></h1><p class="lead">AAH 로그인 계정으로 IEUM 체험 후기를 등록하면 검증 후 0.01 IEUM 보상 대상이 됩니다.</p></div><a href="/">관제로 돌아가기</a></header>
+<!-- site-bar:start -->
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<header class="site-bar"><div class="site-bar-in">
+<a class="site-logo" href="/" aria-label="IEUM 홈"><i>∞</i><b>IEUM</b></a>
+<a class="site-back" href="/" data-back>← 이전</a>
+<nav class="crumbs" aria-label="현재 위치"><ol><li><a href="/">홈</a></li><li><span>참여 · 보상</span></li><li><a href="/rewards.html" aria-current="page">SNS 참여 보상</a></li></ol></nav>
+<details class="site-menu"><summary>전체 메뉴</summary><div class="site-menu-panel"><div class="site-menu-group"><p>처음이라면</p><a href="/start.html">시작하기</a><a href="/wallet">웹 지갑</a><a href="/learn">배우기</a></div><div class="site-menu-group"><p>탐색기</p><a href="/">Overview</a><a href="/explorer">Explorer</a><a href="/transactions">Transactions</a><a href="/accounts">Accounts</a><a href="/#assets">Tokens · NFT</a><a href="/nodes">Nodes</a><a href="/validators">Validators</a></div><div class="site-menu-group"><p>참여 · 보상</p><a href="/checkin">출석 체크</a><a href="/names">.ieum 이름</a><a href="/guilds.html">이음마당 길드</a><a href="/rewards.html">SNS 참여 보상</a><a href="/vouchers.html">IEUM 상품권</a></div><div class="site-menu-group"><p>개발 · 투명성</p><a href="/transparency">투명성 대시보드</a><a href="/dev">개발 놀이터</a><a href="/whitepaper.html">백서 · Whitepaper</a></div></div></details>
+</div></header>
+<!-- site-bar:end -->
+<main id="main" class="reward-page">
+<header><div><p class="eyebrow">IEUM PIONEER REWARD</p><h1>SNS 체험 후기 <span>참여 보상</span></h1><p class="lead">AAH 로그인 계정으로 IEUM 체험 후기를 등록하면 검증 후 0.01 IEUM 보상 대상이 됩니다.</p></div></header>
 <p class="reward-notice">AAH 계정·지갑 주소·SNS 계정·게시물 URL은 각각 최초 1회만 참여할 수 있습니다. 거절된 신청도 다시 사용할 수 없습니다. 현재 승인은 지급 대상 확정이며, 합의 발행 기능이 활성화되기 전에는 자동 지급되지 않습니다.</p>
 <form id="sns-reward-form" class="panel reward-form">
 <label>IEUM 지갑 주소<input name="address" required pattern="0x[0-9a-fA-F]{40}" autocomplete="off" placeholder="0x..."></label>
@@ -20,7 +38,10 @@
 <p id="sns-message">AAH 로그인이 필요합니다.</p>
 </form>
 <section><div class="section-title"><div><p class="eyebrow">MY CLAIMS</p><h2>내 신청 상태</h2></div><button id="sns-refresh" class="link">새로고침</button></div><div id="sns-status" class="reward-status"><p class="empty">신청 내역을 확인 중입니다.</p></div></section>
+<!-- site-next:start -->
+<nav class="site-next" aria-label="처음 사용자 추천 순서"><p>처음 사용자 추천 순서 7 / 10</p><div><a class="prev" href="/guilds.html"><small>← 이전 단계</small>이음마당 길드</a><a class="next" href="/vouchers.html"><small>다음 단계 →</small>IEUM 상품권</a></div></nav>
+<!-- site-next:end -->
 </main>
 <script type="module" src="/rewards.js"></script>
-</body>
+<script src="/site-bar.js?v=10032" defer></script></body>
 </html>

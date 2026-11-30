@@ -1,8 +1,31 @@
-<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IEUM 출석 적립</title><meta name="description" content="매일 출석하고 IEUM 노드 담보를 조금씩 모읍니다."><link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10030"></head><body><main class="claim">
+<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- seo:start -->
+<title>IEUM 출석 체크 · 매일 노드 담보 모으기</title>
+<meta name="description" content="AAH 로그인 후 매일 출석하면 IEUM이 잠긴 적립으로 쌓여요. 100 IEUM이 모이면 그 주소로 노드 보상을 받을 수 있어요.">
+<link rel="canonical" href="https://iem.aah.name/checkin">
+<meta name="theme-color" content="#06131d">
+<meta property="og:type" content="website"><meta property="og:site_name" content="IEUM 이음 체인"><meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="IEUM 출석 체크 · 매일 노드 담보 모으기"><meta property="og:description" content="AAH 로그인 후 매일 출석하면 IEUM이 잠긴 적립으로 쌓여요. 100 IEUM이 모이면 그 주소로 노드 보상을 받을 수 있어요."><meta property="og:url" content="https://iem.aah.name/checkin">
+<meta property="og:image" content="https://iem.aah.name/og-ieum.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://iem.aah.name/"},{"@type":"ListItem","position":2,"name":"출석 체크","item":"https://iem.aah.name/checkin"}]}</script>
+<!-- seo:end --><link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10030"><link rel="stylesheet" href="/site-bar.css?v=10032"></head><body>
+<!-- site-bar:start -->
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<header class="site-bar"><div class="site-bar-in">
+<a class="site-logo" href="/" aria-label="IEUM 홈"><i>∞</i><b>IEUM</b></a>
+<a class="site-back" href="/" data-back>← 이전</a>
+<nav class="crumbs" aria-label="현재 위치"><ol><li><a href="/">홈</a></li><li><span>참여 · 보상</span></li><li><a href="/checkin" aria-current="page">출석 체크</a></li></ol></nav>
+<details class="site-menu"><summary>전체 메뉴</summary><div class="site-menu-panel"><div class="site-menu-group"><p>처음이라면</p><a href="/start.html">시작하기</a><a href="/wallet">웹 지갑</a><a href="/learn">배우기</a></div><div class="site-menu-group"><p>탐색기</p><a href="/">Overview</a><a href="/explorer">Explorer</a><a href="/transactions">Transactions</a><a href="/accounts">Accounts</a><a href="/#assets">Tokens · NFT</a><a href="/nodes">Nodes</a><a href="/validators">Validators</a></div><div class="site-menu-group"><p>참여 · 보상</p><a href="/checkin">출석 체크</a><a href="/names">.ieum 이름</a><a href="/guilds.html">이음마당 길드</a><a href="/rewards.html">SNS 참여 보상</a><a href="/vouchers.html">IEUM 상품권</a></div><div class="site-menu-group"><p>개발 · 투명성</p><a href="/transparency">투명성 대시보드</a><a href="/dev">개발 놀이터</a><a href="/whitepaper.html">백서 · Whitepaper</a></div></div></details>
+</div></header>
+<!-- site-bar:end --><main id="main" class="claim">
 <p class="muted">IEUM DAILY CHECK-IN</p><h1>매일 출석하고 노드 담보 모으기</h1>
 <p>출석할 때마다 <b id="amount">0.001</b> IEUM이 내 지갑의 <b>잠긴 적립</b>으로 쌓여요. 적립은 보낼 수 없고, 100 IEUM이 되면 그 주소로 노드 보상을 받을 수 있어요.</p>
 <section class="card"><label>내 IEUM 지갑 주소<input id="address" autocomplete="off" placeholder="0x로 시작하는 주소"></label><div class="row actions"><button id="check" type="button">진행 상황 보기</button><button id="checkin" type="button">오늘 출석하기</button></div><p id="message" class="muted">AAH 로그인 후 출석할 수 있어요. 진행 상황은 로그인 없이 볼 수 있어요. <a href="https://aah.name/auth/login" target="_blank" rel="noopener" id="login-link">AAH 로그인 (새 창)</a></p></section>
 <section class="card" id="status" hidden><h2>담보 진행</h2><div class="progress"><i id="bar"></i></div><div class="stat-row"><span>모은 담보<b id="bond">0</b></span><span>남은 금액<b id="remaining">100</b></span><span>오늘 적립<b id="today">0 / 0.3</b></span><span>최소 남은 날<b id="days">-</b></span></div><p id="freeze" class="muted"></p></section>
 <section class="card"><div class="head"><h2>내 출석 기록</h2><button id="refresh" type="button">새로고침</button></div><div id="history"><p class="muted">AAH 로그인 후 볼 수 있어요.</p></div></section>
 <section class="card"><h2>알아 두세요</h2><ul class="steps"><li>하루 한 번, 계정과 주소마다 한 번씩만 출석할 수 있어요(한국 시간 기준).</li><li>출석·미션 같은 웹 보상은 주소당 하루 <b id="web-cap">0.01</b> IEUM까지예요.</li><li>노드를 돌리면 하루 최대 0.3 IEUM(웹 보상 포함)까지 쌓여요. 담보를 채우는 주된 방법은 노드예요.</li><li>60일 동안 적립이 늘지 않으면 모은 적립이 사라져요. 꾸준히 출석해 주세요.</li><li>개인키나 복구 문구는 절대 입력하지 마세요. 주소만 있으면 돼요.</li></ul></section>
-</main><script type="module" src="/checkin.js?v=10029"></script></body></html>
+<!-- site-next:start -->
+<nav class="site-next" aria-label="처음 사용자 추천 순서"><p>처음 사용자 추천 순서 4 / 10</p><div><a class="prev" href="/learn"><small>← 이전 단계</small>배우기</a><a class="next" href="/names"><small>다음 단계 →</small>.ieum 이름</a></div></nav>
+<!-- site-next:end -->
+</main><script type="module" src="/checkin.js?v=10029"></script><script src="/site-bar.js?v=10032" defer></script></body></html>

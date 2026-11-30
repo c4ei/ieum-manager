@@ -23,3 +23,6 @@ pre.code{margin:8px 0;padding:10px;border-radius:8px;background:#041219;overflow
 .wallet-box input{flex:1;min-width:180px}
 select{padding:8px;border-radius:8px;width:100%}
 details summary{cursor:pointer}
+#tools table{table-layout:fixed}
+#tools table.prices td{white-space:normal;overflow-wrap:anywhere}
+#tools th{width:30%}

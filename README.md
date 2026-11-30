@@ -1,7 +1,7 @@
-# IEUM Manager 1.0.0.31
+# IEUM Manager 1.0.0.32
 
-이번 버전의 개발 놀이터(`/dev`)·컨트랙트 템플릿·스타터 킷 안내는
-[`docs/VERSION_1.0.0.31_DEV.md`](docs/VERSION_1.0.0.31_DEV.md)를 참고하세요.
+이번 버전의 길찾기(현재 위치·이전·전체 메뉴)·SEO 안내는
+[`docs/VERSION_1.0.0.32_NAVIGATION_SEO.md`](docs/VERSION_1.0.0.32_NAVIGATION_SEO.md)를 참고하세요.
 
 ## 이전 1.0.0.21
 

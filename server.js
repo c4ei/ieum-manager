@@ -855,7 +855,7 @@ async function snapshot() {
   return cache.pending;
 }
 
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.xml':'application/xml; charset=utf-8','.txt':'text/plain; charset=utf-8'};
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.xml':'application/xml; charset=utf-8','.txt':'text/plain; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon'};
 export const server=http.createServer((req,res)=>handleRequest(req,res).catch(error=>{
   // 요청 하나의 예기치 못한 오류로 Manager 전체가 죽지 않게 막습니다.
   console.error(`요청 처리 오류 ${req.method} ${String(req.url).slice(0,200)}: ${error?.stack||error}`);
