@@ -61,7 +61,7 @@ const trialFingerprintKey=process.env.IEUM_TRIAL_FINGERPRINT_KEY||voucherArchive
 const turnstileSecret=process.env.IEUM_TURNSTILE_SECRET||'';
 const turnstileSiteKey=process.env.IEUM_TURNSTILE_SITE_KEY||'';
 const faucetEnabled=process.env.IEUM_FAUCET_ENABLED==='1',faucetDailyMax=Math.max(0,Number.parseInt(process.env.IEUM_FAUCET_DAILY_MAX||'50',10)||0);
-const faucetWei=(()=>{try{const v=parseVoucherAmount(process.env.IEUM_FAUCET_AMOUNT||'2');return v<=10n**19n?v:0n;}catch{return 0n;}})();
+const faucetWei=(()=>{try{const v=parseVoucherAmount(process.env.IEUM_FAUCET_AMOUNT||'0.0001');return v<=10n**19n?v:0n;}catch{return 0n;}})();
 const walletCaptcha=process.env.IEUM_WALLET_CAPTCHA==='1'&&Boolean(process.env.IEUM_TURNSTILE_SECRET);
 const trialMailer=createTrialMailer();
 const trialEmailVerificationMinutes=Math.min(Math.max(Number(process.env.IEUM_TRIAL_EMAIL_VERIFICATION_MINUTES)||1440,15),10080);

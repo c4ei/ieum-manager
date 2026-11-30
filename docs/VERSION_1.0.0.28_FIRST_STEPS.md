@@ -17,7 +17,7 @@
 | 주소당 | 평생 1번(`ieum_faucet_claims` 기본키) |
 | 같은 IP | 하루 1번(`IEUM_FAUCET_PER_IP_DAY`), 한도 3배 도달 시 WAF 자동 격리 |
 | 하루 총량 | 50건(`IEUM_FAUCET_DAILY_MAX`) |
-| 금액 | 2 IEUM(`IEUM_FAUCET_AMOUNT`, 10 초과 값은 무시되어 꺼짐) |
+| 금액 | 0.0001 IEUM(`IEUM_FAUCET_AMOUNT`, 1.0.0.31부터 기본값. 가스비가 1 wei라 송금 수억 건에 충분, 10 초과 값은 무시되어 꺼짐) |
 | 동결 주소 | 거절 |
 | 봇 확인 | `IEUM_WALLET_CAPTCHA=1`이면 Turnstile |
 
@@ -28,7 +28,7 @@
 
 ### 하루 최대 지출
 
-`IEUM_FAUCET_AMOUNT × IEUM_FAUCET_DAILY_MAX` = 기본 2 × 50 = **하루 최대 100 IEUM**.
+`IEUM_FAUCET_AMOUNT × IEUM_FAUCET_DAILY_MAX` = 기본 0.0001 × 50 = **하루 최대 0.005 IEUM**.
 지급 지갑 잔액과 다른 지급(출석·체험)을 고려해 정한다.
 
 ### 한계
@@ -40,7 +40,7 @@
 
 ```bash
 IEUM_FAUCET_ENABLED=0      # 켤 때 1
-IEUM_FAUCET_AMOUNT=2
+IEUM_FAUCET_AMOUNT=0.0001
 IEUM_FAUCET_DAILY_MAX=50
 IEUM_FAUCET_PER_IP_DAY=1
 ```
