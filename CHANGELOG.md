@@ -1,5 +1,14 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.27 - 2026-11-30
+
+- `/wallet` 웹 지갑: 브라우저에서 키 생성, 복구 문구 확인 퀴즈, 비밀번호 암호화(scrypt keystore) 저장, 복구 문구 가져오기
+- 잔액, 주소·이름.ieum으로 보내기(확인 단계, 수수료·잔액 검사), 5분 자동 잠금, 비밀번호 5회 실패 시 대기, 복구 문구 다시 보기, 암호화 백업 파일, 지갑 지우기
+- 서버는 주소만 받는다: `POST /api/wallet/register`, `GET /api/wallet/config`, ethers 브라우저 번들 `/vendor/ethers.umd.min.js`
+- IP별 하루 한도(DB 기록): 지갑 생성 `IEUM_WALLET_CREATE_PER_IP_DAY`(기본 5), 공개 `/rpc` 거래 전송 `IEUM_RPC_SEND_PER_IP_DAY`(기본 100). 한도 3배 초과 시 WAF 자동 격리, 관리자 허용 IP는 제외
+- 선택: `IEUM_WALLET_CAPTCHA=1`이면 지갑 생성 때 Turnstile 확인
+- DB: `db/migrate-1.0.0.27.sql`(`ieum_ip_daily_usage`, `ieum_web_wallets`), 시작 시 자동 적용
+
 ## 1.0.0.26 - 2026-11-30
 
 - `/learn` 이음 배우기 페이지: 체인·DB 기록으로 계산하는 퀘스트 9개(입문·소유·함께·기여), 레벨(씨앗~숲)

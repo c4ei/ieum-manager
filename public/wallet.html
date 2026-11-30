@@ -1,0 +1,68 @@
+<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>IEUM 웹 지갑</title><meta name="description" content="설치 없이 브라우저에서 바로 쓰는 IEUM 지갑. 키는 내 브라우저에만 암호화해 저장돼요."><link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/names.css?v=10024"><link rel="stylesheet" href="/wallet.css?v=10027"></head><body><main class="claim">
+<p class="muted">IEUM WEB WALLET</p><h1>IEUM 웹 지갑</h1>
+<p class="notice">키는 <b>이 브라우저에만</b> 비밀번호로 암호화해 저장돼요. 서버로 보내지 않아요. 브라우저 데이터를 지우거나 기기를 잃어버리면 <b>복구 문구로만</b> 되살릴 수 있어요.</p>
+<div id="captcha" class="captcha"></div>
+
+<section id="v-start" class="card" hidden><h2>시작하기</h2>
+<p>처음이면 새 지갑을 만들고, 이미 복구 문구가 있으면 가져오세요.</p>
+<div class="row gap"><button id="go-create" type="button" class="primary">새 지갑 만들기</button><button id="go-import" type="button" class="ghost">복구 문구로 가져오기</button></div>
+<p id="start-msg" class="muted"></p></section>
+
+<section id="v-phrase" class="card" hidden><h2>1. 복구 문구 적기</h2>
+<p>아래 12개 단어를 순서대로 <b>종이에</b> 적어 주세요. 사진·메신저·메모 앱에 저장하지 마세요. 이 단어를 아는 사람은 지갑의 모든 IEUM을 가져갈 수 있어요.</p>
+<ol id="words" class="words"></ol>
+<label class="check"><input id="wrote" type="checkbox"> 종이에 순서대로 적었어요</label>
+<button id="go-quiz" type="button" class="primary" disabled>다음</button></section>
+
+<section id="v-quiz" class="card" hidden><h2>2. 제대로 적었는지 확인</h2>
+<p>적어 둔 종이를 보고 아래 순번의 단어를 넣어 주세요.</p>
+<div id="quiz" class="quiz"></div>
+<p id="quiz-msg" class="muted"></p>
+<div class="row gap"><button id="quiz-back" type="button" class="ghost">문구 다시 보기</button><button id="quiz-ok" type="button" class="primary">확인</button></div></section>
+
+<section id="v-import" class="card" hidden><h2>복구 문구로 가져오기</h2>
+<p>12개 또는 24개 단어를 띄어쓰기로 구분해 넣어 주세요.</p>
+<textarea id="phrase" rows="3" autocomplete="off" spellcheck="false" autocapitalize="off"></textarea>
+<p id="import-msg" class="muted"></p>
+<div class="row gap"><button id="import-back" type="button" class="ghost">뒤로</button><button id="import-ok" type="button" class="primary">가져오기</button></div></section>
+
+<section id="v-password" class="card" hidden><h2>비밀번호 정하기</h2>
+<p>이 브라우저에서 지갑을 열 때 쓰는 비밀번호예요. 서버에 저장되지 않아 <b>찾을 수 없어요</b>. 잊으면 복구 문구로 다시 가져오면 돼요.</p>
+<label>비밀번호 (10자 이상)<input id="pw1" type="password" autocomplete="new-password"></label>
+<label>비밀번호 확인<input id="pw2" type="password" autocomplete="new-password"></label>
+<p id="pw-msg" class="muted"></p>
+<button id="pw-ok" type="button" class="primary">지갑 저장</button></section>
+
+<section id="v-locked" class="card" hidden><div class="head"><h2>지갑 잠김</h2><span id="locked-addr" class="muted"></span></div>
+<label>비밀번호<input id="unlock-pw" type="password" autocomplete="current-password"></label>
+<p id="unlock-msg" class="muted"></p>
+<div class="row gap"><button id="unlock" type="button" class="primary">열기</button><button id="forgot" type="button" class="ghost">비밀번호를 잊었어요</button></div></section>
+
+<section id="v-main" hidden>
+<section class="card"><div class="head"><h2 id="my-name">내 지갑</h2><button id="lock" type="button" class="ghost">잠그기</button></div>
+<p class="addr"><code id="my-addr"></code> <button id="copy" type="button" class="ghost small">복사</button></p>
+<p class="balance"><b id="balance">-</b> IEUM <button id="reload" type="button" class="ghost small">새로고침</button></p>
+<p class="links"><a href="/learn" id="to-learn">배우기 퀘스트</a><a href="/checkin">출석으로 IEUM 받기</a><a href="/names">이름 사기</a></p></section>
+
+<section class="card"><h2>보내기</h2>
+<label>받는 사람<input id="to" autocomplete="off" spellcheck="false" placeholder="0x… 주소 또는 이름.ieum"></label>
+<label>금액 (IEUM)<input id="amount" type="number" min="0" step="any" placeholder="0.0"></label>
+<button id="preview" type="button">확인하기</button>
+<div id="confirm" class="confirm" hidden><p>받는 사람 <b id="c-to"></b></p><p class="muted"><code id="c-addr"></code></p><p>금액 <b id="c-amount"></b> IEUM · 수수료 약 <b id="c-fee"></b> IEUM</p><p class="muted">블록체인 송금은 되돌릴 수 없어요. 주소를 한 번 더 확인하세요.</p><div class="row gap"><button id="c-cancel" type="button" class="ghost">취소</button><button id="c-send" type="button" class="primary">보내기</button></div></div>
+<p id="send-msg" class="muted"></p></section>
+
+<section class="card"><h2>보안</h2>
+<p class="muted">5분 동안 쓰지 않으면 자동으로 잠겨요.</p>
+<div class="row gap"><button id="show-phrase" type="button" class="ghost">복구 문구 다시 보기</button><button id="export" type="button" class="ghost">암호화된 백업 파일 받기</button><button id="remove" type="button" class="ghost danger">이 브라우저에서 지갑 지우기</button></div>
+<div id="secret" hidden><label>비밀번호<input id="secret-pw" type="password" autocomplete="current-password"></label><button id="secret-ok" type="button">확인</button></div>
+<ol id="secret-words" class="words" hidden></ol>
+<p id="sec-msg" class="muted"></p></section>
+</section>
+
+<section class="card"><h2>꼭 지켜 주세요</h2><ul class="steps">
+<li>복구 문구와 비밀번호를 누구에게도 알려 주지 마세요. 운영자도 절대 묻지 않아요.</li>
+<li>공용 PC에서는 쓰지 마세요. 쓴 뒤에는 "이 브라우저에서 지갑 지우기"를 눌러 주세요.</li>
+<li>큰 금액은 하드웨어 지갑이나 <a href="https://github.com/c4ei/ieum-wallet/releases" rel="noopener noreferrer">IEUM Wallet 앱</a>에 보관하세요.</li>
+<li>같은 네트워크(IP)에서는 하루에 만들 수 있는 지갑 수와 보낼 수 있는 거래 수가 정해져 있어요. <span id="limits"></span></li>
+</ul></section>
+</main><script src="/vendor/ethers.umd.min.js"></script><script type="module" src="/wallet.js?v=10027"></script></body></html>

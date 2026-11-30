@@ -19,6 +19,7 @@ import {ACCRUAL_DAILY_CAP_WEI,buildAccrualGrant,buildIncidentEvent,incidentConfi
 import {createTrialMailer,createVerificationToken,emailDigest,normalizeEmail,validEmail,verificationDigest} from './lib/trial-email.js';
 import {buildNameTx,lookupName,namesContract,normalizeName,ownedNames,priceTable,reverseName} from './lib/names.js';
 import {questProgress} from './lib/learn.js';
+import {consumeDaily,dailyLimits,quarantineEntry} from './lib/ip-limits.js';
 const namesCache=new Map();async function cachedNames(key,load){const hit=namesCache.get(key);if(hit&&hit.at>Date.now()-15000)return hit.value;const value=await load();if(namesCache.size>2000)namesCache.clear();namesCache.set(key,{at:Date.now(),value});return value;}
 
 const root = new URL('.', import.meta.url).pathname;
@@ -57,6 +58,7 @@ const voucherArchiveKey=process.env.IEUM_VOUCHER_ARCHIVE_KEY||'';
 const trialFingerprintKey=process.env.IEUM_TRIAL_FINGERPRINT_KEY||voucherArchiveKey;
 const turnstileSecret=process.env.IEUM_TURNSTILE_SECRET||'';
 const turnstileSiteKey=process.env.IEUM_TURNSTILE_SITE_KEY||'';
+const walletCaptcha=process.env.IEUM_WALLET_CAPTCHA==='1'&&Boolean(process.env.IEUM_TURNSTILE_SECRET);
 const trialMailer=createTrialMailer();
 const trialEmailVerificationMinutes=Math.min(Math.max(Number(process.env.IEUM_TRIAL_EMAIL_VERIFICATION_MINUTES)||1440,15),10080);
 let voucherPayout=Promise.resolve();
@@ -488,6 +490,32 @@ async function namesApi(req,res,url){
 const PUBLIC_RPC_METHODS=new Set(['eth_chainId','net_version','eth_blockNumber','eth_getBalance','eth_getCode','eth_call','eth_estimateGas','eth_gasPrice','eth_maxPriorityFeePerGas','eth_feeHistory','eth_getTransactionCount','eth_sendRawTransaction','eth_getTransactionReceipt','eth_getTransactionByHash','eth_getBlockByNumber','eth_getBlockByHash','eth_getLogs','eth_syncing','web3_clientVersion']);
 const rpcBuckets=new Map();
 function rpcAllowed(ip){const now=Date.now(),b=rpcBuckets.get(ip)||{at:now,n:0};if(now-b.at>60000){b.at=now;b.n=0;}b.n++;rpcBuckets.set(ip,b);if(rpcBuckets.size>10000)rpcBuckets.clear();return b.n<=Number(process.env.IEUM_PUBLIC_RPC_PER_MINUTE||300);}
+// IP별 하루 횟수 제한. 한도의 3배를 넘기면 WAF 자동 격리 목록에 올린다. DB 오류 때는 막는 쪽으로 처리한다.
+async function dailyGate(ip,kind){
+  const limit=dailyLimits()[kind],policy=await loadPolicy();
+  if(policy.waf?.rules?.[ip]?.active&&policy.waf.rules[ip].type==='allow')return {allowed:true,limit,remaining:limit};
+  let r;try{r=await consumeDaily(query,ip,kind,limit);}catch(error){console.error(`일일 제한 확인 실패: ${error.message}`);return {allowed:false,limit,remaining:0};}
+  if(r.allowed)return r;
+  await audit({action:'waf-daily-limit',ip,kind,count:r.count,limit});
+  if(r.quarantine&&!policy.waf?.quarantine?.[ip]){policy.waf.quarantine={...(policy.waf.quarantine||{}),[ip]:quarantineEntry(kind,r.count,Number(policy.waf.blockTtlSeconds)||3600)};await savePolicy(policy);await audit({action:'waf-quarantine',ip,reason:`daily-limit:${kind}`,count:r.count});}
+  return r;
+}
+
+async function walletApi(req,res,url){
+  if(req.method==='GET'&&url.pathname==='/api/wallet/config'){const l=dailyLimits();return json(res,200,{chainId:21004,rpcUrl:'/rpc',limits:{walletCreatePerDay:l['wallet-create'],sendPerDay:l['rpc-send']},turnstileSiteKey:walletCaptcha?turnstileSiteKey:''});}
+  if(req.method!=='POST'||url.pathname!=='/api/wallet/register')return json(res,404,{error:'Not found'});
+  if(!sameOrigin(req))return json(res,403,{error:'허용되지 않은 Origin입니다.'});
+  const input=await readJson(req),address=String(input.address||'').trim().toLowerCase(),ip=requestIp(req);
+  if(!validAddress(address))return json(res,400,{error:'올바른 지갑 주소가 아닙니다.'});
+  if((await query('SELECT 1 FROM ieum_web_wallets WHERE address=$1',[address])).rowCount)return json(res,200,{ok:true,existing:true});
+  if(walletCaptcha&&!await verifyTurnstile(input.captchaToken,ip))return json(res,400,{error:'보안 확인을 다시 해 주세요.'});
+  const gate=await dailyGate(ip,'wallet-create');
+  if(!gate.allowed)return json(res,429,{error:`이 네트워크에서는 오늘 지갑을 더 만들 수 없어요. (하루 ${gate.limit}개)`});
+  await query('INSERT INTO ieum_web_wallets(address,created_ip) VALUES($1,$2) ON CONFLICT DO NOTHING',[address,ip.slice(0,64)]);
+  await audit({action:'web-wallet-created',ip,address});
+  return json(res,201,{ok:true,remaining:gate.remaining});
+}
+
 async function publicRpc(req,res){
   const cors={'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type'};
   if(req.method==='OPTIONS'){res.writeHead(204,cors);return res.end();}
@@ -500,6 +528,7 @@ async function publicRpc(req,res){
   const batch=Array.isArray(body)?body:[body];if(!batch.length||batch.length>20)return send(400,{error:'batch 1~20'});
   const out=await Promise.all(batch.map(async item=>{const id=item?.id??null;
     if(!PUBLIC_RPC_METHODS.has(item?.method))return {jsonrpc:'2.0',id,error:{code:-32601,message:'허용되지 않은 메서드입니다.'}};
+    if(item.method==='eth_sendRawTransaction'){const gate=await dailyGate(requestIp(req),'rpc-send');if(!gate.allowed)return {jsonrpc:'2.0',id,error:{code:-32005,message:`오늘 이 네트워크에서 보낼 수 있는 거래 수(${gate.limit}건)를 넘었어요.`}};}
     try{return {jsonrpc:'2.0',id,result:(await rpc(voucherRpcUrl,item.method,Array.isArray(item.params)?item.params:[],15000)).result};}
     catch(error){return {jsonrpc:'2.0',id,error:{code:-32000,message:String(error.message||error).slice(0,300)}};}}));
   return send(200,Array.isArray(body)?out:out[0]);
@@ -761,6 +790,8 @@ async function handleRequest(req,res){
   if(url.pathname.startsWith('/api/guilds')){try{return await guildApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
   if(url.pathname.startsWith('/api/names/'))return await namesApi(req,res,url);
   if(url.pathname.startsWith('/api/learn/'))return await learnApi(req,res,url);
+  if(url.pathname.startsWith('/api/wallet/'))return await walletApi(req,res,url);
+  if(url.pathname==='/vendor/ethers.umd.min.js'){const body=await readFile(join(root,'node_modules/ethers/dist/ethers.umd.min.js'));res.writeHead(200,{'content-type':'text/javascript; charset=utf-8','cache-control':'public, max-age=86400'});return res.end(body);}
   if(url.pathname==='/rpc')return await publicRpc(req,res);
   if(url.pathname.startsWith('/api/rewards/')){try{return await rewardApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
   if(url.pathname==='/api/purchases'){try{return await purchaseApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
@@ -776,7 +807,7 @@ async function handleRequest(req,res){
   }
   const pathname = new URL(req.url, 'http://localhost').pathname;
   const detailRoutes=new Set(['/nodes','/validators','/accounts','/transactions','/explorer']);const entityRoute=/^\/(?:tx|address|block)\/[^/]+$/;const adminRoutes=/^\/admin(?:\/dashboard|\/rpc|\/waf|\/blocked|\/audit|\/peers|\/rewards)?$/;
-  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
+  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/wallet'?'wallet.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
   const safe=normalize(requested).replace(/^(\.\.(\/|\\|$))+/,''); const path=join(root,'public',safe);
   try{let body=await readFile(path);const contentType=mime[extname(path)]||'application/octet-stream';if(contentType.startsWith('text/html')&&/^\/trial\/[A-F0-9]{12}$/.test(pathname)){const campaign=(await query('SELECT * FROM ieum_trial_campaigns WHERE public_id=$1',[pathname.slice(-12)])).rows[0];let html=body.toString('utf8'),metadata=campaign?trialMetadata(campaign):'<meta name="robots" content="noindex,nofollow">';html=html.replace('</head>',`${metadata}</head>`);if(campaign)html=html.replace('<title>IEUM 첫 체험</title>',`<title>${escapeMeta(campaign.name)} · ${escapeMeta(formatVoucherAmount(campaign.reward_wei))} IEUM 첫 체험</title>`);body=Buffer.from(html);}if(contentType.startsWith('text/html')&&pathname.startsWith('/admin/')){let html=body.toString('utf8');if(!html.includes('/admin-nav.css'))html=html.replace('</head>','<link rel="stylesheet" href="/admin-nav.css?v=10014"></head>');if(!html.includes('/admin-nav.js'))html=html.replace('</body>','<script src="/admin-nav.js?v=10014"></script></body>');body=Buffer.from(html);}res.writeHead(200,{'content-type':contentType,'cache-control':'public, max-age=300'});res.end(body);}
   catch{res.writeHead(404);res.end('Not found');}
@@ -784,5 +815,6 @@ async function handleRequest(req,res){
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   readFile(join(root,'db/migrate-1.0.0.19.sql'),'utf8').then(sql=>query(sql)).then(()=>console.log('DB 1.0.0.19 스키마 확인 완료')).catch(error=>console.error(`DB 1.0.0.19 스키마 적용 실패: ${error.message}`));
+  readFile(join(root,'db/migrate-1.0.0.27.sql'),'utf8').then(sql=>query(sql)).then(()=>console.log('DB 1.0.0.27 스키마 확인 완료')).catch(error=>console.error(`DB 1.0.0.27 스키마 적용 실패: ${error.message}`));
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
 }
