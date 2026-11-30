@@ -1,5 +1,14 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.25 - 2026-11-30
+
+- 이름 계약 v2: 이름 소유권을 ERC-721 NFT로 발행(지갑에서 보이고 `transferFrom`으로 이전), 만료된 이름은 이전 불가
+- 가격을 길이별 5단계로 변경(3·4·5·6·7자 이상, 기본 64/16/4/1/0.25 IEUM/년, 짧을수록 4배씩), 관리자 `setPrices`로 조정
+- `/names` 구매 페이지 개편: 지갑 연결·네트워크 추가, 가격표, 기간별 합계, 구매, 내 이름(갱신·주소 연결·대표 이름·보내기)
+- 지갑용 공개 RPC `/rpc` 추가: 허용 메서드만 노드로 전달, IP당 분당 제한(`IEUM_PUBLIC_RPC_PER_MINUTE`)
+- API: `/api/names/prices`, `/api/names/owned`, `/api/names/tx?action=register|renew|setAddr|setPrimary|setText|transfer`
+- 배포 스크립트 `--prices 64,16,4,1,0.25`, 설정 `IEUM_NAMES_FROM_BLOCK`
+
 ## 1.0.0.24 - 2026-11-30
 
 - `.ieum` 이름 서비스(IeumNames 계약, ENS 축소판) 추가: 등록·갱신(1~10년)·주소 연결·텍스트·역방향 대표 이름·예약어

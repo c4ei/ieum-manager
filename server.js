@@ -17,7 +17,7 @@ import {decryptVoucherSecret,encryptVoucherSecret} from './lib/voucher-archive.j
 import {jwtAdmin,jwtUser} from './lib/admin-auth.js';
 import {ACCRUAL_DAILY_CAP_WEI,buildAccrualGrant,buildIncidentEvent,incidentConfirmation,kstDate} from './lib/accrual.js';
 import {createTrialMailer,createVerificationToken,emailDigest,normalizeEmail,validEmail,verificationDigest} from './lib/trial-email.js';
-import {lookupName,namesContract,normalizeName,registerRequest,reverseName} from './lib/names.js';
+import {buildNameTx,lookupName,namesContract,normalizeName,ownedNames,priceTable,reverseName} from './lib/names.js';
 const namesCache=new Map();async function cachedNames(key,load){const hit=namesCache.get(key);if(hit&&hit.at>Date.now()-15000)return hit.value;const value=await load();if(namesCache.size>2000)namesCache.clear();namesCache.set(key,{at:Date.now(),value});return value;}
 
 const root = new URL('.', import.meta.url).pathname;
@@ -437,13 +437,55 @@ async function confirmCheckins(identity){
   for(const row of rows){try{const receipt=(await rpc(voucherRpcUrl,'eth_getTransactionReceipt',[row.payout_hash])).result;if(receipt)await query("UPDATE ieum_accrual_checkins SET status='confirmed',updated_at=now() WHERE id=$1",[row.id]);}catch{}}
 }
 
+async function namesApi(req,res,url){
+  if(req.method!=='GET')return json(res,405,{error:'GET만 지원합니다.'});
+  const contract=namesContract();if(!contract||!voucherRpcUrl)return json(res,200,{enabled:false});
+  const kind=url.pathname.slice(11),p=k=>String(url.searchParams.get(k)||'').trim();
+  try{
+    if(kind==='prices')return json(res,200,{enabled:true,contract,chainId:21004,rpcUrl:'/rpc',prices:await cachedNames('prices',()=>priceTable(voucherRpcUrl,contract))});
+    if(kind==='lookup'){const info=await cachedNames(`l:${normalizeName(p('name'))}`,()=>lookupName(voucherRpcUrl,contract,p('name')));return json(res,200,{enabled:true,contract,chainId:21004,...info});}
+    if(kind==='reverse'){if(!validAddress(p('address')))return json(res,400,{error:'0x로 시작하는 올바른 지갑 주소를 입력하세요.'});return json(res,200,{enabled:true,address:p('address'),name:await cachedNames(`r:${p('address').toLowerCase()}`,()=>reverseName(voucherRpcUrl,contract,p('address')))});}
+    if(kind==='owned'){if(!validAddress(p('address')))return json(res,400,{error:'0x로 시작하는 올바른 지갑 주소를 입력하세요.'});return json(res,200,{enabled:true,address:p('address'),names:await cachedNames(`o:${p('address').toLowerCase()}`,()=>ownedNames(voucherRpcUrl,contract,p('address')))});}
+    if(kind==='tx'||kind==='register-tx'){
+      const action=kind==='register-tx'?'register':p('action'),years=Number(p('years')||1);
+      for(const k of ['owner','addr','from','to'])if(p(k)&&!validAddress(p(k)))return json(res,400,{error:`${k} 주소가 올바르지 않습니다.`});
+      if(['register','renew'].includes(action)&&(!Number.isInteger(years)||years<1||years>10))return json(res,400,{error:'기간은 1~10년입니다.'});
+      const info=await lookupName(voucherRpcUrl,contract,p('name'));
+      if(!info.valid)return json(res,400,{error:'이름은 3~32자 소문자·숫자·하이픈만 쓸 수 있습니다.'});
+      if(action==='register'&&!info.available)return json(res,409,{error:'이미 등록됐거나 예약된 이름입니다.'});
+      if(action!=='register'&&!info.owner)return json(res,404,{error:'등록되지 않은 이름입니다.'});
+      if(['setAddr'].includes(action)&&!p('addr'))return json(res,400,{error:'연결할 주소가 필요합니다.'});
+      if(action==='transfer'&&(!p('from')||!p('to')))return json(res,400,{error:'보내는 주소와 받는 주소가 필요합니다.'});
+      const valueWei=['register','renew'].includes(action)?BigInt(info.yearlyPriceWei)*BigInt(years):0n;
+      return json(res,200,{chainId:21004,action,name:info.name,valueIeum:formatVoucherAmount(valueWei),tx:buildNameTx(contract,action,{name:info.name,owner:p('owner'),addr:p('addr'),from:p('from'),to:p('to'),years,valueWei,key:p('key'),value:p('value')})});
+    }
+    return json(res,404,{error:'not found'});
+  }catch(error){return json(res,502,{error:error.message?.includes('지원하지')?error.message:'이름 서비스 조회에 실패했습니다.'});}
+}
+
+// 브라우저 지갑이 이음체인에 연결할 수 있게 허용된 메서드만 노드로 넘기는 공개 RPC입니다.
+const PUBLIC_RPC_METHODS=new Set(['eth_chainId','net_version','eth_blockNumber','eth_getBalance','eth_getCode','eth_call','eth_estimateGas','eth_gasPrice','eth_maxPriorityFeePerGas','eth_feeHistory','eth_getTransactionCount','eth_sendRawTransaction','eth_getTransactionReceipt','eth_getTransactionByHash','eth_getBlockByNumber','eth_getBlockByHash','eth_getLogs','eth_syncing','web3_clientVersion']);
+const rpcBuckets=new Map();
+function rpcAllowed(ip){const now=Date.now(),b=rpcBuckets.get(ip)||{at:now,n:0};if(now-b.at>60000){b.at=now;b.n=0;}b.n++;rpcBuckets.set(ip,b);if(rpcBuckets.size>10000)rpcBuckets.clear();return b.n<=Number(process.env.IEUM_PUBLIC_RPC_PER_MINUTE||300);}
+async function publicRpc(req,res){
+  const cors={'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type'};
+  if(req.method==='OPTIONS'){res.writeHead(204,cors);return res.end();}
+  const send=(code,body)=>{res.writeHead(code,{...cors,'content-type':'application/json'});res.end(JSON.stringify(body));};
+  if(req.method!=='POST')return send(405,{error:'POST only'});
+  if(!voucherRpcUrl)return send(503,{error:'rpc unavailable'});
+  if(!rpcAllowed(requestIp(req)))return send(429,{jsonrpc:'2.0',id:null,error:{code:-32005,message:'요청이 너무 많습니다. 잠시 후 다시 시도하세요.'}});
+  let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>131072)return send(413,{error:'too large'});}
+  let body;try{body=JSON.parse(raw);}catch{return send(400,{jsonrpc:'2.0',id:null,error:{code:-32700,message:'parse error'}});}
+  const batch=Array.isArray(body)?body:[body];if(!batch.length||batch.length>20)return send(400,{error:'batch 1~20'});
+  const out=await Promise.all(batch.map(async item=>{const id=item?.id??null;
+    if(!PUBLIC_RPC_METHODS.has(item?.method))return {jsonrpc:'2.0',id,error:{code:-32601,message:'허용되지 않은 메서드입니다.'}};
+    try{return {jsonrpc:'2.0',id,result:(await rpc(voucherRpcUrl,item.method,Array.isArray(item.params)?item.params:[],15000)).result};}
+    catch(error){return {jsonrpc:'2.0',id,error:{code:-32000,message:String(error.message||error).slice(0,300)}};}}));
+  return send(200,Array.isArray(body)?out:out[0]);
+}
+
 async function rewardApi(req,res,url){
   if(!sameOrigin(req))return json(res,403,{error:'허용되지 않은 Origin입니다.'});
-  if(req.method==='GET'&&url.pathname.startsWith('/api/names/')){const contract=namesContract();if(!contract||!voucherRpcUrl)return json(res,200,{enabled:false});const kind=url.pathname.slice(11);try{
-    if(kind==='lookup'){const info=await cachedNames(`l:${normalizeName(url.searchParams.get('name'))}`,()=>lookupName(voucherRpcUrl,contract,url.searchParams.get('name')));return json(res,200,{enabled:true,contract,chainId:21004,...info});}
-    if(kind==='reverse'){const address=String(url.searchParams.get('address')||'').trim();if(!validAddress(address))return json(res,400,{error:'0x로 시작하는 올바른 지갑 주소를 입력하세요.'});return json(res,200,{enabled:true,address,name:await cachedNames(`r:${address.toLowerCase()}`,()=>reverseName(voucherRpcUrl,contract,address))});}
-    if(kind==='register-tx'){const years=Number(url.searchParams.get('years')||1),owner=String(url.searchParams.get('owner')||'').trim();if(!Number.isInteger(years)||years<1||years>10)return json(res,400,{error:'등록 기간은 1~10년입니다.'});if(owner&&!validAddress(owner))return json(res,400,{error:'소유자 주소가 올바르지 않습니다.'});const info=await lookupName(voucherRpcUrl,contract,url.searchParams.get('name'));if(!info.valid)return json(res,400,{error:'이름은 3~32자 소문자·숫자·하이픈만 쓸 수 있습니다.'});if(!info.available)return json(res,409,{error:'이미 등록됐거나 예약된 이름입니다.'});return json(res,200,{chainId:21004,tx:registerRequest(contract,{name:info.name,owner,years,valueWei:BigInt(info.yearlyPriceWei)*BigInt(years)})});}
-    return json(res,404,{error:'not found'});}catch(error){return json(res,502,{error:'이름 서비스 조회에 실패했습니다.'});}}
   if(req.method==='GET'&&url.pathname==='/api/rewards/accrual'){const address=String(url.searchParams.get('address')||'').trim();if(!validAddress(address))return json(res,400,{error:'0x로 시작하는 올바른 지갑 주소를 입력하세요.'});return json(res,200,{...await chainAccountView(address),checkin:{enabled:checkinEnabled(),amount:formatVoucherAmount(checkinAccrualWei),webDailyCap:formatVoucherAmount(webAccrualDailyCapWei)}});}
   const user=aahUser(req);if(!user)return json(res,401,{error:'AAH 로그인이 필요합니다.'});
   if(req.method==='GET'&&url.pathname==='/api/rewards/checkin/me'){const identity=String(user.email||user.username||user.sub);await confirmCheckins(identity);const rows=(await query('SELECT kst_date::text,address,amount_wei::text,status,payout_hash,created_at FROM ieum_accrual_checkins WHERE user_id=$1 ORDER BY kst_date DESC LIMIT 30',[identity])).rows;return json(res,200,{today:kstDate(),items:rows.map(row=>({date:row.kst_date,address:row.address,amount:formatVoucherAmount(row.amount_wei),status:row.status,txHash:row.payout_hash,createdAt:row.created_at}))});}
@@ -696,6 +738,8 @@ async function handleRequest(req,res){
   if(url.pathname.startsWith('/api/admin/')){try{return await adminApi(req,res,url);}catch(error){await audit({action:'admin-error',ip:requestIp(req),error:error.message});return json(res,400,{error:error.message});}}
   if(url.pathname==='/api/session')return json(res,200,{admin:Boolean(aahAdmin(req))});
   if(url.pathname.startsWith('/api/guilds')){try{return await guildApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
+  if(url.pathname.startsWith('/api/names/'))return await namesApi(req,res,url);
+  if(url.pathname==='/rpc')return await publicRpc(req,res);
   if(url.pathname.startsWith('/api/rewards/')){try{return await rewardApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
   if(url.pathname==='/api/purchases'){try{return await purchaseApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
   if(url.pathname.startsWith('/api/vouchers/')){try{return await voucherPublicApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}

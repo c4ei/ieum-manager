@@ -1,0 +1,20 @@
+.gap{gap:8px;flex-wrap:wrap;align-items:center}
+.search{display:flex;gap:8px;align-items:center}
+.search input{flex:1;min-width:0}
+.search .suffix{font-weight:700;opacity:.7}
+.total{margin:0 0 0 auto}
+.total b{font-size:1.25em}
+#buy{margin-top:12px}
+#buy .primary,#purchase{width:100%;margin-top:8px}
+.ghost{background:transparent;border:1px solid currentColor}
+.notice{padding:10px 12px;border-radius:8px;background:rgba(255,180,0,.15)}
+table.prices{width:100%;border-collapse:collapse}
+table.prices th,table.prices td{text-align:left;padding:8px 6px;border-bottom:1px solid rgba(127,127,127,.25)}
+table.prices td:nth-child(2){font-weight:700;white-space:nowrap}
+table.prices .bar{height:8px;border-radius:4px;background:currentColor;opacity:.35;min-width:2px}
+.name-item{padding:12px 0;border-bottom:1px solid rgba(127,127,127,.25)}
+.name-item h3{margin:0 0 4px}
+.name-item .row{gap:6px;flex-wrap:wrap;margin-top:8px}
+.name-item input{flex:1;min-width:180px}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.8em;background:rgba(0,160,120,.18);margin-left:6px}
+.badge.warn{background:rgba(255,120,0,.2)}

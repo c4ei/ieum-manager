@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
+import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
+
 /// @title IeumNames - 이음체인 이름 서비스(.ieum)
 /// @notice 등록·갱신·주소 연결·역방향 이름을 한 계약에서 처리하는 ENS 축소판입니다.
+///         이름 소유권은 ERC-721 토큰(tokenId = uint256(keccak256(이름)))이라 지갑에서 NFT처럼 보이고 옮길 수 있습니다.
 /// @dev 이음체인은 거래가 없으면 블록이 생기지 않아 block.timestamp가 실제 시각보다 늦을 수 있습니다.
 ///      그래서 만료 뒤 유예기간(GRACE)을 두고, 유예기간에는 기존 소유자만 갱신할 수 있게 합니다.
-contract IeumNames {
-    struct Record { address owner; address addr; uint64 expires; }
+contract IeumNames is ERC721 {
+    struct Record { address addr; uint64 expires; }
 
     uint64 public constant YEAR = 365 days;
     uint64 public constant GRACE = 90 days;
@@ -14,7 +17,7 @@ contract IeumNames {
 
     address public admin;
     address public treasury;
-    uint256[3] public yearlyPrice; // [3글자, 4글자, 5글자 이상]
+    uint256[5] private yearlyPrice; // [3, 4, 5, 6, 7글자 이상] 짧을수록 비쌈
 
     mapping(bytes32 => Record) private records;
     mapping(bytes32 => string) private labels;
@@ -25,12 +28,11 @@ contract IeumNames {
 
     event Registered(bytes32 indexed id, string name, address indexed owner, uint64 expires);
     event Renewed(bytes32 indexed id, uint64 expires);
-    event Transferred(bytes32 indexed id, address indexed owner);
     event AddrChanged(bytes32 indexed id, address addr);
     event TextChanged(bytes32 indexed id, string key, string value);
     event PrimaryChanged(address indexed account, bytes32 indexed id);
     event Reserved(bytes32 indexed id, bool reserved);
-    event PricesChanged(uint256 three, uint256 four, uint256 fivePlus);
+    event PricesChanged(uint256[5] prices);
     event AdminChanged(address admin, address treasury);
 
     error InvalidName();
@@ -44,10 +46,10 @@ contract IeumNames {
 
     modifier onlyAdmin() { if (msg.sender != admin) revert NotAdmin(); _; }
 
-    constructor(address treasury_, uint256 three, uint256 four, uint256 fivePlus) {
+    constructor(address treasury_, uint256[5] memory prices) ERC721("IEUM Names", "IEUMNAME") {
         admin = msg.sender;
         treasury = treasury_ == address(0) ? msg.sender : treasury_;
-        yearlyPrice = [three, four, fivePlus];
+        yearlyPrice = prices;
     }
 
     // ---------- 조회 ----------
@@ -68,7 +70,13 @@ contract IeumNames {
     function price(string calldata name, uint8 years_) public view returns (uint256) {
         if (years_ == 0 || years_ > MAX_YEARS) revert BadYears();
         uint256 len = bytes(name).length;
-        return yearlyPrice[len <= 3 ? 0 : len == 4 ? 1 : 2] * years_;
+        return yearlyPrice[len >= 7 ? 4 : len < 3 ? 0 : len - 3] * years_;
+    }
+
+    function priceTable() external view returns (uint256[5] memory) { return yearlyPrice; }
+
+    function ownerOfName(string calldata name) public view returns (address) {
+        return _ownerOf(uint256(keccak256(bytes(name))));
     }
 
     function available(string calldata name) public view returns (bool) {
@@ -85,8 +93,9 @@ contract IeumNames {
     function recordOf(string calldata name)
         external view returns (address owner, address addr, uint64 expires, bool active)
     {
-        Record storage r = records[keccak256(bytes(name))];
-        return (r.owner, r.addr, r.expires, r.expires > block.timestamp);
+        bytes32 id = keccak256(bytes(name));
+        Record storage r = records[id];
+        return (_ownerOf(uint256(id)), r.addr, r.expires, r.expires > block.timestamp);
     }
 
     function text(string calldata name, string calldata key) external view returns (string memory) {
@@ -119,7 +128,7 @@ contract IeumNames {
     function renew(string calldata name, uint8 years_) external payable returns (uint64) {
         bytes32 id = keccak256(bytes(name));
         Record storage r = records[id];
-        if (r.owner == address(0) || r.expires + GRACE <= block.timestamp) revert Expired();
+        if (_ownerOf(uint256(id)) == address(0) || r.expires + GRACE <= block.timestamp) revert Expired();
         uint256 cost = price(name, years_);
         if (msg.value < cost) revert Underpaid(cost);
         uint64 base = r.expires > block.timestamp ? r.expires : uint64(block.timestamp);
@@ -143,13 +152,6 @@ contract IeumNames {
         if (bytes(key).length > 64 || bytes(value).length > 512) revert InvalidName();
         texts[_textSlot(id)][key] = value;
         emit TextChanged(id, key, value);
-    }
-
-    function transfer(string calldata name, address newOwner) external {
-        bytes32 id = _owned(name);
-        if (newOwner == address(0)) revert NotOwner();
-        records[id].owner = newOwner;
-        emit Transferred(id, newOwner);
     }
 
     /// @notice 내 주소의 대표 이름을 정합니다. 그 이름의 연결 주소가 내 주소여야 합니다.
@@ -184,9 +186,9 @@ contract IeumNames {
         return _create(id, name, owner, years_);
     }
 
-    function setPrices(uint256 three, uint256 four, uint256 fivePlus) external onlyAdmin {
-        yearlyPrice = [three, four, fivePlus];
-        emit PricesChanged(three, four, fivePlus);
+    function setPrices(uint256[5] calldata prices) external onlyAdmin {
+        yearlyPrice = prices;
+        emit PricesChanged(prices);
     }
 
     function setAdmin(address admin_, address treasury_) external onlyAdmin {
@@ -201,7 +203,10 @@ contract IeumNames {
     function _create(bytes32 id, string calldata name, address owner, uint8 years_) private returns (uint64 expires) {
         ++generation[id]; // 이전 소유자의 텍스트가 새 소유자에게 남지 않도록
         expires = uint64(block.timestamp) + YEAR * years_;
-        records[id] = Record(owner, owner, expires);
+        records[id] = Record(owner, expires);
+        uint256 tokenId = uint256(id);
+        if (_ownerOf(tokenId) != address(0)) _burn(tokenId); // 유예기간이 지난 이전 토큰 회수
+        _mint(owner, tokenId);
         labels[id] = name;
         emit Registered(id, name, owner, expires);
     }
@@ -210,9 +215,21 @@ contract IeumNames {
 
     function _owned(string calldata name) private view returns (bytes32 id) {
         id = keccak256(bytes(name));
-        Record storage r = records[id];
-        if (r.owner != msg.sender) revert NotOwner();
-        if (r.expires <= block.timestamp) revert Expired();
+        if (_ownerOf(uint256(id)) != msg.sender) revert NotOwner();
+        if (records[id].expires <= block.timestamp) revert Expired();
+    }
+
+    /// @dev 만료된 이름은 옮길 수 없습니다(발행·회수는 허용).
+    function _update(address to, uint256 tokenId, address auth) internal override returns (address from) {
+        from = _ownerOf(tokenId);
+        if (from != address(0) && to != address(0) && records[bytes32(tokenId)].expires <= block.timestamp) revert Expired();
+        return super._update(to, tokenId, auth);
+    }
+
+    function tokenURI(uint256 tokenId) public view override returns (string memory) {
+        _requireOwned(tokenId);
+        string memory full = string.concat(labels[bytes32(tokenId)], ".ieum");
+        return string.concat('data:application/json;utf8,{"name":"', full, '","description":"IEUM Name Service ', full, '"}');
     }
 
     function _settle(uint256 cost) private {
