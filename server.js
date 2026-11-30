@@ -17,8 +17,9 @@ import {decryptVoucherSecret,encryptVoucherSecret} from './lib/voucher-archive.j
 import {jwtAdmin,jwtUser} from './lib/admin-auth.js';
 import {ACCRUAL_DAILY_CAP_WEI,buildAccrualGrant,buildIncidentEvent,incidentConfirmation,kstDate} from './lib/accrual.js';
 import {createTrialMailer,createVerificationToken,emailDigest,normalizeEmail,validEmail,verificationDigest} from './lib/trial-email.js';
-import {buildNameTx,lookupName,namesContract,normalizeName,ownedNames,priceTable,reverseName} from './lib/names.js';
+import {buildNameTx,lookupName,nameIncome,namesContract,normalizeName,ownedNames,priceTable,reverseName} from './lib/names.js';
 import {questProgress} from './lib/learn.js';
+import {buildTransparency} from './lib/transparency.js';
 import {consumeDaily,dailyLimits,quarantineEntry} from './lib/ip-limits.js';
 import {PAYOUT_NONCE_SQL} from './lib/payout-nonce.js';
 const namesCache=new Map();async function cachedNames(key,load){const hit=namesCache.get(key);if(hit&&hit.at>Date.now()-15000)return hit.value;const value=await load();if(namesCache.size>2000)namesCache.clear();namesCache.set(key,{at:Date.now(),value});return value;}
@@ -442,6 +443,48 @@ async function confirmCheckins(identity){
   for(const row of rows){try{const receipt=(await rpc(voucherRpcUrl,'eth_getTransactionReceipt',[row.payout_hash])).result;if(receipt)await query("UPDATE ieum_accrual_checkins SET status='confirmed',updated_at=now() WHERE id=$1",[row.id]);}catch{}}
 }
 
+// 투명성 대시보드: 공개해도 되는 합계와 공개 주소 잔액만 모은다(개인 주소·IP는 내보내지 않음). 60초 캐시.
+let transparencyCache={at:0,data:null,pending:null};
+async function transparencyData(){
+  if(transparencyCache.data&&Date.now()-transparencyCache.at<60_000)return transparencyCache.data;
+  if(transparencyCache.pending)return transparencyCache.pending;
+  transparencyCache.pending=(async()=>{
+    const one=async(sql,params=[])=>{try{return (await query(sql,params)).rows[0]||null;}catch{return null;}};
+    const all=async(sql,params=[])=>{try{return (await query(sql,params)).rows;}catch{return [];}};
+    const balance=async address=>{if(!address||!voucherRpcUrl)return null;try{return {address,wei:(await rpc(voucherRpcUrl,'eth_getBalance',[address,'latest'])).result};}catch{return null;}};
+    const names=namesContract(),payoutAddress=voucherPrivateKey?new Wallet(voucherPrivateKey).address:'';
+    const sum="count(*)::int count,coalesce(sum(amount_wei),0)::text wei";
+    const [faucet,checkin,trial,voucher,guilds,webWallets,checkinAddresses,daily,payout,foundation,namesIncome,snap]=await Promise.all([
+      one(`SELECT ${sum} FROM ieum_faucet_claims WHERE status='sent'`),
+      one(`SELECT ${sum} FROM ieum_accrual_checkins WHERE status IN ('sent','confirmed')`),
+      one("SELECT count(*)::int count,coalesce(sum(c.reward_wei),0)::text wei FROM ieum_trial_claims t JOIN ieum_trial_campaigns c ON c.id=t.campaign_id WHERE t.status='paid'"),
+      one(`SELECT ${sum} FROM ieum_vouchers WHERE status='claimed'`),
+      one('SELECT count(*)::int count,coalesce(sum(amount),0)::text wei FROM guild_payment_receipts'),
+      one('SELECT count(*)::int n FROM ieum_web_wallets'),
+      one("SELECT count(DISTINCT address)::int n FROM ieum_accrual_checkins WHERE status IN ('sent','confirmed')"),
+      all(`SELECT kind,day,sum(wei)::text AS wei FROM (
+        SELECT 'faucet' kind,kst_date::text AS day,amount_wei AS wei FROM ieum_faucet_claims WHERE status='sent' AND kst_date>=current_date-15
+        UNION ALL SELECT 'checkin',kst_date::text,amount_wei FROM ieum_accrual_checkins WHERE status IN ('sent','confirmed') AND kst_date>=current_date-15
+        UNION ALL SELECT 'trial',(t.paid_at AT TIME ZONE 'Asia/Seoul')::date::text,c.reward_wei FROM ieum_trial_claims t JOIN ieum_trial_campaigns c ON c.id=t.campaign_id WHERE t.status='paid' AND t.paid_at>=now()-interval '16 days'
+        UNION ALL SELECT 'voucher',(claimed_at AT TIME ZONE 'Asia/Seoul')::date::text,amount_wei FROM ieum_vouchers WHERE status='claimed' AND claimed_at>=now()-interval '16 days'
+      ) x GROUP BY kind,day`),
+      balance(payoutAddress),balance(FOUNDATION_WALLET),names&&voucherRpcUrl?nameIncome(voucherRpcUrl,names).catch(()=>null):null,
+      snapshot().catch(()=>null),
+    ]);
+    const s=snap?.chain?.supply;
+    const data=buildTransparency({
+      supply:s?{total:s.totalIssuedFormatted,circulating:s.circulatingFormatted,locked:s.lockedFormatted}:null,
+      wallets:{payout,foundation},
+      payouts:{faucet,checkin,trial,voucher},
+      income:{names:namesIncome,guilds},
+      participation:{webWallets:webWallets?.n??null,checkinAddresses:checkinAddresses?.n??null,faucetClaims:faucet?.count??null},
+      daily,
+    });
+    transparencyCache={at:Date.now(),data,pending:null};return data;
+  })().catch(error=>{transparencyCache.pending=null;throw error;});
+  return transparencyCache.pending;
+}
+
 async function learnApi(req,res,url){
   if(req.method!=='GET'||url.pathname!=='/api/learn/progress')return json(res,404,{error:'Not found'});
   const address=String(url.searchParams.get('address')||'').trim();
@@ -834,6 +877,7 @@ async function handleRequest(req,res){
   if(url.pathname.startsWith('/api/names/'))return await namesApi(req,res,url);
   if(url.pathname.startsWith('/api/learn/'))return await learnApi(req,res,url);
   if(url.pathname.startsWith('/api/wallet/'))return await walletApi(req,res,url);
+  if(url.pathname==='/api/transparency'){if(req.method!=='GET')return json(res,405,{error:'GET만 지원합니다.'});return json(res,200,await transparencyData());}
   if(url.pathname==='/vendor/ethers.umd.min.js'){const body=await readFile(join(root,'node_modules/ethers/dist/ethers.umd.min.js'));res.writeHead(200,{'content-type':'text/javascript; charset=utf-8','cache-control':'public, max-age=86400'});return res.end(body);}
   if(url.pathname==='/rpc')return await publicRpc(req,res);
   if(url.pathname.startsWith('/api/rewards/')){try{return await rewardApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
@@ -850,7 +894,7 @@ async function handleRequest(req,res){
   }
   const pathname = new URL(req.url, 'http://localhost').pathname;
   const detailRoutes=new Set(['/nodes','/validators','/accounts','/transactions','/explorer']);const entityRoute=/^\/(?:tx|address|block)\/[^/]+$/;const adminRoutes=/^\/admin(?:\/dashboard|\/rpc|\/waf|\/blocked|\/audit|\/peers|\/rewards)?$/;
-  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/wallet'?'wallet.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
+  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
   const safe=normalize(requested).replace(/^(\.\.(\/|\\|$))+/,''); const path=join(root,'public',safe);
   try{let body=await readFile(path);const contentType=mime[extname(path)]||'application/octet-stream';if(contentType.startsWith('text/html')&&/^\/trial\/[A-F0-9]{12}$/.test(pathname)){const campaign=(await query('SELECT * FROM ieum_trial_campaigns WHERE public_id=$1',[pathname.slice(-12)])).rows[0];let html=body.toString('utf8'),metadata=campaign?trialMetadata(campaign):'<meta name="robots" content="noindex,nofollow">';html=html.replace('</head>',`${metadata}</head>`);if(campaign)html=html.replace('<title>IEUM 첫 체험</title>',`<title>${escapeMeta(campaign.name)} · ${escapeMeta(formatVoucherAmount(campaign.reward_wei))} IEUM 첫 체험</title>`);body=Buffer.from(html);}if(contentType.startsWith('text/html')&&pathname.startsWith('/admin/')){let html=body.toString('utf8');if(!html.includes('/admin-nav.css'))html=html.replace('</head>','<link rel="stylesheet" href="/admin-nav.css?v=10014"></head>');if(!html.includes('/admin-nav.js'))html=html.replace('</body>','<script src="/admin-nav.js?v=10014"></script></body>');body=Buffer.from(html);}res.writeHead(200,{'content-type':contentType,'cache-control':'public, max-age=300'});res.end(body);}
   catch{res.writeHead(404);res.end('Not found');}

@@ -1,0 +1,22 @@
+.claim.wide{max-width:960px}
+.pill{padding:2px 12px;border-radius:999px;font-weight:700;background:rgba(127,127,127,.2)}
+.pill.s-보조금{background:rgba(255,180,0,.2)}.pill.s-성장{background:rgba(80,160,255,.2)}.pill.s-자립{background:rgba(0,160,120,.25)}
+.meter{height:12px;border-radius:6px;background:rgba(127,127,127,.2);overflow:hidden;margin:12px 0}
+.meter span{display:block;height:100%;width:0;background:rgb(0,160,120);transition:width .5s}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.tile{padding:12px;border-radius:8px;border:1px solid rgba(127,127,127,.25)}
+.tile span{display:block;font-size:.85em;opacity:.75}
+.tile b{display:block;font-size:1.35em;margin-top:2px;word-break:break-all}
+.tile a{font-size:.8em;word-break:break-all}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+table.prices td:nth-child(2),table.prices th:nth-child(2){text-align:right}
+table.prices td:nth-child(3),table.prices th:nth-child(3){text-align:right;white-space:nowrap}
+.chart{display:flex;align-items:flex-end;gap:4px;height:180px;padding-top:8px;border-bottom:1px solid rgba(127,127,127,.35)}
+.col{flex:1;display:flex;flex-direction:column-reverse;height:100%;position:relative}
+.col i{display:block;width:100%;min-height:0}
+.col em{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:.7em;font-style:normal;opacity:.7;white-space:nowrap}
+.chart{margin-bottom:26px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.85em;margin-bottom:6px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle;background:var(--c)}
+.k-faucet{--c:#3fb68b}.k-checkin{--c:#5b8def}.k-trial{--c:#e3a33b}.k-voucher{--c:#b672d8}
+.col i.k-faucet,.col i.k-checkin,.col i.k-trial,.col i.k-voucher{background:var(--c)}

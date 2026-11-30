@@ -62,3 +62,14 @@ test('이름 API가 요청 분기에 연결돼 있다', async () => {
   for(const banned of ['eth_sendTransaction','eth_sign','personal_','admin_','debug_','ieum_'])assert.ok(!allowed.includes(banned),banned);
   assert.ok(allowed.includes('eth_sendRawTransaction'));
 });
+
+test('이름 사용료 수입은 등록·갱신 거래 금액 합계(무료 등록 제외)',async()=>{
+  const {nameIncome}=await import('../lib/names.js');
+  const http=await import('node:http');
+  const logs=[{transactionHash:'0xa'},{transactionHash:'0xa'},{transactionHash:'0xb'},{transactionHash:'0xc'}];
+  const values={'0xa':'0x3782dace9d900000','0xb':'0x0','0xc':'0xde0b6b3a7640000'};
+  const server=http.createServer(async(req,res)=>{let b='';for await(const c of req)b+=c;const m=JSON.parse(b);const result=m.method==='eth_getLogs'?logs:{value:values[m.params[0]]};res.end(JSON.stringify({jsonrpc:'2.0',id:m.id,result}));});
+  await new Promise(r=>server.listen(0,r));
+  try{const r=await nameIncome(`http://127.0.0.1:${server.address().port}`,'0x0336E6A1ff78F930aCB6Abd87783A27F50e6B97f');assert.deepEqual(r,{count:2,wei:'5000000000000000000',truncated:false});}
+  finally{server.close();}
+});

@@ -4,3 +4,5 @@
 .kind-tabs{display:flex;gap:8px;flex-wrap:wrap}.kind-tabs button{background:#102f33}.kind-tabs button[aria-pressed=true]{background:#168866;border-color:#54e6ba}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 200px}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #26584e;text-align:left;font-size:.92em;word-break:break-all}
 .badge{padding:3px 8px;border-radius:6px;background:#102f33}.badge.applied{background:#147c62}.badge.rejected{background:#7a3b1d}
+
+.row.actions{margin-top:12px}.progress i{width:0}
