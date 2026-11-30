@@ -11,7 +11,8 @@ test('하루 한도 기본값과 환경변수',()=>{
 test('한도 판정과 3배 초과 시 격리',()=>{
   assert.equal(judge(5,5).allowed,true);assert.equal(judge(6,5).allowed,false);
   assert.equal(judge(14,5).quarantine,false);assert.equal(judge(15,5).quarantine,true);
-  assert.equal(judge(3,0).quarantine,true);
+  assert.equal(judge(3,0).quarantine,false);assert.equal(judge(10,0).quarantine,true);
+  assert.equal(judge(3,1).quarantine,false);assert.equal(judge(9,1).quarantine,false);assert.equal(judge(10,1).quarantine,true);
 });
 
 test('KST 날짜 경계',()=>{

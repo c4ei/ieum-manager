@@ -167,7 +167,7 @@ async function claimFaucet(){
     const d=await api('/api/wallet/faucet',{address:wallet.address,captchaToken});
     say('faucet-msg',`${d.amount} IEUM을 보냈어요. 블록에 담기면 잔액에 보여요.`);
     for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,3000));if(!wallet)return;const b=await provider.getBalance(wallet.address).catch(()=>0n);if(b>0n){$('faucet-card').hidden=true;return refresh();}}
-  }catch(e){say('faucet-msg',e.message);$('faucet').disabled=false;}
+  }catch(e){say('faucet-msg',e.message);$('faucet').disabled=/오늘|이미|한 번/.test(e.message);} // 한도에 걸리면 다시 눌러도 소용없으니 버튼을 잠가 둔다
   finally{resetCaptcha();}
 }
 
