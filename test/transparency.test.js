@@ -17,11 +17,12 @@ test('14일 시리즈는 KST 오늘로 끝나고 종류별로 더한다',()=>{
 
 test('단계·보조율·남은 기간 계산',()=>{
   const now=new Date('2026-11-30T03:00:00Z');
-  const d=buildTransparency({now,wallets:{payout:{address:'0xp',wei:E(70)}},payouts:{faucet:{count:5,wei:E(10)},checkin:{count:3,wei:E(4)}},income:{names:{wei:E(2.8)},guilds:{count:1,wei:E(1)}},
+  const d=buildTransparency({now,minSampleWei:0n,wallets:{payout:{address:'0xp',wei:E(70)}},payouts:{faucet:{count:5,wei:E(10)},checkin:{count:3,wei:E(4)}},income:{names:{wei:E(2.8)},guilds:{count:1,wei:E(1)}},
     daily:[{kind:'faucet',day:'2026-11-30',wei:E(7)},{kind:'checkin',day:'2026-11-27',wei:E(7)}]});
   assert.equal(d.paidTotal,'14');assert.equal(d.incomeTotal,'3.8');assert.equal(d.coveragePct,27.14);assert.equal(d.stage,'보조금');
   assert.equal(d.last7Days,'14');assert.equal(d.avgDaily,'2');assert.equal(d.runwayDays,35);
-  assert.equal(buildTransparency({payouts:{faucet:{wei:E(1)}},income:{names:{wei:E(1)}}}).stage,'자립');
+  assert.equal(buildTransparency({payouts:{faucet:{wei:E(1)}},income:{names:{wei:E(1)}}}).stage,'초기');
+  assert.equal(buildTransparency({payouts:{faucet:{wei:E(100)}},income:{names:{wei:E(100)}}}).stage,'자립');
   assert.equal(buildTransparency({}).stage,'시작 전');assert.equal(buildTransparency({}).runwayDays,null);
 });
 

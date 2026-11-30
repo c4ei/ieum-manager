@@ -13,7 +13,7 @@ function render(d){
   $('stamp').textContent=`${new Date(d.generatedAt).toLocaleString('ko-KR')} 기준 · 1분마다 갱신`;
   const st=$('stage');st.textContent=d.stage;st.className=`pill s-${d.stage}`;
   const pct=d.coveragePct;$('coverage-bar').style.width=`${Math.min(100,pct??0)}%`;
-  $('coverage-text').textContent=pct==null?'아직 보상 지급 기록이 없어요.':`쓰임에서 들어온 돈 ${nice(d.incomeTotal)} IEUM은 보상으로 나간 돈 ${nice(d.paidTotal)} IEUM의 ${pct}%예요.`;
+  $('coverage-text').textContent=pct==null?'아직 보상 지급 기록이 없어요.':`쓰임에서 들어온 돈 ${nice(d.incomeTotal)} IEUM은 보상으로 나간 돈 ${nice(d.paidTotal)} IEUM의 ${pct}%예요.${d.stage==='초기'?` 보상 지급이 ${nice(d.minSample)} IEUM을 넘을 때까지는 비율이 크게 흔들려서 단계를 매기지 않아요.`:''}`;
 
   const s=d.supply;$('supply').replaceChildren(...(s?[tile('총발행',`${nice(s.total)} IEUM`),tile('유통',`${nice(s.circulating)} IEUM`),tile('잠김',`${nice(s.locked)} IEUM`)]:[el('p','muted','체인 공급량을 불러오지 못했어요.')]));
   rows($('payouts'),d.payouts);$('paid-total').textContent=nice(d.paidTotal);

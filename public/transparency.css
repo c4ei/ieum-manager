@@ -1,6 +1,6 @@
 .claim.wide{max-width:960px}
 .pill{padding:2px 12px;border-radius:999px;font-weight:700;background:rgba(127,127,127,.2)}
-.pill.s-보조금{background:rgba(255,180,0,.2)}.pill.s-성장{background:rgba(80,160,255,.2)}.pill.s-자립{background:rgba(0,160,120,.25)}
+.pill.s-초기{background:rgba(127,127,127,.25)}.pill.s-보조금{background:rgba(255,180,0,.2)}.pill.s-성장{background:rgba(80,160,255,.2)}.pill.s-자립{background:rgba(0,160,120,.25)}
 .meter{height:12px;border-radius:6px;background:rgba(127,127,127,.2);overflow:hidden;margin:12px 0}
 .meter span{display:block;height:100%;width:0;background:rgb(0,160,120);transition:width .5s}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
