@@ -1,0 +1,17 @@
+{
+  "name": "ieum-devkit-hardhat",
+  "private": true,
+  "description": "IEUM 체인용 Hardhat 스타터 킷",
+  "scripts": {
+    "compile": "hardhat compile --config hardhat.config.cjs",
+    "test": "hardhat test --config hardhat.config.cjs",
+    "node": "hardhat node --config hardhat.config.cjs",
+    "deploy:local": "hardhat run scripts/deploy.cjs --config hardhat.config.cjs --network localIeum",
+    "deploy:ieum": "hardhat run scripts/deploy.cjs --config hardhat.config.cjs --network ieum"
+  },
+  "devDependencies": {
+    "ethers": "^6.15.0",
+    "hardhat": "^2.22.0",
+    "solc": "0.8.28"
+  }
+}

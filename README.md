@@ -1,7 +1,7 @@
-# IEUM Manager 1.0.0.30
+# IEUM Manager 1.0.0.31
 
-관리 정책 파일이 전원 차단 등으로 비었을 때 서버가 반복 종료되던 문제의 수정과 복구 방법은
-[`docs/VERSION_1.0.0.30_TRANSPARENCY.md`](docs/VERSION_1.0.0.30_TRANSPARENCY.md)를 참고하세요.
+이번 버전의 개발 놀이터(`/dev`)·컨트랙트 템플릿·스타터 킷 안내는
+[`docs/VERSION_1.0.0.31_DEV.md`](docs/VERSION_1.0.0.31_DEV.md)를 참고하세요.
 
 ## 이전 1.0.0.21
 

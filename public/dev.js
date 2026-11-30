@@ -1,0 +1,338 @@
+// IEUM 개발 놀이터: 컴파일(워커)·서명은 브라우저에서, 체인 접근은 같은 출처 /rpc 로만 한다.
+const {ethers}=window;
+const CHAIN_ID=21004,WALLET_STORE='ieum.webwallet.v1',DEPLOY_STORE='ieum.dev.deployments.v1',DRAFT_STORE='ieum.dev.draft.v1',IDLE_MS=5*60_000;
+const $=id=>document.getElementById(id);
+const say=(id,t)=>{$(id).textContent=t;};
+const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids.filter(k=>k!=null));return n;};
+const short=a=>a?`${a.slice(0,6)}…${a.slice(-4)}`:'';
+const fee=wei=>wei<10n**12n?`${wei.toLocaleString()} wei (0.000001 IEUM 미만)`:`약 ${ethers.formatEther(wei)} IEUM`;
+const fmt=wei=>Number(ethers.formatEther(wei)).toLocaleString('ko-KR',{maximumFractionDigits:6});
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d;}catch{return d;}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
+// 같은 요청을 잠깐 캐시하는 ethers 기본값을 끈다(배포 직후 잔액·nonce가 옛값으로 보이는 문제 방지).
+const provider=new ethers.JsonRpcProvider(`${location.origin}/rpc`,CHAIN_ID,{staticNetwork:true,cacheTimeout:-1});
+
+const TEMPLATES=[
+  {id:'IeumToken',title:'토큰 (ERC-20)',tag:'기본',desc:'이름·기호·초기 발행량으로 나만의 토큰을 만들어요. 소유자만 추가 발행.',args:'예: "Study Coin", "STC", 1000'},
+  {id:'IeumBadge',title:'배지 (양도 불가 NFT)',tag:'신원·퀘스트',desc:'발급자가 주는 소울바운드 배지. 퀘스트 완료·자격 증명에 써요. 개인정보는 넣지 마세요.',args:'예: "IEUM Quest", "IQB"'},
+  {id:'GameItems',title:'게임 아이템 (ERC-1155)',tag:'게임',desc:'아이템 종류·공급 한도를 만들고 게임 서버가 지급. 귀속템(거래 불가)도 지원해요.',args:'예: "https://game.example/items/{id}.json"'},
+  {id:'Escrow',title:'에스크로',tag:'거래',desc:'구매자가 맡기고 받으면 풀어 줘요. 중재자 분쟁·기한 초과 환불 포함.',args:'인자 없음'},
+  {id:'MatchEscrow',title:'게임 대전 판돈',tag:'게임',desc:'두 플레이어가 같은 판돈을 걸고, 게임 서버(심판) 서명으로 승자에게 지급해요.',args:'예: 심판 주소, 수수료 받을 주소, 수수료 bps(500=5%)'},
+  {id:'',title:'빈 계약',tag:'직접',desc:'처음부터 직접 작성해요.',args:''},
+];
+const BLANK=`// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+contract Hello {
+    string public message = unicode"안녕, IEUM!";
+    event Changed(address indexed by, string message);
+
+    function setMessage(string calldata next) external {
+        message = next;
+        emit Changed(msg.sender, next);
+    }
+}
+`;
+
+// ---------- 컴파일 ----------
+let worker=null,workerReady=null,seq=0;const waiting=new Map();
+function startWorker(){
+  worker=new Worker('/dev-worker.js');
+  workerReady=new Promise((resolve,reject)=>{
+    const t=setTimeout(()=>reject(new Error('컴파일러를 불러오지 못했어요. 새로고침해 주세요.')),60_000);
+    worker.addEventListener('message',({data})=>{
+      if(data?.ready){clearTimeout(t);resolve(data.version);return;}
+      const w=waiting.get(data?.id);if(w){waiting.delete(data.id);data.ok?w.resolve(data.output):w.reject(new Error(data.error));}
+    });
+    worker.addEventListener('error',e=>{clearTimeout(t);reject(new Error(e.message||'컴파일러 오류'));});
+  });
+  workerReady.then(v=>say('compile-msg',`컴파일러 solc ${v} 준비됨`)).catch(e=>say('compile-msg',e.message));
+}
+function compileSources(sources){
+  return workerReady.then(()=>new Promise((resolve,reject)=>{const id=++seq;waiting.set(id,{resolve,reject});worker.postMessage({id,sources});}));
+}
+
+let compiled={},current=null;
+async function compile(){
+  const file=($('file').value.trim()||'MyContract.sol').replace(/[^\w.-]/g,'_');
+  const code=$('code').value;save(DRAFT_STORE,{file,code});
+  $('compile').disabled=true;say('compile-msg','컴파일 중…');$('diag').replaceChildren();
+  try{
+    const out=await compileSources({[file]:{content:code}});
+    const errors=(out.errors||[]).sort((a,b)=>(a.severity==='error'?0:1)-(b.severity==='error'?0:1));
+    for(const e of errors){
+      const li=el('li',{className:e.severity==='error'?'err':'warn'},el('b',{},e.severity==='error'?'오류 ':'경고 '),el('pre',{},e.formattedMessage||e.message));
+      if(/import/i.test(e.message||'')&&/not supported|not found/i.test(e.message||''))li.append(el('p',{className:'muted'},'놀이터는 한 파일만 컴파일해요. 외부 import(OpenZeppelin 등)는 스타터 킷(Hardhat·Foundry)에서 써 주세요.'));
+      $('diag').append(li);
+    }
+    if(errors.some(e=>e.severity==='error')){say('compile-msg','컴파일 실패');$('s-result').hidden=true;$('s-deploy').hidden=true;return;}
+    compiled={};
+    for(const [,cs] of Object.entries(out.contracts||{}))for(const [name,c] of Object.entries(cs)){
+      if(!c.evm?.bytecode?.object)continue; // 인터페이스·추상 계약은 배포 대상이 아님
+      compiled[name]={abi:c.abi,bytecode:`0x${c.evm.bytecode.object}`,runtime:(c.evm.deployedBytecode?.object||'').length/2};
+    }
+    const names=Object.keys(compiled);
+    if(!names.length){say('compile-msg','배포할 수 있는 계약이 없어요.');return;}
+    const sel=$('contract');sel.replaceChildren(...names.map(n=>el('option',{value:n,textContent:n})));
+    const main=names.find(n=>file.startsWith(n))||names[names.length-1];sel.value=main;
+    say('compile-msg',`컴파일 성공 · 계약 ${names.length}개${errors.length?` · 경고 ${errors.length}개`:''}`);
+    selectContract();
+  }catch(e){say('compile-msg',e.message);}
+  finally{$('compile').disabled=false;}
+}
+function selectContract(){
+  current=$('contract').value;const c=compiled[current];if(!c)return;
+  $('s-result').hidden=false;$('s-deploy').hidden=false;
+  const big=c.runtime>24576;
+  say('sizes',`배포 코드 ${((c.bytecode.length-2)/2).toLocaleString()} B · 실행 코드 ${c.runtime.toLocaleString()} B${big?' (24KB 한도 초과: 배포가 거절될 수 있어요)':''}`);
+  $('abi').textContent=JSON.stringify(c.abi,null,1);
+  renderCtor(c.abi);say('deploy-msg','');
+}
+function download(){
+  const c=compiled[current];if(!c)return;
+  const blob=new Blob([JSON.stringify({contractName:current,compiler:'solc 0.8.28 optimizer 200 evm cancun',abi:c.abi,bytecode:c.bytecode},null,2)],{type:'application/json'});
+  const a=el('a',{href:URL.createObjectURL(blob),download:`${current}.json`});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+// ---------- 입력값 → ABI 값 ----------
+function hint(t){
+  if(t==='address')return '0x… 또는 이름.ieum';
+  if(t==='bool')return 'true / false';
+  if(t==='bytes32')return '0x…(64자) 또는 글자 → 자동 해시';
+  if(/^u?int/.test(t))return '정수 · "1.5 IEUM" → wei · "+1h" → 지금부터 1시간 뒤(초)';
+  if(t.endsWith(']')||t.startsWith('tuple'))return 'JSON 배열 예: ["0x…", 1]';
+  return t;
+}
+async function parseArg(type,raw){
+  const v=raw.trim();
+  if(type.endsWith(']')||type.startsWith('tuple')){try{return JSON.parse(v);}catch{throw new Error(`${type} 은(는) JSON 형식으로 넣어 주세요.`);}}
+  if(type==='address'){
+    if(/^0x[0-9a-fA-F]{40}$/.test(v))return ethers.getAddress(v);
+    if(/\.ieum$/i.test(v)||/^[a-z0-9-]{3,}$/i.test(v)){
+      const r=await fetch(`/api/names/lookup?name=${encodeURIComponent(v)}`).then(x=>x.json()).catch(()=>({}));
+      if(r.active&&r.address)return ethers.getAddress(r.address);
+    }
+    throw new Error(`주소가 아니에요: ${v||'(빈칸)'}`);
+  }
+  if(type==='bool'){if(/^(true|1|예|네)$/i.test(v))return true;if(/^(false|0|아니오)?$/i.test(v))return false;throw new Error('bool 은 true / false');}
+  if(/^u?int\d*$/.test(type)){
+    const m=/^([\d.]+)\s*ieum$/i.exec(v);if(m)return ethers.parseEther(m[1]);
+    const rel=/^\+(\d+)\s*([smhd])$/i.exec(v);if(rel)return BigInt(Math.floor(Date.now()/1000)+Number(rel[1])*{s:1,m:60,h:3600,d:86400}[rel[2].toLowerCase()]);
+    if(!/^-?\d+$/.test(v))throw new Error(`${type} 에는 정수를 넣어 주세요.`);return BigInt(v);
+  }
+  if(type==='bytes32'){if(/^0x[0-9a-fA-F]{64}$/.test(v))return v;if(!v)return ethers.ZeroHash;return ethers.id(v);}
+  if(/^bytes\d*$/.test(type)){if(!v)return '0x';if(!/^0x([0-9a-fA-F]{2})*$/.test(v))throw new Error(`${type} 은(는) 0x로 시작하는 16진수`);return v;}
+  return v;
+}
+function inputsFor(params,prefix){
+  return params.map((p,i)=>el('label',{},`${p.name||`arg${i}`} `,el('span',{className:'type'},p.type),el('input',{id:`${prefix}-${i}`,placeholder:hint(p.type),spellcheck:false})));
+}
+async function readArgs(params,prefix){
+  const out=[];for(let i=0;i<params.length;i++)out.push(await parseArg(params[i].type,$(`${prefix}-${i}`).value));return out;
+}
+function valueInput(prefix){return el('label',{},'함께 보낼 IEUM ',el('input',{id:`${prefix}-value`,placeholder:'0',inputMode:'decimal'}));}
+function readValue(prefix){const v=$(`${prefix}-value`)?.value.trim();return v?ethers.parseEther(v):0n;}
+
+function renderCtor(abi){
+  const ctor=abi.find(x=>x.type==='constructor');const box=$('ctor');box.replaceChildren();
+  const t=TEMPLATES.find(x=>x.id===current);
+  if(ctor?.inputs?.length){box.append(el('p',{className:'muted'},`생성자 인자${t?.args?` · ${t.args}`:''}`),...inputsFor(ctor.inputs,'ctor'));}
+  if(ctor?.stateMutability==='payable')box.append(valueInput('ctor'));
+}
+
+// ---------- 지갑 ----------
+let wallet=null,idle=null,failures=0,lockedUntil=0;
+function touch(){if(!wallet)return;clearTimeout(idle);idle=setTimeout(()=>{wallet=null;renderWallet();},IDLE_MS);}
+function renderWallet(){
+  const box=$('wallet-box');box.replaceChildren();const saved=load(WALLET_STORE,null);
+  if(!saved?.keystore){box.append(el('p',{},'배포·쓰기에는 웹 지갑이 필요해요. ',el('a',{href:'/wallet'},'웹 지갑 만들기'),' 후 수도꼭지로 IEUM을 조금 받아 오세요.'));return;}
+  if(wallet){
+    const bal=el('span',{className:'muted'},'잔액 확인 중…');
+    box.append(el('p',{},'지갑 ',el('code',{},wallet.address),' '),bal,el('button',{type:'button',className:'ghost small',textContent:'잠그기',onclick:()=>{wallet=null;renderWallet();}}));
+    provider.getBalance(wallet.address).then(b=>{bal.textContent=` 잔액 ${fmt(b)} IEUM `;}).catch(()=>{bal.textContent='';});
+    return;
+  }
+  const pw=el('input',{type:'password',id:'unlock-pw',autocomplete:'current-password',placeholder:'웹 지갑 비밀번호'});
+  const msg=el('span',{className:'muted',id:'unlock-msg'});
+  const go=el('button',{type:'button',className:'primary',textContent:'지갑 열기'});
+  const open=async()=>{
+    if(Date.now()<lockedUntil){msg.textContent=`잠시 후 다시 시도해 주세요. (${Math.ceil((lockedUntil-Date.now())/1000)}초)`;return;}
+    go.disabled=true;
+    try{wallet=await ethers.Wallet.fromEncryptedJson(saved.keystore,pw.value,p=>{msg.textContent=`여는 중… ${Math.round(p*100)}%`;});failures=0;touch();renderWallet();}
+    catch{failures++;if(failures>=5)lockedUntil=Date.now()+30_000*2**Math.min(4,failures-5);msg.textContent='비밀번호가 맞지 않아요.';}
+    finally{go.disabled=false;pw.value='';}
+  };
+  go.onclick=open;pw.onkeydown=e=>{if(e.key==='Enter')open();};
+  box.append(el('p',{},'지갑 ',el('code',{},short(saved.address)),' (잠김)'),el('div',{className:'row gap'},pw,go),msg);
+}
+function needWallet(){if(!wallet)throw new Error('먼저 4번 칸에서 지갑을 열어 주세요.');touch();}
+
+function revertReason(e,iface){
+  const data=e?.data||e?.info?.error?.data||e?.error?.data;
+  if(iface&&typeof data==='string'&&data.length>=10){try{const p=iface.parseError(data);if(p)return `${p.name}(${p.args.map(String).join(', ')})`;}catch{}}
+  if(typeof data==='string'&&data.startsWith('0x08c379a0')){try{return ethers.AbiCoder.defaultAbiCoder().decode(['string'],`0x${data.slice(10)}`)[0];}catch{}}
+  return e?.shortMessage||e?.info?.error?.message||e?.message||String(e);
+}
+async function estimate(req,iface){
+  try{return BigInt(await provider.send('eth_estimateGas',[{from:req.from,to:req.to,data:req.data,value:ethers.toQuantity(req.value||0n)}]));}
+  catch(e){throw new Error(`실행하면 되돌려져요: ${revertReason(e,iface)}`);}
+}
+async function signAndSend(tx,msgId,iface){
+  needWallet();
+  const req={from:wallet.address,to:tx.to,data:tx.data||'0x',value:BigInt(tx.value||0)};
+  const [estimated,price,balance,nonce]=await Promise.all([estimate(req,iface),provider.send('eth_gasPrice',[]),provider.getBalance(wallet.address),provider.getTransactionCount(wallet.address,'pending')]);
+  const gasPrice=BigInt(price||1),gasLimit=estimated*12n/10n+21000n;
+  if(balance<req.value+gasLimit*gasPrice)throw new Error(`잔액이 부족해요. (보유 ${fmt(balance)} IEUM)`);
+  const raw=await wallet.signTransaction({to:req.to,data:req.data,value:req.value,gasLimit,gasPrice,nonce,type:0,chainId:CHAIN_ID});
+  const hash=await provider.send('eth_sendRawTransaction',[raw]);
+  say(msgId,`보냈어요. 블록에 담기길 기다리는 중… ${short(hash)}`);
+  let receipt=null;for(let i=0;i<45&&!receipt;i++){await new Promise(r=>setTimeout(r,2000));receipt=await provider.send('eth_getTransactionReceipt',[hash]).catch(()=>null);}
+  const msg=$(msgId);msg.textContent=!receipt?'아직 처리 중이에요. ':receipt.status==='0x1'?`완료 · 가스 ${BigInt(receipt.gasUsed).toLocaleString()} `:'실패했어요. ';
+  msg.append(el('a',{href:`/tx/${hash}`,target:'_blank',rel:'noopener',textContent:'거래 보기'}));
+  return {hash,receipt};
+}
+
+// ---------- 배포 ----------
+async function deployData(){
+  const c=compiled[current];const iface=new ethers.Interface(c.abi);const ctor=c.abi.find(x=>x.type==='constructor');
+  const args=ctor?.inputs?.length?await readArgs(ctor.inputs,'ctor'):[];
+  return {iface,data:ethers.concat([c.bytecode,iface.encodeDeploy(args)]),value:ctor?.stateMutability==='payable'?readValue('ctor'):0n};
+}
+async function simulate(){
+  try{
+    const {iface,data,value}=await deployData();const from=wallet?.address||load(WALLET_STORE,{})?.address||ethers.ZeroAddress;
+    const [gas,price]=await Promise.all([estimate({from,data,value},iface),provider.send('eth_gasPrice',[])]);
+    say('deploy-msg',`시뮬레이션 성공 · 예상 가스 ${gas.toLocaleString()} · 예상 수수료 ${fee(gas*BigInt(price||1))}`);
+  }catch(e){say('deploy-msg',e.message);}
+}
+async function deploy(){
+  $('deploy').disabled=true;
+  try{
+    const {iface,data,value}=await deployData();
+    const {hash,receipt}=await signAndSend({data,value},'deploy-msg',iface);
+    if(receipt?.status==='0x1'&&receipt.contractAddress){
+      const address=ethers.getAddress(receipt.contractAddress);
+      const list=load(DEPLOY_STORE,[]).filter(x=>x.address!==address);
+      list.unshift({address,name:current,abi:compiled[current].abi,tx:hash,at:Date.now(),by:wallet.address});save(DEPLOY_STORE,list.slice(0,30));
+      renderMine();openContract(address,compiled[current].abi,current);
+      $('deploy-msg').prepend(`배포 완료 ${short(address)} · `);
+    }
+  }catch(e){say('deploy-msg',e.message);}
+  finally{$('deploy').disabled=false;}
+}
+
+// ---------- 계약 다루기 ----------
+let target=null;
+function renderMine(){
+  const list=load(DEPLOY_STORE,[]);const ul=$('mine');ul.replaceChildren();
+  if(!list.length){ul.append(el('li',{className:'muted'},'아직 배포한 계약이 없어요.'));return;}
+  for(const d of list)ul.append(el('li',{},
+    el('b',{},d.name),' ',el('code',{},short(d.address)),' ',el('span',{className:'muted'},new Date(d.at).toLocaleString('ko-KR')),' ',
+    el('button',{type:'button',className:'ghost small',textContent:'열기',onclick:()=>openContract(d.address,d.abi,d.name)}),' ',
+    el('button',{type:'button',className:'ghost small',textContent:'목록에서 지우기',onclick:()=>{save(DEPLOY_STORE,load(DEPLOY_STORE,[]).filter(x=>x.address!==d.address));renderMine();}})));
+}
+async function loadAt(){
+  const v=$('at').value.trim();
+  if(!/^0x[0-9a-fA-F]{40}$/.test(v))return say('at-msg','계약 주소(0x…40자)를 넣어 주세요.');
+  const address=ethers.getAddress(v);const known=load(DEPLOY_STORE,[]).find(x=>x.address===address);
+  if(known)return openContract(address,known.abi,known.name);
+  if(compiled[current])return openContract(address,compiled[current].abi,current);
+  say('at-msg','이 주소의 ABI를 몰라요. 같은 코드를 먼저 컴파일하면 그 ABI로 열어요.');
+}
+async function openContract(address,abi,name){
+  $('at').value=address;
+  const code=await provider.getCode(address).catch(()=>'0x');
+  if(code==='0x'){say('at-msg','이 주소에는 계약 코드가 없어요.');$('fns').replaceChildren();return;}
+  target={address,abi,name,iface:new ethers.Interface(abi)};
+  say('at-msg',`${name} @ ${address}`);
+  const fns=abi.filter(x=>x.type==='function');const box=$('fns');box.replaceChildren();
+  const reads=fns.filter(f=>['view','pure'].includes(f.stateMutability)),writes=fns.filter(f=>!['view','pure'].includes(f.stateMutability));
+  box.append(el('h3',{},`읽기 ${reads.length}`),...reads.map(fnCard),el('h3',{},`쓰기 ${writes.length}`),...writes.map(fnCard));
+  $('events').replaceChildren(el('li',{className:'muted'},'최근 이벤트를 불러오는 중…'));loadEvents();
+}
+function fnCard(f,idx){
+  const read=['view','pure'].includes(f.stateMutability);const key=`fn-${f.name}-${f.inputs.length}-${read?'r':'w'}-${idx}`;
+  const out=el('pre',{className:'code out',hidden:true});const msg=el('p',{className:'muted',id:`${key}-msg`});
+  const card=el('details',{className:'fn'},el('summary',{},el('b',{},f.name),' ',el('span',{className:'type'},`(${f.inputs.map(i=>`${i.type} ${i.name}`.trim()).join(', ')})${f.outputs?.length?` → ${f.outputs.map(o=>o.type).join(', ')}`:''}`),f.stateMutability==='payable'?el('span',{className:'tag'},'payable'):null));
+  card.append(...inputsFor(f.inputs,key));if(f.stateMutability==='payable')card.append(valueInput(key));
+  const run=async(send)=>{
+    out.hidden=true;msg.textContent='';
+    try{
+      const frag=ethers.FunctionFragment.from(f);const args=await readArgs(f.inputs,key);const data=target.iface.encodeFunctionData(frag,args);const value=f.stateMutability==='payable'?readValue(key):0n;
+      if(!send){
+        const from=wallet?.address||ethers.ZeroAddress;
+        let raw;try{raw=await provider.send('eth_call',[{from,to:target.address,data,value:ethers.toQuantity(value)},'latest']);}catch(e){throw new Error(`되돌려져요: ${revertReason(e,target.iface)}`);}
+        const res=target.iface.decodeFunctionResult(frag,raw);
+        out.textContent=f.outputs.length?f.outputs.map((o,i)=>`${o.name||`[${i}]`} (${o.type}) = ${show(res[i],o.type)}`).join('\n'):'(반환값 없음) 실행하면 성공해요.';out.hidden=false;return;
+      }
+      const {receipt}=await signAndSend({to:target.address,data,value},`${key}-msg`,target.iface);
+      if(receipt)showLogs(receipt.logs,true);
+    }catch(e){msg.textContent=e.message;}
+  };
+  card.append(el('div',{className:'row gap'},
+    read?el('button',{type:'button',className:'primary',textContent:'읽기',onclick:()=>run(false)}):el('button',{type:'button',className:'ghost',textContent:'시뮬레이션',onclick:()=>run(false)}),
+    read?null:el('button',{type:'button',className:'primary',textContent:'보내기(서명)',onclick:()=>run(true)})),out,msg);
+  return card;
+}
+function show(v,type){
+  if(typeof v==='bigint'){if(/^uint/.test(type)&&v>=10n**15n)return `${v} (≈ ${ethers.formatEther(v)} IEUM)`;return v.toString();}
+  if(Array.isArray(v)||(v&&typeof v.toArray==='function'))return JSON.stringify(Array.from(v.toArray?v.toArray():v),(k,x)=>typeof x==='bigint'?x.toString():x);
+  return String(v);
+}
+function showLogs(logs,prepend){
+  const ul=$('events');if(!prepend)ul.replaceChildren();if(ul.firstChild?.classList?.contains('muted'))ul.replaceChildren();
+  const items=[];
+  for(const log of logs){
+    if(ethers.getAddress(log.address)!==target.address)continue;
+    let parsed=null;try{parsed=target.iface.parseLog({topics:log.topics,data:log.data});}catch{}
+    const block=log.blockNumber?Number(BigInt(log.blockNumber)):'';
+    items.push(el('li',{},el('b',{},parsed?.name||'알 수 없는 이벤트'),' ',el('span',{className:'muted'},`#${block}`),el('pre',{className:'code'},parsed?parsed.fragment.inputs.map((p,i)=>`${p.name||i} = ${show(parsed.args[i],p.type)}`).join('\n'):log.data)));
+  }
+  if(!items.length&&!ul.children.length)ul.append(el('li',{className:'muted'},'이벤트가 없어요.'));
+  prepend?ul.prepend(...items.reverse()):ul.append(...items.reverse());
+}
+async function loadEvents(){
+  try{
+    const head=Number(BigInt(await provider.send('eth_blockNumber',[])));
+    const logs=await provider.send('eth_getLogs',[{address:target.address,fromBlock:ethers.toQuantity(Math.max(0,head-5000)),toBlock:'latest'}]);
+    showLogs(logs.slice(-30),false);
+  }catch{$('events').replaceChildren(el('li',{className:'muted'},'이벤트를 불러오지 못했어요.'));}
+}
+
+// ---------- 서명 도구 ----------
+async function signHash(){
+  const out=$('sig-out');out.hidden=false;
+  try{
+    needWallet();const h=$('sig-hash').value.trim();
+    if(!/^0x[0-9a-fA-F]{64}$/.test(h))throw new Error('0x로 시작하는 64자리 해시를 넣어 주세요.');
+    const sig=await wallet.signMessage(ethers.getBytes(h));
+    out.textContent=`서명자 ${wallet.address}\n서명 ${sig}`;
+  }catch(e){out.textContent=e.message;}
+}
+
+// ---------- 시작 ----------
+async function useTemplate(t){
+  if($('code').value.trim()&&!confirmReplace())return;
+  if(!t.id){$('code').value=BLANK;$('file').value='Hello.sol';return;}
+  const r=await fetch(`/dev/templates/${t.id}.sol`);if(!r.ok)return say('compile-msg','템플릿을 불러오지 못했어요.');
+  $('code').value=await r.text();$('file').value=`${t.id}.sol`;save(DRAFT_STORE,{file:$('file').value,code:$('code').value});
+  say('compile-msg',`${t.title} 템플릿을 불러왔어요. 컴파일을 눌러 보세요.`);
+}
+let dirty=false;
+function confirmReplace(){if(!dirty)return true;const ok=window.confirm('지금 코드를 템플릿으로 바꿀까요? 작성한 내용은 사라져요.');if(ok)dirty=false;return ok;}
+
+function init(){
+  const rpc=`${location.origin}/rpc`;say('rpc-url',rpc);for(const s of document.querySelectorAll('.rpc'))s.textContent=rpc;
+  $('templates').append(...TEMPLATES.map(t=>el('button',{type:'button',className:'tpl',onclick:()=>useTemplate(t)},el('span',{className:'tag'},t.tag),el('b',{},t.title),el('span',{className:'muted'},t.desc))));
+  const draft=load(DRAFT_STORE,null);$('code').value=draft?.code||BLANK;$('file').value=draft?.file||'Hello.sol';
+  $('code').addEventListener('input',()=>{dirty=true;});
+  $('code').addEventListener('keydown',e=>{
+    if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();const t=e.target,s=t.selectionStart;t.setRangeText('    ',s,t.selectionEnd,'end');dirty=true;}
+    if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();compile();}
+  });
+  $('compile').onclick=compile;$('contract').onchange=selectContract;$('download').onclick=download;
+  $('simulate').onclick=simulate;$('deploy').onclick=deploy;$('load-at').onclick=loadAt;$('sign').onclick=signHash;
+  document.addEventListener('pointerdown',touch);document.addEventListener('keydown',touch);
+  renderWallet();renderMine();startWorker();
+}
+init();
