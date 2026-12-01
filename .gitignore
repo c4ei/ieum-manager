@@ -151,3 +151,4 @@ backup/
 *.backup
 *.sqlite
 *.sqlite3
+control/
