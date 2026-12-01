@@ -52,8 +52,9 @@ function compileSources(sources){
   return workerReady.then(()=>new Promise((resolve,reject)=>{const id=++seq;waiting.set(id,{resolve,reject});worker.postMessage({id,sources});}));
 }
 
-let compiled={},current=null;
+let compiled={},current=null,templateLoading=null;
 async function compile(){
+  if(templateLoading)await templateLoading; // 템플릿을 고른 직후 누르면 옛 코드를 컴파일하던 문제
   const file=($('file').value.trim()||'MyContract.sol').replace(/[^\w.-]/g,'_');
   const code=$('code').value;save(DRAFT_STORE,{file,code});
   $('compile').disabled=true;say('compile-msg','컴파일 중…');$('diag').replaceChildren();
@@ -95,15 +96,15 @@ function download(){
 }
 
 // ---------- 입력값 → ABI 값 ----------
-function hint(t){
+function hint(t,unit){
   if(t==='address')return '0x… 또는 이름.ieum';
   if(t==='bool')return 'true / false';
   if(t==='bytes32')return '0x…(64자) 또는 글자 → 자동 해시';
-  if(/^u?int/.test(t))return '정수 · "1.5 IEUM" → wei · "+1h" → 지금부터 1시간 뒤(초)';
+  if(/^u?int/.test(t))return unit?`정수(최소 단위) · "10 ${unit.symbol}" → 토큰 10개 · "1.5 IEUM" → wei`:'정수 · "1.5 IEUM" → wei · "+1h" → 지금부터 1시간 뒤(초)';
   if(t.endsWith(']')||t.startsWith('tuple'))return 'JSON 배열 예: ["0x…", 1]';
   return t;
 }
-async function parseArg(type,raw){
+async function parseArg(type,raw,unit){
   const v=raw.trim();
   if(type.endsWith(']')||type.startsWith('tuple')){try{return JSON.parse(v);}catch{throw new Error(`${type} 은(는) JSON 형식으로 넣어 주세요.`);}}
   if(type==='address'){
@@ -116,7 +117,13 @@ async function parseArg(type,raw){
   }
   if(type==='bool'){if(/^(true|1|예|네)$/i.test(v))return true;if(/^(false|0|아니오)?$/i.test(v))return false;throw new Error('bool 은 true / false');}
   if(/^u?int\d*$/.test(type)){
-    const m=/^([\d.]+)\s*ieum$/i.exec(v);if(m)return ethers.parseEther(m[1]);
+    const m=/^(\d+(?:\.\d+)?)\s*([^\s\d.]+)$/.exec(v);
+    if(m){
+      if(/^ieum$/i.test(m[2]))return ethers.parseEther(m[1]);
+      // 토큰 계약이면 "10 DTC"·"10개" 를 decimals 만큼 곱해 준다.
+      if(unit&&(m[2].toLowerCase()===unit.symbol.toLowerCase()||m[2]==='개'))return ethers.parseUnits(m[1],unit.decimals);
+      throw new Error(`단위를 모르겠어요: ${m[2]} (IEUM${unit?` 또는 ${unit.symbol}`:''})`);
+    }
     const rel=/^\+(\d+)\s*([smhd])$/i.exec(v);if(rel)return BigInt(Math.floor(Date.now()/1000)+Number(rel[1])*{s:1,m:60,h:3600,d:86400}[rel[2].toLowerCase()]);
     if(!/^-?\d+$/.test(v))throw new Error(`${type} 에는 정수를 넣어 주세요.`);return BigInt(v);
   }
@@ -124,11 +131,11 @@ async function parseArg(type,raw){
   if(/^bytes\d*$/.test(type)){if(!v)return '0x';if(!/^0x([0-9a-fA-F]{2})*$/.test(v))throw new Error(`${type} 은(는) 0x로 시작하는 16진수`);return v;}
   return v;
 }
-function inputsFor(params,prefix){
-  return params.map((p,i)=>el('label',{},`${p.name||`arg${i}`} `,el('span',{className:'type'},p.type),el('input',{id:`${prefix}-${i}`,placeholder:hint(p.type),spellcheck:false})));
+function inputsFor(params,prefix,unit){
+  return params.map((p,i)=>el('label',{},`${p.name||`arg${i}`} `,el('span',{className:'type'},p.type),el('input',{id:`${prefix}-${i}`,placeholder:hint(p.type,unit),spellcheck:false})));
 }
-async function readArgs(params,prefix){
-  const out=[];for(let i=0;i<params.length;i++)out.push(await parseArg(params[i].type,$(`${prefix}-${i}`).value));return out;
+async function readArgs(params,prefix,unit){
+  const out=[];for(let i=0;i<params.length;i++)out.push(await parseArg(params[i].type,$(`${prefix}-${i}`).value,unit));return out;
 }
 function valueInput(prefix){return el('label',{},'함께 보낼 IEUM ',el('input',{id:`${prefix}-value`,placeholder:'0',inputMode:'decimal'}));}
 function readValue(prefix){const v=$(`${prefix}-value`)?.value.trim();return v?ethers.parseEther(v):0n;}
@@ -147,9 +154,11 @@ function renderWallet(){
   const box=$('wallet-box');box.replaceChildren();const saved=load(WALLET_STORE,null);
   if(!saved?.keystore){box.append(el('p',{},'배포·쓰기에는 웹 지갑이 필요해요. ',el('a',{href:'/wallet'},'웹 지갑 만들기'),' 후 수도꼭지로 IEUM을 조금 받아 오세요.'));return;}
   if(wallet){
-    const bal=el('span',{className:'muted'},'잔액 확인 중…');
-    box.append(el('p',{},'지갑 ',el('code',{},wallet.address),' '),bal,el('button',{type:'button',className:'ghost small',textContent:'잠그기',onclick:()=>{wallet=null;renderWallet();}}));
-    provider.getBalance(wallet.address).then(b=>{bal.textContent=` 잔액 ${fmt(b)} IEUM `;}).catch(()=>{bal.textContent='';});
+    const bal=el('span',{className:'muted',id:'wallet-balance'},'잔액 확인 중…');
+    box.append(el('p',{},'지갑 ',el('code',{},wallet.address),' '),bal,
+      el('button',{type:'button',className:'ghost small',textContent:'잔액 새로고침',onclick:refreshBalance}),' ',
+      el('button',{type:'button',className:'ghost small',textContent:'잠그기',onclick:()=>{wallet=null;renderWallet();}}));
+    refreshBalance();
     return;
   }
   const pw=el('input',{type:'password',id:'unlock-pw',autocomplete:'current-password',placeholder:'웹 지갑 비밀번호'});
@@ -164,6 +173,15 @@ function renderWallet(){
   };
   go.onclick=open;pw.onkeydown=e=>{if(e.key==='Enter')open();};
   box.append(el('p',{},'지갑 ',el('code',{},short(saved.address)),' (잠김)'),el('div',{className:'row gap'},pw,go),msg);
+}
+let balanceSeq=0;
+async function refreshBalance(){
+  const bal=$('wallet-balance');if(!bal||!wallet)return;const n=++balanceSeq,address=wallet.address;
+  bal.textContent='잔액 확인 중…';
+  try{
+    const b=BigInt(await provider.send('eth_getBalance',[address,'latest']));
+    if(n===balanceSeq&&wallet?.address===address)bal.textContent=` 잔액 ${fmt(b)} IEUM `;
+  }catch{if(n===balanceSeq)bal.textContent='잔액을 불러오지 못했어요. ';}
 }
 function needWallet(){if(!wallet)throw new Error('먼저 4번 칸에서 지갑을 열어 주세요.');touch();}
 
@@ -189,6 +207,7 @@ async function signAndSend(tx,msgId,iface){
   let receipt=null;for(let i=0;i<45&&!receipt;i++){await new Promise(r=>setTimeout(r,2000));receipt=await provider.send('eth_getTransactionReceipt',[hash]).catch(()=>null);}
   const msg=$(msgId);msg.textContent=!receipt?'아직 처리 중이에요. ':receipt.status==='0x1'?`완료 · 가스 ${BigInt(receipt.gasUsed).toLocaleString()} `:'실패했어요. ';
   msg.append(el('a',{href:`/tx/${hash}`,target:'_blank',rel:'noopener',textContent:'거래 보기'}));
+  refreshBalance();
   return {hash,receipt};
 }
 
@@ -243,22 +262,32 @@ async function openContract(address,abi,name){
   $('at').value=address;
   const code=await provider.getCode(address).catch(()=>'0x');
   if(code==='0x'){say('at-msg','이 주소에는 계약 코드가 없어요.');$('fns').replaceChildren();return;}
-  target={address,abi,name,iface:new ethers.Interface(abi)};
-  say('at-msg',`${name} @ ${address}`);
+  target={address,abi,name,iface:new ethers.Interface(abi),unit:await tokenUnit(address,abi)};
+  say('at-msg',`${name} @ ${address}${target.unit?` · 토큰 ${target.unit.symbol} (소수 ${target.unit.decimals}자리)`:''}`);
   const fns=abi.filter(x=>x.type==='function');const box=$('fns');box.replaceChildren();
   const reads=fns.filter(f=>['view','pure'].includes(f.stateMutability)),writes=fns.filter(f=>!['view','pure'].includes(f.stateMutability));
   box.append(el('h3',{},`읽기 ${reads.length}`),...reads.map(fnCard),el('h3',{},`쓰기 ${writes.length}`),...writes.map(fnCard));
   $('events').replaceChildren(el('li',{className:'muted'},'최근 이벤트를 불러오는 중…'));loadEvents();
 }
+// decimals()·symbol() 이 있으면 토큰으로 보고 금액 입력·표시에 그 단위를 쓴다.
+async function tokenUnit(address,abi){
+  const has=n=>abi.some(x=>x.type==='function'&&x.name===n&&!x.inputs.length&&['view','pure'].includes(x.stateMutability));
+  if(!has('decimals')||!has('symbol'))return null;
+  try{
+    const iface=new ethers.Interface(abi),call=async n=>iface.decodeFunctionResult(n,await provider.send('eth_call',[{to:address,data:iface.encodeFunctionData(n)},'latest']))[0];
+    const [decimals,symbol]=await Promise.all([call('decimals'),call('symbol')]);
+    const d=Number(decimals);return Number.isInteger(d)&&d>=0&&d<=36&&String(symbol).trim()?{decimals:d,symbol:String(symbol).trim().slice(0,16)}:null;
+  }catch{return null;}
+}
 function fnCard(f,idx){
   const read=['view','pure'].includes(f.stateMutability);const key=`fn-${f.name}-${f.inputs.length}-${read?'r':'w'}-${idx}`;
   const out=el('pre',{className:'code out',hidden:true});const msg=el('p',{className:'muted',id:`${key}-msg`});
   const card=el('details',{className:'fn'},el('summary',{},el('b',{},f.name),' ',el('span',{className:'type'},`(${f.inputs.map(i=>`${i.type} ${i.name}`.trim()).join(', ')})${f.outputs?.length?` → ${f.outputs.map(o=>o.type).join(', ')}`:''}`),f.stateMutability==='payable'?el('span',{className:'tag'},'payable'):null));
-  card.append(...inputsFor(f.inputs,key));if(f.stateMutability==='payable')card.append(valueInput(key));
+  card.append(...inputsFor(f.inputs,key,target.unit));if(f.stateMutability==='payable')card.append(valueInput(key));
   const run=async(send)=>{
     out.hidden=true;msg.textContent='';
     try{
-      const frag=ethers.FunctionFragment.from(f);const args=await readArgs(f.inputs,key);const data=target.iface.encodeFunctionData(frag,args);const value=f.stateMutability==='payable'?readValue(key):0n;
+      const frag=ethers.FunctionFragment.from(f);const args=await readArgs(f.inputs,key,target.unit);const data=target.iface.encodeFunctionData(frag,args);const value=f.stateMutability==='payable'?readValue(key):0n;
       if(!send){
         const from=wallet?.address||ethers.ZeroAddress;
         let raw;try{raw=await provider.send('eth_call',[{from,to:target.address,data,value:ethers.toQuantity(value)},'latest']);}catch(e){throw new Error(`되돌려져요: ${revertReason(e,target.iface)}`);}
@@ -275,7 +304,12 @@ function fnCard(f,idx){
   return card;
 }
 function show(v,type){
-  if(typeof v==='bigint'){if(/^uint/.test(type)&&v>=10n**15n)return `${v} (≈ ${ethers.formatEther(v)} IEUM)`;return v.toString();}
+  if(typeof v==='bigint'){
+    // 토큰 계약이면 토큰 단위로, 아니면 IEUM(18자리)으로 어림값을 붙인다.
+    const u=target?.unit,d=u?u.decimals:18;
+    if(/^uint/.test(type)&&d>0&&v>=10n**BigInt(Math.max(0,d-3)))return `${v} (≈ ${ethers.formatUnits(v,d)} ${u?u.symbol:'IEUM'})`;
+    return v.toString();
+  }
   if(Array.isArray(v)||(v&&typeof v.toArray==='function'))return JSON.stringify(Array.from(v.toArray?v.toArray():v),(k,x)=>typeof x==='bigint'?x.toString():x);
   return String(v);
 }
@@ -312,11 +346,21 @@ async function signHash(){
 
 // ---------- 시작 ----------
 async function useTemplate(t){
+  if(templateLoading)return;
   if($('code').value.trim()&&!confirmReplace())return;
-  if(!t.id){$('code').value=BLANK;$('file').value='Hello.sol';return;}
-  const r=await fetch(`/dev/templates/${t.id}.sol`);if(!r.ok)return say('compile-msg','템플릿을 불러오지 못했어요.');
-  $('code').value=await r.text();$('file').value=`${t.id}.sol`;save(DRAFT_STORE,{file:$('file').value,code:$('code').value});
-  say('compile-msg',`${t.title} 템플릿을 불러왔어요. 컴파일을 눌러 보세요.`);
+  // 다른 코드의 컴파일 결과·배포 칸이 남아 있으면 헷갈리므로 숨긴다.
+  compiled={};current=null;$('s-result').hidden=true;$('s-deploy').hidden=true;$('diag').replaceChildren();
+  templateLoading=(async()=>{
+    if(!t.id){$('code').value=BLANK;$('file').value='Hello.sol';}
+    else{
+      const r=await fetch(`/dev/templates/${t.id}.sol`).catch(()=>null);
+      if(!r?.ok){say('compile-msg','템플릿을 불러오지 못했어요.');return false;}
+      $('code').value=await r.text();$('file').value=`${t.id}.sol`;
+    }
+    save(DRAFT_STORE,{file:$('file').value,code:$('code').value});dirty=false;return true;
+  })();
+  let ok=false;try{ok=await templateLoading;}finally{templateLoading=null;}
+  if(ok){await compile();if(compiled[current])say('compile-msg',`${t.title} 템플릿을 불러와 컴파일했어요. 4번 칸에서 생성자 값을 넣고 배포해 보세요.`);}
 }
 let dirty=false;
 function confirmReplace(){if(!dirty)return true;const ok=window.confirm('지금 코드를 템플릿으로 바꿀까요? 작성한 내용은 사라져요.');if(ok)dirty=false;return ok;}

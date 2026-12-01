@@ -37,3 +37,31 @@ test('개발 문서·예제에 비밀값이 없다',async()=>{
     assert.doesNotMatch(s,/0x[0-9a-fA-F]{64}(?![0-9a-fA-F])/,f);
   }
 });
+
+async function devScript(){
+  const vm=await import('node:vm');const {ethers}=await import('ethers');
+  const src=(await readFile(new URL('../public/dev.js',import.meta.url),'utf8')).replace(/\ninit\(\);\s*$/,'\n');
+  const ctx=vm.createContext({window:{ethers},location:{origin:'http://localhost'},localStorage:{getItem:()=>null,setItem(){}},document:{},fetch:async()=>({json:async()=>({})})});
+  return vm.runInContext(`${src};({parseArg,show,hint,useToken:u=>{target={unit:u};}})`,ctx);
+}
+
+test('놀이터 금액 입력: IEUM·토큰 단위와 알 수 없는 단위',async()=>{
+  const d=await devScript(),unit={symbol:'DTC',decimals:18};
+  assert.equal(await d.parseArg('uint256','10',unit),10n);
+  assert.equal(await d.parseArg('uint256','10 DTC',unit),10n*10n**18n);
+  assert.equal(await d.parseArg('uint256','2.5 dtc',unit),25n*10n**17n);
+  assert.equal(await d.parseArg('uint256','3개',{symbol:'GOLD',decimals:2}),300n);
+  assert.equal(await d.parseArg('uint256','1.5 IEUM'),15n*10n**17n);
+  await assert.rejects(d.parseArg('uint256','10 DTC'),/단위/);
+  assert.match(d.hint('uint256',unit),/10 DTC/);
+});
+
+test('놀이터 결과 표시: 토큰 계약은 토큰 단위, 그 밖에는 IEUM',async()=>{
+  const d=await devScript();
+  assert.equal(d.show(10n**21n,'uint256'),'1000000000000000000000 (≈ 1000.0 IEUM)');
+  d.useToken({symbol:'DTC',decimals:18});
+  assert.equal(d.show(10n**21n,'uint256'),'1000000000000000000000 (≈ 1000.0 DTC)');
+  assert.equal(d.show(10n,'uint256'),'10');
+  d.useToken({symbol:'GOLD',decimals:0});
+  assert.equal(d.show(500n,'uint256'),'500');
+});
