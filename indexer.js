@@ -5,7 +5,7 @@ import {rpc,hexToBigInt,toNumber} from './lib/rpc.js';
 import {selectIndexingQuorum} from './lib/quorum.js';
 import {applyPolicy,loadPolicy} from './lib/admin-policy.js';
 import {actualTransactionFee} from './lib/transaction-fee.js';
-import {NODE_STATUS_MS,diffBalances,isDue,shouldRefreshBalances} from './lib/indexer-sync.js';
+import {NODE_STATUS_MS,diffBalances,isDue,shouldRefreshBalances,transactionRecipient} from './lib/indexer-sync.js';
 
 const root = new URL('.', import.meta.url).pathname;
 const config = JSON.parse(await readFile(process.env.IEUM_MANAGER_CONFIG || join(root,'config.json'),'utf8'));
@@ -50,11 +50,11 @@ async function indexBlock(url, height) {
     for (const [i,tx] of block.transactions.entries()) {
       const receipt=(await rpc(url,'eth_getTransactionReceipt',[tx.hash],10000)).result;
       if (!receipt) throw new Error(`transaction receipt ${tx.hash} not found`);
-      const fee=actualTransactionFee(tx,receipt);
+      const fee=actualTransactionFee(tx,receipt),recipient=transactionRecipient(tx,receipt);
       await client.query(`INSERT INTO transactions(hash,block_height,tx_index,sender,recipient,value,fee,nonce,raw)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(hash) DO NOTHING`,
-        [tx.hash,height,i,tx.from,tx.to,hexToBigInt(tx.value||'0x0').toString(),fee.toString(),toNumber(tx.nonce||'0x0'),{...tx,receipt}]);
-      for (const address of [tx.from,tx.to]) await client.query(`INSERT INTO address_balances(address,balance,tx_count,first_seen_height,last_seen_height)
+        [tx.hash,height,i,tx.from,recipient,hexToBigInt(tx.value||'0x0').toString(),fee.toString(),toNumber(tx.nonce||'0x0'),{...tx,receipt}]);
+      for (const address of [tx.from,recipient]) await client.query(`INSERT INTO address_balances(address,balance,tx_count,first_seen_height,last_seen_height)
         VALUES($1,0,1,$2,$2) ON CONFLICT(address) DO UPDATE SET tx_count=address_balances.tx_count+1,last_seen_height=$2`,[address,height]);
     }
     await client.query(`INSERT INTO explorer_state(key,value) VALUES('last_height',$1) ON CONFLICT(key) DO UPDATE SET value=$1,updated_at=now()`,[String(height)]);

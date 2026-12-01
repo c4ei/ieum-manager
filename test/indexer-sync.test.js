@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {diffBalances,isDue,shouldRefreshBalances} from '../lib/indexer-sync.js';
+import {diffBalances,isDue,shouldRefreshBalances,transactionRecipient} from '../lib/indexer-sync.js';
 
 test('블록 변화가 없으면 5분 전에는 잔액을 다시 받지 않는다', () => {
   assert.equal(shouldRefreshBalances({tip:10,lastTip:null,lastRefreshAt:0,now:1}),true);
@@ -25,4 +25,10 @@ test('인덱서는 잔액을 한 번에 묶어 쓰고 노드 상태는 주기적
   assert.match(src,/unnest\(\$1::text\[\]/);
   assert.match(src,/isDue\(lastNodesAt,now,NODE_STATUS_MS\)/);
   assert.match(src,/balanceCache\.clear\(\)/);
+});
+
+test('계약 배포 거래는 생성된 계약 주소를 받는 쪽으로 기록한다', () => {
+  assert.equal(transactionRecipient({hash:'0x1',to:'0xaa'},{contractAddress:null}),'0xaa');
+  assert.equal(transactionRecipient({hash:'0x2',to:null},{contractAddress:'0xbb'}),'0xbb');
+  assert.throws(()=>transactionRecipient({hash:'0x3',to:null},{contractAddress:null}));
 });

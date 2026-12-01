@@ -1,7 +1,7 @@
-# IEUM Manager 1.0.0.35
+# IEUM Manager 1.0.0.36
 
 이번 버전의 새 기능 안전거래(`/escrow`)와 에스크로 계약 배포 방법은
-[`docs/VERSION_1.0.0.35_ESCROW.md`](docs/VERSION_1.0.0.35_ESCROW.md)를 참고하세요.
+[`docs/VERSION_1.0.0.36_INDEXER_CONTRACT_CREATION.md`](docs/VERSION_1.0.0.36_INDEXER_CONTRACT_CREATION.md)를 참고하세요.
 
 ## 이전 1.0.0.21
 
