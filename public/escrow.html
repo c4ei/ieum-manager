@@ -1,0 +1,75 @@
+<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- seo:start -->
+<title>IEUM 안전거래 · 받고 나서 확정하는 에스크로</title>
+<meta name="description" content="개인 간 거래에서 IEUM을 이음체인 계약에 맡겨 두고, 받은 뒤 구매확정하면 판매자에게 보내요. 환불·자동 구매확정·분쟁 중재까지 지원하고 수수료는 없어요.">
+<link rel="canonical" href="https://iem.aah.name/escrow">
+<meta name="theme-color" content="#06131d">
+<meta property="og:type" content="website"><meta property="og:site_name" content="IEUM 이음 체인"><meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="IEUM 안전거래 · 받고 나서 확정하는 에스크로"><meta property="og:description" content="개인 간 거래에서 IEUM을 이음체인 계약에 맡겨 두고, 받은 뒤 구매확정하면 판매자에게 보내요. 환불·자동 구매확정·분쟁 중재까지 지원하고 수수료는 없어요."><meta property="og:url" content="https://iem.aah.name/escrow">
+<meta property="og:image" content="https://iem.aah.name/og-ieum.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://iem.aah.name/"},{"@type":"ListItem","position":2,"name":"안전거래","item":"https://iem.aah.name/escrow"}]}</script>
+<!-- seo:end -->
+<link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10019"><link rel="stylesheet" href="/names.css?v=10024"><link rel="stylesheet" href="/proof.css?v=10034"><link rel="stylesheet" href="/escrow.css?v=10035"><link rel="stylesheet" href="/site-bar.css?v=10032"></head><body>
+<!-- site-bar:start -->
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<header class="site-bar"><div class="site-bar-in">
+<a class="site-logo" href="/" aria-label="IEUM 홈"><i>∞</i><b>IEUM</b></a>
+<a class="site-back" href="/" data-back>← 이전</a>
+<nav class="crumbs" aria-label="현재 위치"><ol><li><a href="/">홈</a></li><li><span>이음 서비스</span></li><li><a href="/escrow" aria-current="page">안전거래</a></li></ol></nav>
+<details class="site-menu"><summary>전체 메뉴</summary><div class="site-menu-panel"><div class="site-menu-group"><p>처음이라면</p><a href="/start.html">시작하기</a><a href="/wallet">웹 지갑</a><a href="/learn">배우기</a></div><div class="site-menu-group"><p>탐색기</p><a href="/">Overview</a><a href="/explorer">Explorer</a><a href="/transactions">Transactions</a><a href="/accounts">Accounts</a><a href="/#assets">Tokens · NFT</a><a href="/nodes">Nodes</a><a href="/validators">Validators</a></div><div class="site-menu-group"><p>참여 · 보상</p><a href="/checkin">출석 체크</a><a href="/names">.ieum 이름</a><a href="/guilds.html">이음마당 길드</a><a href="/rewards.html">SNS 참여 보상</a><a href="/vouchers.html">IEUM 상품권</a></div><div class="site-menu-group"><p>이음 서비스</p><a href="/proof">파일 공증</a><a href="/escrow">안전거래</a></div><div class="site-menu-group"><p>개발 · 투명성</p><a href="/transparency">투명성 대시보드</a><a href="/dev">개발 놀이터</a><a href="/whitepaper.html">백서 · Whitepaper</a></div></div></details>
+</div></header>
+<!-- site-bar:end -->
+<main id="main" class="claim">
+<p class="muted">IEUM SAFE DEAL</p><h1>안전거래</h1>
+<p>개인 간 거래에서 <b>돈을 먼저 보냈는데 물건이 안 오면</b> 어떡하죠? 안전거래는 구매자가 보낸 IEUM을 <b>이음체인 계약이 대신 맡아 두었다가</b>, 구매자가 "잘 받았어요(구매확정)"를 누르면 판매자에게 보내요. 누구도(운영팀도) 맡긴 돈을 마음대로 꺼낼 수 없어요.</p>
+<p id="disabled" class="notice" hidden>안전거래 계약이 아직 배포되지 않았어요. 조금만 기다려 주세요.</p>
+
+<section id="deal" class="card" hidden><div class="head"><h2 id="deal-title">거래</h2><span id="deal-state" class="badge"></span></div>
+<p id="deal-name" class="deal-name"></p>
+<div class="deal-grid" id="deal-grid"></div>
+<div id="deal-actions"></div>
+<p id="deal-msg" class="muted"></p>
+<div class="row gap"><button id="deal-copy" type="button" class="ghost">거래 링크 복사</button><a class="ghost-link" href="/escrow">새 거래 만들기</a></div></section>
+
+<section class="card"><h2>내 지갑</h2><div id="wallet-box"></div></section>
+
+<section class="card" id="create-card"><h2>새 안전거래 만들기 <span class="muted small">(구매자가 만들어요)</span></h2>
+<form id="create" class="escrow-form" autocomplete="off">
+<label>판매자 지갑<input id="f-seller" placeholder="0x… 주소 또는 이름.ieum" required></label>
+<p id="f-seller-msg" class="muted small"></p>
+<label>무엇을 거래하나요?<input id="f-title" maxlength="40" placeholder="예: 중고 기계식 키보드" required></label>
+<p class="muted small">공개 기록이라 이름·전화번호·주소 같은 개인정보는 적지 마세요.</p>
+<label>맡길 금액 (IEUM)<input id="f-amount" inputmode="decimal" placeholder="예: 10" required></label>
+<label>구매확정 기한<select id="f-days"><option value="3">3일</option><option value="7" selected>7일</option><option value="14">14일</option><option value="30">30일</option></select></label>
+<p class="muted small">이 기간 안에 구매확정도 분쟁 신청도 하지 않으면, 판매자가 대금을 받아 갈 수 있어요(자동 구매확정).</p>
+<fieldset><legend>분쟁이 생기면 누가 판정할까요?</legend>
+<label class="radio" id="arb-team-row"><input type="radio" name="arb" value="team"> IEUM 운영팀 <span class="muted small" id="arb-team-addr"></span></label>
+<label class="radio"><input type="radio" name="arb" value="custom"> 둘 다 믿는 다른 사람 <input id="f-arbiter" placeholder="0x… 또는 이름.ieum" disabled></label>
+<label class="radio"><input type="radio" name="arb" value="none"> 중재 없음 <span class="muted small">(서로 믿을 때만)</span></label>
+</fieldset>
+<div id="summary" class="summary" hidden></div>
+<button id="create-btn" type="submit" class="primary" disabled>IEUM 맡기고 거래 시작</button>
+<p id="create-msg" class="muted">웹 지갑을 열면 거래를 만들 수 있어요.</p>
+</form></section>
+
+<section class="card"><div class="head"><h2>내 거래</h2><button id="refresh" type="button" class="ghost">새로고침</button></div><div id="mine"><p class="muted">웹 지갑이 있으면 보여요.</p></div><p id="mine-msg" class="muted"></p></section>
+
+<section class="card"><h2>이렇게 진행돼요</h2><ol class="steps">
+<li><b>구매자</b>가 판매자 지갑·금액·기한을 넣고 IEUM을 맡겨요. 만들어진 <b>거래 링크를 판매자에게 보내</b> 주세요.</li>
+<li><b>판매자</b>는 링크에서 대금이 맡겨진 걸 확인하고 물건·서비스를 보내요.</li>
+<li><b>구매자</b>가 받고 나서 <b>구매확정</b>을 누르면 판매자에게 바로 보내져요.</li>
+<li>판매자는 언제든 <b>환불</b>할 수 있고, 배송이 늦어지면 <b>기한을 늘려</b> 줄 수 있어요.</li>
+<li>구매자가 기한까지 아무것도 하지 않으면 판매자가 <b>대금 받기</b>로 가져가요(자동 구매확정).</li>
+<li>문제가 생기면 구매자가 기한 전에 <b>분쟁 신청</b>을 해요. 그러면 자동 구매확정이 멈추고, 중재자가 판매자·구매자 몫을 나눠 판정해요.</li>
+</ol></section>
+
+<section class="card"><h2>알아 두세요</h2><ul class="steps">
+<li>수수료는 없어요. 거래를 보낼 때 아주 적은 가스(IEUM)만 들어요.</li>
+<li>거래 기록(지갑 주소·금액·제목)은 체인에 공개돼요. 연락처는 거래 상대와 따로 주고받으세요.</li>
+<li>분쟁 판정을 위해 운영팀에 상황을 알려야 할 때도, 개인정보는 꼭 필요한 만큼만 보내 주세요.</li>
+<li>중재자도 맡긴 돈을 자기에게 보낼 수는 없어요. 판매자와 구매자에게 나누는 것만 할 수 있어요.</li>
+<li>받는 지갑이 송금을 거절하는 계약이면, 금액이 계약에 보관돼요. "내 거래"에서 <b>보관금 찾기</b>로 받으세요.</li>
+<li>안전거래는 돈이 오가는 걸 지켜 줄 뿐, 물건의 상태까지 보증하지는 않아요. 큰 금액은 신뢰할 수 있는 상대와 거래하세요.</li>
+</ul></section>
+</main><script src="/vendor/ethers.umd.min.js"></script><script src="/escrow.js?v=10035"></script><script src="/site-bar.js?v=10032" defer></script></body></html>

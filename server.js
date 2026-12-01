@@ -18,6 +18,7 @@ import {jwtAdmin,jwtUser} from './lib/admin-auth.js';
 import {ACCRUAL_DAILY_CAP_WEI,buildAccrualGrant,buildIncidentEvent,incidentConfirmation,kstDate} from './lib/accrual.js';
 import {createTrialMailer,createVerificationToken,emailDigest,normalizeEmail,validEmail,verificationDigest} from './lib/trial-email.js';
 import {buildNameTx,lookupName,nameIncome,namesContract,normalizeName,ownedNames,priceTable,reverseName} from './lib/names.js';
+import {buildEscrowTx,dealsOf,defaultArbiter,DURATION_DAYS,escrowContract,getDeal,pendingOf} from './lib/escrow.js';
 import {attestContract,attestationsByAttester,attestationsByHash,FILE_SCHEMA,getAttestation,HASH_PATTERN,notarizeTx,revokeTx} from './lib/attest.js';
 import {questProgress} from './lib/learn.js';
 import {buildTransparency} from './lib/transparency.js';
@@ -550,6 +551,33 @@ async function proofApi(req,res,url){
   }catch(error){return json(res,error.message?.includes('올바르지')?400:502,{error:error.message?.includes('올바르지')?error.message:'증명 기록 조회에 실패했습니다.'});}
 }
 
+// 안전거래(IeumEscrow). 서명은 브라우저 웹 지갑이 하고, 서버는 조회와 거래 데이터만 만듭니다.
+async function resolveParty(input,label){
+  const value=String(input||'').trim();if(!value)return '';
+  if(validAddress(value))return value;
+  const names=namesContract();
+  if(names&&/\.ieum$/i.test(value)){const info=await lookupName(voucherRpcUrl,names,value);if(info.address)return info.address;throw new Error(`${label} 이름(${value})에 연결된 지갑이 없습니다.`);}
+  throw new Error(`${label} 지갑 주소(0x…) 또는 .ieum 이름이 올바르지 않습니다.`);
+}
+async function escrowApi(req,res,url){
+  if(req.method!=='GET')return json(res,405,{error:'GET만 지원합니다.'});
+  const contract=escrowContract();if(!contract||!voucherRpcUrl)return json(res,200,{enabled:false});
+  const [kind,arg='']=url.pathname.slice(12).split('/'),p=k=>String(url.searchParams.get(k)||'').trim();
+  try{
+    if(kind==='status')return json(res,200,{enabled:true,contract,chainId:21004,arbiter:defaultArbiter()||null,days:DURATION_DAYS});
+    if(kind==='deal'){const deal=await getDeal(voucherRpcUrl,contract,arg);return deal?json(res,200,{enabled:true,deal}):json(res,404,{error:'없는 거래 번호예요.'});}
+    if(kind==='account'){if(!validAddress(arg))return json(res,400,{error:'0x로 시작하는 올바른 지갑 주소를 입력하세요.'});
+      const [list,pending]=await Promise.all([dealsOf(voucherRpcUrl,contract,arg),pendingOf(voucherRpcUrl,contract,arg)]);
+      return json(res,200,{enabled:true,address:arg,pending,...list});}
+    if(kind==='party')return json(res,200,{address:await resolveParty(p('value'),'판매자')});
+    if(kind==='tx'){const action=p('action');
+      const opts={id:p('id'),days:p('days'),title:p('title'),amount:p('amount'),toSeller:p('toSeller'),more:p('more'),from:p('from')};
+      if(action==='create'){opts.seller=await resolveParty(p('seller'),'판매자');if(!opts.seller)throw new Error('판매자 지갑 주소가 올바르지 않습니다.');opts.arbiter=await resolveParty(p('arbiter'),'중재자');}
+      return json(res,200,{chainId:21004,tx:buildEscrowTx(contract,action,opts)});}
+    return json(res,404,{error:'not found'});
+  }catch(error){const user=/올바르지|없습니다|골라|적어|길어|같아요|달라|지원하지|이어야/.test(error.message||'');return json(res,user?400:502,{error:user?error.message:'안전거래 조회에 실패했습니다.'});}
+}
+
 // 브라우저 지갑이 이음체인에 연결할 수 있게 허용된 메서드만 노드로 넘기는 공개 RPC입니다.
 const PUBLIC_RPC_METHODS=new Set(['eth_chainId','net_version','eth_blockNumber','eth_getBalance','eth_getCode','eth_call','eth_estimateGas','eth_gasPrice','eth_maxPriorityFeePerGas','eth_feeHistory','eth_getTransactionCount','eth_sendRawTransaction','eth_getTransactionReceipt','eth_getTransactionByHash','eth_getBlockByNumber','eth_getBlockByHash','eth_getLogs','eth_syncing','web3_clientVersion']);
 const rpcBuckets=new Map();
@@ -898,6 +926,7 @@ async function handleRequest(req,res){
   if(url.pathname.startsWith('/api/guilds')){try{return await guildApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
   if(url.pathname.startsWith('/api/names/'))return await namesApi(req,res,url);
   if(url.pathname.startsWith('/api/proof/'))return await proofApi(req,res,url);
+  if(url.pathname.startsWith('/api/escrow/'))return await escrowApi(req,res,url);
   if(url.pathname.startsWith('/api/learn/'))return await learnApi(req,res,url);
   if(url.pathname.startsWith('/api/wallet/'))return await walletApi(req,res,url);
   if(url.pathname==='/api/transparency'){if(req.method!=='GET')return json(res,405,{error:'GET만 지원합니다.'});return json(res,200,await transparencyData());}
@@ -925,7 +954,7 @@ async function handleRequest(req,res){
   }
   const pathname = new URL(req.url, 'http://localhost').pathname;
   const detailRoutes=new Set(['/nodes','/validators','/accounts','/transactions','/explorer']);const entityRoute=/^\/(?:tx|address|block)\/[^/]+$/;const adminRoutes=/^\/admin(?:\/dashboard|\/rpc|\/waf|\/blocked|\/audit|\/peers|\/rewards)?$/;
-  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/dev'?'dev.html':pathname==='/proof'||/^\/proof\/0x[0-9a-fA-F]{64}$/.test(pathname)?'proof.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
+  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/dev'?'dev.html':pathname==='/proof'||/^\/proof\/0x[0-9a-fA-F]{64}$/.test(pathname)?'proof.html':pathname==='/escrow'||/^\/escrow\/[1-9]\d{0,9}$/.test(pathname)?'escrow.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
   const safe=normalize(requested).replace(/^(\.\.(\/|\\|$))+/,''); const path=join(root,'public',safe);
   try{let body=await readFile(path);const contentType=mime[extname(path)]||'application/octet-stream';if(contentType.startsWith('text/html')&&/^\/trial\/[A-F0-9]{12}$/.test(pathname)){const campaign=(await query('SELECT * FROM ieum_trial_campaigns WHERE public_id=$1',[pathname.slice(-12)])).rows[0];let html=body.toString('utf8'),metadata=campaign?trialMetadata(campaign):'<meta name="robots" content="noindex,nofollow">';html=html.replace('</head>',`${metadata}</head>`);if(campaign)html=html.replace('<title>IEUM 첫 체험</title>',`<title>${escapeMeta(campaign.name)} · ${escapeMeta(formatVoucherAmount(campaign.reward_wei))} IEUM 첫 체험</title>`);body=Buffer.from(html);}if(contentType.startsWith('text/html')&&pathname.startsWith('/admin/')){let html=body.toString('utf8');if(!html.includes('/admin-nav.css'))html=html.replace('</head>','<link rel="stylesheet" href="/admin-nav.css?v=10014"></head>');if(!html.includes('/admin-nav.js'))html=html.replace('</body>','<script src="/admin-nav.js?v=10014"></script></body>');body=Buffer.from(html);}res.writeHead(200,{'content-type':contentType,'cache-control':'public, max-age=300'});res.end(body);}
   catch{res.writeHead(404);res.end('Not found');}

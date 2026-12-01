@@ -1,7 +1,7 @@
-# IEUM Manager 1.0.0.34
+# IEUM Manager 1.0.0.35
 
-이번 버전의 새 기능 파일 공증(`/proof`)과 증명 기록 계약 배포 방법은
-[`docs/VERSION_1.0.0.34_PROOF.md`](docs/VERSION_1.0.0.34_PROOF.md)를 참고하세요.
+이번 버전의 새 기능 안전거래(`/escrow`)와 에스크로 계약 배포 방법은
+[`docs/VERSION_1.0.0.35_ESCROW.md`](docs/VERSION_1.0.0.35_ESCROW.md)를 참고하세요.
 
 ## 이전 1.0.0.21
 
