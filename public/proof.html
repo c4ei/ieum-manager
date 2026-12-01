@@ -1,0 +1,60 @@
+<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- seo:start -->
+<title>IEUM 파일 공증 · 이 파일이 그때 있었다는 증명</title>
+<meta name="description" content="계약서·작품·졸업장 같은 파일을 올리지 않고 지문(해시)만 이음체인에 남겨, 그 시점에 이 파일이 있었음을 누구나 확인할 수 있게 해요.">
+<link rel="canonical" href="https://iem.aah.name/proof">
+<meta name="theme-color" content="#06131d">
+<meta property="og:type" content="website"><meta property="og:site_name" content="IEUM 이음 체인"><meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="IEUM 파일 공증 · 이 파일이 그때 있었다는 증명"><meta property="og:description" content="계약서·작품·졸업장 같은 파일을 올리지 않고 지문(해시)만 이음체인에 남겨, 그 시점에 이 파일이 있었음을 누구나 확인할 수 있게 해요."><meta property="og:url" content="https://iem.aah.name/proof">
+<meta property="og:image" content="https://iem.aah.name/og-ieum.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://iem.aah.name/"},{"@type":"ListItem","position":2,"name":"파일 공증","item":"https://iem.aah.name/proof"}]}</script>
+<!-- seo:end -->
+<link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10019"><link rel="stylesheet" href="/names.css?v=10024"><link rel="stylesheet" href="/proof.css?v=10034"><link rel="stylesheet" href="/site-bar.css?v=10032"></head><body>
+<!-- site-bar:start -->
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<header class="site-bar"><div class="site-bar-in">
+<a class="site-logo" href="/" aria-label="IEUM 홈"><i>∞</i><b>IEUM</b></a>
+<a class="site-back" href="/" data-back>← 이전</a>
+<nav class="crumbs" aria-label="현재 위치"><ol><li><a href="/">홈</a></li><li><span>이음 서비스</span></li><li><a href="/proof" aria-current="page">파일 공증</a></li></ol></nav>
+<details class="site-menu"><summary>전체 메뉴</summary><div class="site-menu-panel"><div class="site-menu-group"><p>처음이라면</p><a href="/start.html">시작하기</a><a href="/wallet">웹 지갑</a><a href="/learn">배우기</a></div><div class="site-menu-group"><p>탐색기</p><a href="/">Overview</a><a href="/explorer">Explorer</a><a href="/transactions">Transactions</a><a href="/accounts">Accounts</a><a href="/#assets">Tokens · NFT</a><a href="/nodes">Nodes</a><a href="/validators">Validators</a></div><div class="site-menu-group"><p>참여 · 보상</p><a href="/checkin">출석 체크</a><a href="/names">.ieum 이름</a><a href="/guilds.html">이음마당 길드</a><a href="/rewards.html">SNS 참여 보상</a><a href="/vouchers.html">IEUM 상품권</a></div><div class="site-menu-group"><p>이음 서비스</p><a href="/proof">파일 공증</a></div><div class="site-menu-group"><p>개발 · 투명성</p><a href="/transparency">투명성 대시보드</a><a href="/dev">개발 놀이터</a><a href="/whitepaper.html">백서 · Whitepaper</a></div></div></details>
+</div></header>
+<!-- site-bar:end -->
+<main id="main" class="claim">
+<p class="muted">IEUM PROOF</p><h1>파일 공증</h1>
+<p>계약서, 작품 원본, 졸업장 같은 파일의 <b>지문(해시)</b>만 이음체인에 남겨요. 나중에 누구든 같은 파일을 넣어 보면 <b>그 시점에 이 파일이 있었고, 그 뒤로 한 글자도 바뀌지 않았다</b>는 걸 확인할 수 있어요.</p>
+<p id="disabled" class="notice" hidden>파일 공증 계약이 아직 배포되지 않았어요. 조금만 기다려 주세요.</p>
+
+<section id="cert" class="card" hidden><div class="head"><h2>공증 증명서</h2><span id="cert-state" class="badge"></span></div>
+<div class="stat-row"><span>종류<b id="cert-kind">-</b></span><span>공증 시각<b id="cert-time">-</b></span><span>공증한 지갑<b id="cert-who">-</b></span></div>
+<p class="hash-line">파일 지문 <code id="cert-hash"></code></p>
+<p class="muted">증명 번호 <code id="cert-uid"></code></p>
+<div class="row gap"><button id="cert-copy" type="button" class="ghost">링크 복사</button><button id="cert-revoke" type="button" class="ghost" hidden>이 공증 철회</button></div>
+<p id="cert-msg" class="muted"></p>
+<div class="drop small" id="verify-drop"><input id="verify-file" type="file" hidden><p><b>파일로 확인하기</b> · 받은 파일을 여기에 끌어다 놓거나 <button type="button" class="link" id="verify-pick">골라 주세요</button>. 파일은 이 브라우저 밖으로 나가지 않아요.</p></div>
+<p id="verify-msg" class="muted"></p></section>
+
+<section class="card"><h2>1. 파일 고르기</h2>
+<div class="drop" id="drop"><input id="file" type="file" hidden><p><b>여기에 파일을 끌어다 놓거나</b> <button type="button" class="link" id="pick">파일 고르기</button></p><p class="muted">파일은 서버로 올라가지 않아요. 이 브라우저에서 지문만 계산해요. (최대 200MB)</p></div>
+<div id="picked" hidden><p><b id="file-name"></b> <span id="file-size" class="muted"></span></p><p class="hash-line">지문 <code id="file-hash"></code></p></div>
+<p id="file-msg" class="muted"></p></section>
+
+<section class="card" id="lookup" hidden><h2>2. 공증 기록 확인</h2><div id="lookup-body"></div></section>
+
+<section class="card"><h2>3. 공증하기</h2>
+<div id="wallet-box"></div>
+<button id="notarize" type="button" class="primary" disabled>이 파일 공증하기</button>
+<p id="notarize-msg" class="muted">파일을 고르고 웹 지갑을 열면 공증할 수 있어요. 수수료는 없고 아주 적은 가스(IEUM)만 들어요.</p></section>
+
+<section class="card"><div class="head"><h2>내 공증 기록</h2><button id="refresh" type="button" class="ghost">새로고침</button></div><div id="mine"><p class="muted">웹 지갑이 있으면 보여요.</p></div></section>
+
+<section class="card"><h2>알아 두세요</h2><ul class="steps">
+<li>체인에는 파일의 지문(SHA-256)과 공증한 지갑, 시각만 남아요. 파일 이름이나 내용은 남지 않아요. 파일 이름은 이 브라우저에만 기억해 둬요.</li>
+<li>지문만으로는 파일 내용을 알아낼 수 없어요. 대신 <b>원본 파일은 꼭 따로 보관</b>하세요. 파일을 잃어버리면 증명할 수 없어요.</li>
+<li>파일이 1바이트만 달라도 지문이 완전히 바뀌어요. 같은 파일인지 확인할 때는 처음 공증한 파일 그대로 넣어 주세요.</li>
+<li>같은 파일을 여러 사람이 공증할 수 있어요. 가장 먼저 공증한 기록이 맨 위에 보여요.</li>
+<li>철회해도 기록은 지워지지 않고 "철회됨"으로 표시돼요. 블록체인 기록은 되돌릴 수 없어요.</li>
+<li><b>✔ 표시</b>는 IEUM 운영팀이 확인한 공식 발급 지갑이라는 뜻이에요.</li>
+<li>개인정보가 들어 있는 파일도 지문만 올라가니 괜찮지만, 증명서 링크는 공개돼요.</li>
+</ul></section>
+</main><script src="/vendor/ethers.umd.min.js"></script><script src="/proof.js?v=10035"></script><script src="/site-bar.js?v=10032" defer></script></body></html>

@@ -1,7 +1,7 @@
-# IEUM Manager 1.0.0.33
+# IEUM Manager 1.0.0.34
 
-이번 버전의 개발 놀이터 개선(템플릿 자동 컴파일·토큰 단위 입력·잔액 갱신)과 테스트 지갑 지급 스크립트는
-[`docs/VERSION_1.0.0.33_DEV_POLISH.md`](docs/VERSION_1.0.0.33_DEV_POLISH.md)를 참고하세요.
+이번 버전의 새 기능 파일 공증(`/proof`)과 증명 기록 계약 배포 방법은
+[`docs/VERSION_1.0.0.34_PROOF.md`](docs/VERSION_1.0.0.34_PROOF.md)를 참고하세요.
 
 ## 이전 1.0.0.21
 

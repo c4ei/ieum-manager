@@ -1,0 +1,20 @@
+.drop{border:2px dashed rgba(127,180,220,.45);border-radius:14px;padding:22px 16px;text-align:center;transition:background .15s,border-color .15s}
+.drop.small{padding:12px;margin-top:14px}
+.drop.over{background:rgba(80,170,255,.1);border-color:#5ab0ff}
+.drop p{margin:.3em 0}
+button.link{background:none;border:0;padding:0;color:#7cc4ff;text-decoration:underline;cursor:pointer;font:inherit}
+.hash-line code,#cert-uid{word-break:break-all;font-size:.85em}
+.badge{padding:3px 10px;border-radius:999px;font-size:.85em;background:rgba(127,127,127,.2)}
+.badge.ok{background:rgba(60,190,120,.2);color:#6be0a0}
+.badge.bad{background:rgba(230,90,90,.2);color:#ff9b9b}
+.proof-list{list-style:none;padding:0;margin:0}
+.proof-list li{padding:10px 0;border-top:1px solid rgba(127,127,127,.2)}
+.proof-list li:first-child{border-top:0}
+.proof-list .first{font-weight:700}
+.issuer{color:#6be0a0;font-weight:700}
+.result-ok{color:#6be0a0;font-weight:700}
+.result-bad{color:#ff9b9b;font-weight:700}
+#cert-who{line-height:1.35}
+#cert-who a{display:block;font-size:.8em;word-break:break-all}
+#cert-who .issuer{display:block;font-size:.8em}
+#notarize:disabled{opacity:.45;cursor:not-allowed}
