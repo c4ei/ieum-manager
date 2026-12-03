@@ -1,5 +1,10 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.38 - 2026-12-03
+
+- `/join` 커뮤니티 칸이 `.env`의 텔레그램 공개 링크(`IEUM_TELEGRAM_CHANNEL_URL`, `IEUM_TELEGRAM_GROUP_URL`)를 읽어 연결(`/api/community`). `https://t.me/...` 형식만 허용
+- `.env.example`에 텔레그램 링크와 IEUM 전용 봇 설정 자리(`TELEGRAM_*`, 아직 사용 안 함) 추가
+
 ## 1.0.0.37 - 2026-12-03
 
 - 새 페이지 **함께 만들기** `/join`: 저장 제공 노드 운영자·테스트넷 제보자 모집, 1단계 추천 원칙, 커뮤니티 안내

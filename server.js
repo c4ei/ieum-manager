@@ -21,6 +21,7 @@ import {buildNameTx,lookupName,nameIncome,namesContract,normalizeName,ownedNames
 import {buildEscrowTx,dealsOf,defaultArbiter,DURATION_DAYS,escrowContract,getDeal,pendingOf} from './lib/escrow.js';
 import {attestContract,attestationsByAttester,attestationsByHash,FILE_SCHEMA,getAttestation,HASH_PATTERN,notarizeTx,revokeTx} from './lib/attest.js';
 import {questProgress} from './lib/learn.js';
+import {communityLinks} from './lib/community.js';
 import {buildTransparency} from './lib/transparency.js';
 import {consumeDaily,dailyLimits,quarantineEntry} from './lib/ip-limits.js';
 import {PAYOUT_NONCE_SQL} from './lib/payout-nonce.js';
@@ -929,6 +930,7 @@ async function handleRequest(req,res){
   if(url.pathname.startsWith('/api/escrow/'))return await escrowApi(req,res,url);
   if(url.pathname.startsWith('/api/learn/'))return await learnApi(req,res,url);
   if(url.pathname.startsWith('/api/wallet/'))return await walletApi(req,res,url);
+  if(url.pathname==='/api/community'){if(req.method!=='GET')return json(res,405,{error:'GET만 지원합니다.'});return json(res,200,communityLinks());}
   if(url.pathname==='/api/transparency'){if(req.method!=='GET')return json(res,405,{error:'GET만 지원합니다.'});return json(res,200,await transparencyData());}
   if(url.pathname==='/vendor/ethers.umd.min.js'){const body=await readFile(join(root,'node_modules/ethers/dist/ethers.umd.min.js'));res.writeHead(200,{'content-type':'text/javascript; charset=utf-8','cache-control':'public, max-age=86400'});return res.end(body);}
   if(url.pathname==='/vendor/soljson.js'){const body=await readFile(join(root,'node_modules/solc/soljson.js'));res.writeHead(200,{'content-type':'text/javascript; charset=utf-8','cache-control':'public, max-age=604800, immutable'});return res.end(body);}

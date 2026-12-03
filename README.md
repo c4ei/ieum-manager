@@ -1,7 +1,11 @@
-# IEUM Manager 1.0.0.37
+# IEUM Manager 1.0.0.38
 
-이번 버전은 참여 안내 페이지 `/join`(함께 만들기)을 추가했습니다.
-[`docs/VERSION_1.0.0.37_JOIN.md`](docs/VERSION_1.0.0.37_JOIN.md)를 참고하세요.
+`/join` 커뮤니티 칸에 텔레그램 공개 링크를 `.env`로 연결합니다.
+[`docs/VERSION_1.0.0.38_COMMUNITY_LINKS.md`](docs/VERSION_1.0.0.38_COMMUNITY_LINKS.md)를 참고하세요.
+
+## 이전 1.0.0.37
+
+참여 안내 페이지 `/join`: [`docs/VERSION_1.0.0.37_JOIN.md`](docs/VERSION_1.0.0.37_JOIN.md)
 
 ## 이전 1.0.0.36
 
