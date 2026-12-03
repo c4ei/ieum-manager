@@ -62,9 +62,10 @@ test('KST 날짜와 시각을 계산한다', () => {
 
 test('API 오류 로그에 토큰이 남지 않는다', async () => {
   const logs=[];const log={log:m=>logs.push(m),error:m=>logs.push(m)};
-  const fetchImpl=async url=>{throw new Error(`connect failed ${url}`);};
+  const fetchImpl=async url=>({ok:false,status:401,json:async()=>({ok:false,description:`Unauthorized ${url}`})});
   const bot=createTelegramBot({cfg:telegramConfig({IEUM_TELEGRAM_BOT_TOKEN:FAKE_TOKEN,IEUM_TELEGRAM_FORCE_IPV4:'0'}),snapshot:async()=>snap(),query:async()=>({rows:[]}),fetchImpl,log});
   assert.equal(await bot.start(),false);
+  assert.match(logs.join('\n'),/토큰 확인 필요/);
   assert.ok(logs.length>0);
   assert.ok(logs.every(m=>!m.includes(FAKE_TOKEN)));
 });
@@ -93,4 +94,19 @@ test('명령어 목록에 올린 명령은 모두 응답이 있다', async () =>
     assert.ok(description.length>=3&&description.length<=256);
     assert.ok(commandReply(command,snap(),cfg),command);
   }
+});
+
+test('시작할 때 네트워크 오류는 다시 시도해서 켜진다', async () => {
+  let calls=0;const logs=[];
+  const fetchImpl=async(url)=>{
+    const m=url.split('/').pop();
+    if(m==='getMe'&&++calls<3)throw new TypeError('fetch failed');
+    if(m==='getUpdates'){await new Promise(r=>setTimeout(r,50));return {ok:true,json:async()=>({ok:true,result:[]})};}
+    return {ok:true,json:async()=>({ok:true,result:m==='getMe'?{username:'ieum_test_bot'}:true})};
+  };
+  const bot=createTelegramBot({cfg:telegramConfig({IEUM_TELEGRAM_BOT_TOKEN:FAKE_TOKEN,IEUM_TELEGRAM_FORCE_IPV4:'0'}),snapshot:async()=>snap(),query:async()=>({rows:[]}),fetchImpl,log:{log:m=>logs.push(m),error:m=>logs.push(m)},intervals:{startRetry:5,firstRelease:1e6,firstDaily:1e6,firstHealth:1e6}});
+  assert.equal(await bot.start(),true);
+  bot.stop();
+  assert.equal(calls,3);
+  assert.ok(logs.some(m=>m.includes('다시 시도'))&&logs.some(m=>m.includes('시작 ·')));
 });
