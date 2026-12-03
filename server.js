@@ -22,6 +22,7 @@ import {buildEscrowTx,dealsOf,defaultArbiter,DURATION_DAYS,escrowContract,getDea
 import {attestContract,attestationsByAttester,attestationsByHash,FILE_SCHEMA,getAttestation,HASH_PATTERN,notarizeTx,revokeTx} from './lib/attest.js';
 import {questProgress} from './lib/learn.js';
 import {communityLinks} from './lib/community.js';
+import {createTelegramBot,telegramConfig} from './lib/telegram-bot.js';
 import {buildTransparency} from './lib/transparency.js';
 import {consumeDaily,dailyLimits,quarantineEntry} from './lib/ip-limits.js';
 import {PAYOUT_NONCE_SQL} from './lib/payout-nonce.js';
@@ -966,4 +967,6 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   readFile(join(root,'db/migrate-1.0.0.19.sql'),'utf8').then(sql=>query(sql)).then(()=>console.log('DB 1.0.0.19 스키마 확인 완료')).catch(error=>console.error(`DB 1.0.0.19 스키마 적용 실패: ${error.message}`));
   readFile(join(root,'db/migrate-1.0.0.27.sql'),'utf8').then(sql=>query(sql)).then(()=>console.log('DB 1.0.0.27 스키마 확인 완료')).then(()=>readFile(join(root,'db/migrate-1.0.0.28.sql'),'utf8')).then(sql=>query(sql)).then(()=>console.log('DB 1.0.0.28 스키마 확인 완료')).catch(error=>console.error(`DB 1.0.0.27~28 스키마 적용 실패: ${error.message}`));
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
+  // 토큰이 없으면 봇은 켜지지 않는다. 롱폴링이라 웹 경로를 따로 열지 않는다.
+  createTelegramBot({cfg:telegramConfig(),snapshot,query}).start();
 }

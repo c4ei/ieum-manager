@@ -1,5 +1,13 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.39 - 2026-12-03
+
+- IEUM 전용 텔레그램 봇(`lib/telegram-bot.js`). `IEUM_TELEGRAM_BOT_TOKEN`이 있을 때만 켜짐
+  - 공지 채널: 체인·지갑 새 릴리스 자동 공지(실패 시 30분 뒤 재시도), 매일 KST 9시 일일 리포트(실패 시 5분 뒤 재시도)(높이·노드·24시간 거래)
+  - 그룹·개인 채팅 명령: `/height` `/status` `/wallet` `/join` `/help`
+  - 관리자 장애 알림: 노드 응답 없음·체인 위험·복구를 `IEUM_TELEGRAM_ADMIN_CHAT_IDS`에게만 전송(2회 연속 확인)
+- 롱폴링 방식이라 웹훅 경로를 열지 않음. 상태는 기존 `explorer_state` 테이블에 저장(DB 변경 없음)
+
 ## 1.0.0.38 - 2026-12-03
 
 - `/join` 커뮤니티 칸이 `.env`의 텔레그램 공개 링크(`IEUM_TELEGRAM_CHANNEL_URL`, `IEUM_TELEGRAM_GROUP_URL`)를 읽어 연결(`/api/community`). `https://t.me/...` 형식만 허용
