@@ -84,3 +84,13 @@ test('채널 전송에 실패한 릴리스는 기록하지 않아 다음에 다�
   assert.equal(sent.length,1);
   assert.ok(JSON.parse(state.get('telegram:releases:c4ei/ieum-chain')).includes('v2'));
 });
+
+test('명령어 목록에 올린 명령은 모두 응답이 있다', async () => {
+  const {BOT_COMMANDS}=await import('../lib/telegram-bot.js');
+  const cfg=telegramConfig({});
+  for(const {command,description} of BOT_COMMANDS){
+    assert.match(command,/^[a-z0-9_]{1,32}$/);
+    assert.ok(description.length>=3&&description.length<=256);
+    assert.ok(commandReply(command,snap(),cfg),command);
+  }
+});
