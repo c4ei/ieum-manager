@@ -26,7 +26,7 @@ async function indexingQuorum() {
     } catch (error) { return {node,online:false,error:error.message}; }
   }));
   const expectedChainId=Number(config.expectedChainId ?? 21004);
-  const expectedGenesis=String(config.expectedGenesisHash || '0x82cfc3615112766f3eb151a8677890c1b74ce6bce8463a1a3590991c383650f6').toLowerCase();
+  const expectedGenesis=String(config.expectedGenesisHash || '0x4c7eded0f04919fd9b7906f8570fb58f655bd442e95ade730e0a655990fff4ee').toLowerCase();
   const eligible=observations.filter(item=>!item.online || (item.identity.chainId===expectedChainId && (!expectedGenesis || item.identity.genesisHash?.toLowerCase()===expectedGenesis)));
   return selectIndexingQuorum(eligible,Math.max(2,Number(config.indexQuorumPeers)||2));
 }

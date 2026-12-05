@@ -1,5 +1,10 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.40 - 2026-12-06
+
+- IEUM Core 1.0.24.0 PQ 제네시스 전환으로 기본 `expectedGenesisHash`를 `0x4c7eded0…fff4ee`로 변경. 인덱서는 genesis 변경을 감지해 탐색기 DB를 자동 초기화 후 재색인
+- 운영 `config.json`에 `expectedGenesisHash`가 있으면 직접 새 값으로 바꿔야 함
+
 ## 1.0.0.39 - 2026-12-03
 
 - IEUM 전용 텔레그램 봇(`lib/telegram-bot.js`). `IEUM_TELEGRAM_BOT_TOKEN`이 있을 때만 켜짐

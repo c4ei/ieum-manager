@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 process.env.IEUM_MANAGER_CONFIG=new URL('../config.example.json',import.meta.url).pathname;
 process.env.IEUM_MANAGER_PORT='0';
 const {hexToBigInt,formatUnits,summarizeProduction,normalizeExplorerTerm,explorerTermType,verifySnsClaim,managerVersion}=await import('../server.js');
-test('manager display version comes from package metadata',()=>assert.equal(managerVersion,'1.0.0.39'));
+test('manager display version comes from package metadata',()=>assert.equal(managerVersion,'1.0.0.40'));
 test('explorer accepts hashes with or without 0x',()=>{const hash='cf91fb3db2bac80635129cb54a9f6eaecefca2e100853000033eceb424de3574';assert.equal(normalizeExplorerTerm(hash),`0x${hash}`);assert.equal(normalizeExplorerTerm(`0x${hash}`),`0x${hash}`);});
 test('explorer distinguishes account addresses from 32-byte identifiers',()=>{assert.equal(explorerTermType('0x7ea8c617ad2635fa7bcfbb66056c3280df0987f4'),'address');assert.equal(explorerTermType('d475e3a8a10a569c05c3d6406bb37adc681f5372e5855ffd76d24d5df91cad5d'),'hash');assert.equal(explorerTermType('not-an-address'),'invalid');});
 test('hex quantity parser',()=>assert.equal(hexToBigInt('0x2a'),42n));
@@ -17,11 +17,11 @@ test('unit formatter rounds at 8 decimals without losing integer precision',()=>
 test('example config pins the IEUM mainnet genesis hash',async()=>{
   const config=JSON.parse(await readFile(new URL('../config.example.json',import.meta.url),'utf8'));
   assert.equal(config.expectedChainId,21004);
-  assert.equal(config.expectedGenesisHash,'0x82cfc3615112766f3eb151a8677890c1b74ce6bce8463a1a3590991c383650f6');
+  assert.equal(config.expectedGenesisHash,'0x4c7eded0f04919fd9b7906f8570fb58f655bd442e95ade730e0a655990fff4ee');
 });
 test('indexer fallback pins the same IEUM mainnet genesis hash',async()=>{
   const source=await readFile(new URL('../indexer.js',import.meta.url),'utf8');
-  assert.match(source,/0x82cfc3615112766f3eb151a8677890c1b74ce6bce8463a1a3590991c383650f6/);
+  assert.match(source,/0x4c7eded0f04919fd9b7906f8570fb58f655bd442e95ade730e0a655990fff4ee/);
   assert.doesNotMatch(source,/0x497e04ac4faec01b78b57d3caef7951fca98b1928a1af558ea03a663aa622418/);
 });
 test('production summary excludes genesis and separates producers',()=>{

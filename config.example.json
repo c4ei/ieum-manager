@@ -11,7 +11,7 @@
   "unitDecimals": 18,
   "unitSymbol": "IEUM",
   "expectedChainId": 21004,
-  "expectedGenesisHash": "0x82cfc3615112766f3eb151a8677890c1b74ce6bce8463a1a3590991c383650f6",
+  "expectedGenesisHash": "0x4c7eded0f04919fd9b7906f8570fb58f655bd442e95ade730e0a655990fff4ee",
   "indexQuorumPeers": 2,
   "nodes": [
     {"id":"node-1","name":"Main Node 1","rpcUrl":"http://host.docker.internal:8989"},
