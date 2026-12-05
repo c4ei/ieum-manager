@@ -1,4 +1,4 @@
-# IEUM Manager 1.0.0.39
+# IEUM Manager 1.0.0.40
 
 `/join` 커뮤니티 칸에 텔레그램 공개 링크를 `.env`로 연결합니다.
 [`docs/VERSION_1.0.0.39_COMMUNITY_LINKS.md`](docs/VERSION_1.0.0.38_COMMUNITY_LINKS.md)를 참고하세요.
