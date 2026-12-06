@@ -4,7 +4,7 @@ const $=selector=>document.querySelector(selector);
 const esc=value=>String(value??'—').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const num=value=>Number(value??0).toLocaleString('ko-KR');
 const short=value=>value?`${value.slice(0,10)}…${value.slice(-8)}`:'—';
-const validAddress=value=>/^0x[0-9a-f]{40}$/i.test(value||'');
+const validAddress=value=>/^0x[0-9a-f]{40}$/i.test(value||'')||/^ieum1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{59}$/.test(value||'');
 const addressLink=value=>validAddress(value)?`<a href="/address/${esc(value)}" title="${esc(value)}">${short(value)}</a>`:value?`<span title="계정 주소가 아닌 식별자">${short(value)}</span>`:'—';
 const amount=value=>amountHtml(value,{escape:esc});
 let page=1;const size=25;
@@ -18,7 +18,7 @@ async function entity(){
   const value=decodeURIComponent(raw),hash=value.startsWith('0x')?value:`0x${value}`;let endpoint;
   if(kind==='tx')endpoint=`/api/explorer/transaction/${encodeURIComponent(hash)}`;
   else if(kind==='address'){
-    if(!validAddress(value))throw new Error('IEUM 주소는 0x로 시작하는 40자리 계정 주소입니다. 입력값이 64자리라면 거래·블록 해시 또는 검증자 식별자일 수 있습니다.');
+    if(!validAddress(value))throw new Error('IEUM 주소는 0x로 시작하는 40자리 또는 ieum1로 시작하는 64자 계정 주소입니다. 입력값이 64자리라면 거래·블록 해시 또는 검증자 식별자일 수 있습니다.');
     endpoint=`/api/explorer/address/${encodeURIComponent(value)}`;
   }
   else if(kind==='block')endpoint=/^\d+$/.test(value)?`/api/explorer/block/${value}`:`/api/explorer/block/hash/${encodeURIComponent(hash)}`;

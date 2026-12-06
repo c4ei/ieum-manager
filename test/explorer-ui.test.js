@@ -20,5 +20,5 @@ test('dark theme keeps visited links readable',async()=>{
 test('address details explain genesis allocations and reject non-address identifiers',async()=>{
   const detail=await read('../public/detail.js');
   assert.match(detail,/제네시스 배정 · 일반 거래 없음/);
-  assert.match(detail,/IEUM 주소는 0x로 시작하는 40자리 계정 주소/);
+  assert.match(detail,/IEUM 주소는 0x로 시작하는 40자리 또는 ieum1로 시작하는 64자 계정 주소/);
 });

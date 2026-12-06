@@ -1,5 +1,10 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.41 - 2026-12-06
+
+- 탐색기 검색·주소 상세가 양자내성 `ieum1…`(bech32m 64자, ML-DSA) 계정 주소를 받습니다. `/api/explorer/address/ieum1…`, `/address/ieum1…`
+- 상품권·이름·안전거래 등 EVM 계약 기능은 계속 0x 주소만 받습니다(EVM은 20바이트 주소만 다룸)
+
 ## 1.0.0.40 - 2026-12-06
 
 - IEUM Core 1.0.24.0 PQ 제네시스 전환으로 기본 `expectedGenesisHash`를 `0x4c7eded0…fff4ee`로 변경. 인덱서는 genesis 변경을 감지해 탐색기 DB를 자동 초기화 후 재색인
