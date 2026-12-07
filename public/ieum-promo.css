@@ -16,3 +16,15 @@
 .ecosystem > small { grid-column: 1 / -1; color: #60736d; }
 @media (max-width: 820px) { .ecosystem { grid-template-columns: 1fr; padding: 22px; } .ecosystem-actions { min-width: 0; } }
 
+
+.pq-shield { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 420px); gap: 18px 26px; align-items: center;
+  margin: 26px 0 0; padding: 24px 28px; border: 1px solid #245a66; border-radius: 18px;
+  background: radial-gradient(circle at 10% 0%, #1c5a6680, transparent 40%), linear-gradient(135deg, #0b1a1e, #08100f); }
+.pq-shield h2 { font-size: clamp(22px, 3vw, 32px); margin: 7px 0 10px; }
+.pq-shield p { margin: 0; color: #a9bcb6; line-height: 1.6; }
+.pq-shield ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pq-shield li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid #1f3a3a; border-radius: 12px; background: #0a1414; }
+.pq-shield li b { color: #f2f7f5; font-size: 14px; }
+.pq-shield li span { color: #55dce5; font-size: 13px; text-align: right; }
+.pq-shield small { grid-column: 1 / -1; color: #71837d; line-height: 1.5; }
+@media (max-width: 760px) { .pq-shield { grid-template-columns: 1fr; padding: 20px; } }
