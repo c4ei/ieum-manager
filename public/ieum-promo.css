@@ -27,4 +27,8 @@
 .pq-shield li b { color: #f2f7f5; font-size: 14px; }
 .pq-shield li span { color: #55dce5; font-size: 13px; text-align: right; }
 .pq-shield small { grid-column: 1 / -1; color: #71837d; line-height: 1.5; }
-@media (max-width: 760px) { .pq-shield { grid-template-columns: 1fr; padding: 20px; } }
+.pq-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; }
+.pq-actions a { padding: 11px 16px; border: 1px solid #2b5a62; border-radius: 10px; background: #0c1c1f; color: #dff8ee; font-weight: 800; text-decoration: none; }
+.pq-actions a:hover, .pq-actions a:focus-visible { border-color: var(--cyan); }
+.pq-actions .pq-primary { border: 0; color: #04110c; background: linear-gradient(135deg, var(--green), var(--cyan)); }
+@media (max-width: 760px) { .pq-actions a { flex: 1 1 100%; text-align: center; } .pq-shield { grid-template-columns: 1fr; padding: 20px; } }

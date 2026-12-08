@@ -50,3 +50,6 @@ body:has(.global-language) .site-bar-in{padding-right:150px}
 .site-bar nav a,.site-bar nav a:hover{padding:0;border:0;background:none;letter-spacing:0}
 .site-bar .crumbs a[aria-current="page"]{color:#fff}
 .site-bar ~ main{margin-left:auto;margin-right:auto}
+
+.site-lang{flex:none;padding:6px 10px;border:1px solid #2b4a55;border-radius:8px;color:#b8d4ce;font-size:13px}
+.site-lang:hover,.site-lang:focus-visible{border-color:#2ed4a6;color:#fff}

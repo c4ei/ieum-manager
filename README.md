@@ -1,4 +1,10 @@
-# IEUM Manager 1.0.0.42
+# IEUM Manager 1.0.0.44
+
+"비트코인 양자 위협" 검색 유입 페이지 `/quantum`·`/en/quantum`, 개발자 빠른 시작 `/dev/quickstart`,
+검색엔진 소유 확인 메타·IndexNow(`scripts/indexnow.mjs`)를 추가했습니다.
+[`docs/VERSION_1.0.0.44_QUANTUM_SEO.md`](docs/VERSION_1.0.0.44_QUANTUM_SEO.md)를 참고하세요.
+
+## 이전 1.0.0.42
 
 `/join` 커뮤니티 칸에 텔레그램 공개 링크를 `.env`로 연결합니다.
 [`docs/VERSION_1.0.0.39_COMMUNITY_LINKS.md`](docs/VERSION_1.0.0.38_COMMUNITY_LINKS.md)를 참고하세요.

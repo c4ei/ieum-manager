@@ -1,0 +1,128 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- seo:start -->
+<title>Bitcoin Quantum Threat (Q-Day) and the Quantum-Resistant IEUM Chain</title>
+<meta name="description" content="Why quantum computers threaten Bitcoin ECDSA signatures, Q-Day estimates and BIP-360, and how IEUM Chain signs with ML-DSA (FIPS 204) from day one.">
+<link rel="canonical" href="https://iem.aah.name/en/quantum">
+<link rel="alternate" hreflang="ko" href="https://iem.aah.name/quantum"><link rel="alternate" hreflang="en" href="https://iem.aah.name/en/quantum"><link rel="alternate" hreflang="x-default" href="https://iem.aah.name/quantum">
+<meta name="theme-color" content="#06131d">
+<meta property="og:type" content="article"><meta property="og:site_name" content="IEUM Chain"><meta property="og:locale" content="en_US"><meta property="og:locale:alternate" content="ko_KR">
+<meta property="og:title" content="Bitcoin Quantum Threat (Q-Day) and the Quantum-Resistant IEUM Chain"><meta property="og:description" content="Why quantum computers threaten Bitcoin ECDSA signatures, Q-Day estimates and BIP-360, and how IEUM Chain signs with ML-DSA (FIPS 204) from day one."><meta property="og:url" content="https://iem.aah.name/en/quantum">
+<meta property="og:image" content="https://iem.aah.name/og-quantum.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://iem.aah.name/"},{"@type":"ListItem","position":2,"name":"Bitcoin Quantum Threat","item":"https://iem.aah.name/en/quantum"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Bitcoin Quantum Threat (Q-Day) and the Quantum-Resistant IEUM Chain","description":"Why quantum computers threaten Bitcoin ECDSA signatures, Q-Day estimates and BIP-360, and how IEUM Chain signs with ML-DSA (FIPS 204) from day one.","inLanguage":"en","url":"https://iem.aah.name/en/quantum","mainEntityOfPage":"https://iem.aah.name/en/quantum","datePublished":"2026-12-08","dateModified":"2026-12-08","image":"https://iem.aah.name/og-quantum.png","author":{"@type":"Organization","name":"C4EI","url":"https://github.com/c4ei"},"publisher":{"@type":"Organization","name":"C4EI","url":"https://github.com/c4ei"},"about":[{"@type":"Thing","name":"Bitcoin quantum threat (Q-Day)"},{"@type":"Thing","name":"ML-DSA (FIPS 204)"},{"@type":"Thing","name":"Quantum-resistant blockchain"}],"citation":["https://csrc.nist.gov/pubs/fips/204/final","https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki","https://bitcoinmagazine.com/news/bitcoin-advances-toward-quantum-resistance","https://research.google/blog/safeguarding-cryptocurrency-by-disclosing-quantum-vulnerabilities-responsibly/","https://www.fxstreet.com/cryptocurrencies/news/the-estimates-keep-falling-why-bitcoins-quantum-countdown-is-accelerating-202610221331","https://www.securities.io/bitcoin-selloff-quantum-risk/"]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"en","mainEntity":[{"@type":"Question","name":"Can a quantum computer really break Bitcoin?","acceptedAnswer":{"@type":"Answer","text":"Not with any quantum computer that exists today. In March 2026, Google Quantum AI estimated that breaking Bitcoin signatures (the secp256k1 elliptic curve) could take fewer than 500,000 physical qubits, about 20 times fewer than earlier estimates. Experts disagree on when such a machine could exist."}},{"@type":"Question","name":"Which Bitcoin addresses are at risk first?","acceptedAnswer":{"@type":"Answer","text":"Addresses whose public key is already visible on chain: old P2PK outputs, reused addresses that have already sent coins, and Taproot addresses. A quantum computer could derive the private key from an exposed public key."}},{"@type":"Question","name":"What cryptography does IEUM Chain use?","acceptedAnswer":{"@type":"Answer","text":"Account transactions are signed with ML-DSA-44 (NIST FIPS 204) and validator blocks with ML-DSA-65. Node-to-node traffic uses a hybrid key exchange that combines X25519 with ML-KEM-768."}},{"@type":"Question","name":"What happens to existing 0x (MetaMask) addresses?","acceptedAnswer":{"@type":"Answer","text":"Under the 0x sunset policy, legacy signatures can no longer send to other 0x addresses. They can only move their balance to a quantum-resistant ieum1 address, which you create in IEUM Wallet."}},{"@type":"Question","name":"Can I run an IEUM node on my own PC?","acceptedAnswer":{"@type":"Answer","text":"Yes. Build ieum-chain from source with Rust (cargo build --release --locked) or download a release. The repository README covers Ubuntu and Windows, and RPC listens only on your own PC (127.0.0.1:8989) by default."}},{"@type":"Question","name":"Can I use the RPC without an API key?","acceptedAnswer":{"@type":"Answer","text":"The public gateway https://irpc.aah.name allows 5 weight per 5 seconds without a key. For more, apply for an API key and send it in the X-API-Key header."}},{"@type":"Question","name":"Is IEUM Chain absolutely secure?","acceptedAnswer":{"@type":"Answer","text":"No system can guarantee absolute security. IEUM Chain uses standardized post-quantum cryptography and publishes its source and its remaining migration items so anyone can check them."}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"IEUM Chain","codeRepository":"https://github.com/c4ei/ieum-chain","programmingLanguage":"Rust","license":"https://github.com/c4ei/ieum-chain/blob/main/LICENSE","description":"Quantum-resistant blockchain node (ML-DSA, ML-KEM hybrid) for IEUM Chain, chainId 21004."}</script>
+<!-- seo:end -->
+<link rel="stylesheet" href="/quantum.css?v=10044"><link rel="stylesheet" href="/site-bar.css?v=10032"></head>
+<body>
+<!-- site-bar:start -->
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-bar"><div class="site-bar-in">
+<a class="site-logo" href="/" aria-label="IEUM home"><i>∞</i><b>IEUM</b></a>
+<a class="site-back" href="/" data-back>← Back</a>
+<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><span>Quantum-safe</span></li><li><a href="/en/quantum" aria-current="page">Bitcoin Quantum Threat</a></li></ol></nav>
+<a class="site-lang" href="/quantum" hreflang="ko" lang="ko">한국어</a>
+</div></header>
+<!-- site-bar:end -->
+<main id="main" class="q-main">
+<p class="q-eyebrow">BITCOIN QUANTUM THREAT · POST-QUANTUM BLOCKCHAIN</p>
+<h1>Bitcoin Quantum Threat (Q-Day) and the Quantum-Resistant IEUM Chain</h1>
+<p class="q-lead">How quantum computers threaten Bitcoin, how Bitcoin is preparing, and what IEUM Chain does differently, with dates and sources. <small>Written and checked <time datetime="2026-12-08">2026-12-08</time></small></p>
+
+<section class="q-summary" aria-labelledby="q-sum"><h2 id="q-sum" style="margin-top:0;border:0;padding:0">Summary</h2>
+<ol>
+<li><b>What is at risk</b>: Bitcoin signatures (ECDSA and Schnorr on the secp256k1 curve) can be broken by a large enough quantum computer, which could derive a private key from a public key. Addresses whose public key is already exposed are at risk first.</li>
+<li><b>When</b>: No quantum computer today can do this. In March 2026, Google Quantum AI cut its estimate to fewer than 500,000 physical qubits, about 20 times fewer than before, and warnings that the time to prepare is shrinking keep coming.</li>
+<li><b>How IEUM differs</b>: IEUM Chain has signed transactions with the NIST post-quantum standard ML-DSA (FIPS 204) from the start and uses <code>ieum1…</code> account addresses.</li>
+</ol></section>
+
+<h2 id="why">Why quantum computers threaten Bitcoin ECDSA signatures</h2>
+<p>A Bitcoin wallet signs transactions with a private key, and the network checks the signature with the public key. Classical computers cannot work backwards from a public key to its private key in any practical time. A large quantum computer running Shor's algorithm could solve the elliptic-curve problem quickly and <b>recover the private key from the public key.</b></p>
+<p>That is why addresses whose public key is already on chain are at risk first:</p>
+<ul>
+<li>Early Bitcoin P2PK outputs, which store the public key directly</li>
+<li>Reused addresses that have already sent coins, which revealed the public key</li>
+<li>Taproot (P2TR) addresses, whose key path exposes a public key</li>
+</ul>
+<p>Even addresses that only store a public-key hash reveal the key when they spend. Google's researchers also discussed attacks that target this short window.</p>
+
+<h2 id="qday">Q-Day estimates and Bitcoin's response (BIP-360)</h2>
+<p><b>Q-Day</b> is the day a quantum computer can actually break today's public-key cryptography. Nobody knows when it will come, and experts disagree.</p>
+<ul>
+<li><time datetime="2026-02-11">February 2026</time>: Bitcoin <b>BIP-360</b>, a proposal for a quantum-resistant output type (P2MR, first called P2QRH), was merged into the official BIP repository. A merge does not mean adoption or activation. It is a Draft, and community consensus is still being worked out.</li>
+<li><time datetime="2026-03-31">March 2026</time>: Google Quantum AI estimated that breaking the 256-bit elliptic-curve cryptography used by Bitcoin could take <b>fewer than 500,000 physical qubits</b>, about 20 times fewer than the previous best estimate. Google named 2029 as its own post-quantum migration target.</li>
+<li><time datetime="2026-10">October to December 2026</time>: Reports continued that resource estimates keep falling and the time to prepare is getting shorter. In early December, after a cryptography warning moved the market, industry voices also argued the threat is not immediate.</li>
+</ul>
+<p>Bitcoin changes through decentralized consensus, so agreeing on a new address type and getting users to move their coins could take years. Many see this as the hardest part of Bitcoin's quantum response.</p>
+
+<h2 id="ieum">IEUM Chain's approach: ML-DSA signatures from day one</h2>
+<ul>
+<li><b>Account transactions</b>: <b>ML-DSA-44</b> from NIST FIPS 204 (standardized in 2024). It is lattice-based, with no known quantum attack.</li>
+<li><b>Validator block signatures</b>: ML-DSA-65</li>
+<li><b>Node-to-node traffic</b>: a hybrid key exchange that combines X25519 with ML-KEM-768, to resist harvest-now-decrypt-later attacks</li>
+<li><b>Addresses</b>: <code>ieum1…</code> (bech32m, 64 characters). The chain ID is <code>21004</code>.</li>
+<li><b>0x sunset policy</b>: legacy 0x (MetaMask-style) signatures can no longer send to other 0x addresses. They can only move their balance to an <code>ieum1</code> address.</li>
+</ul>
+<p>Everything here can be checked in the public source: <a href="https://github.com/c4ei/ieum-chain" rel="noopener">ieum-chain on GitHub</a></p>
+
+<h2 id="compare">Comparison: Bitcoin, Ethereum and IEUM Chain</h2>
+<div class="q-scroll"><table class="q-table">
+<thead><tr><th>Item</th><th>Bitcoin</th><th>Ethereum</th><th>IEUM Chain</th></tr></thead>
+<tbody>
+<tr><th scope="row">Transaction signatures</th><td>ECDSA · Schnorr (secp256k1)</td><td>ECDSA (secp256k1)</td><td><b>ML-DSA-44</b> (FIPS 204)</td></tr>
+<tr><th scope="row">Quantum readiness</th><td>BIP-360 draft, no activation date</td><td>Research and discussion, no fixed migration date</td><td><b>Live</b> (accounts, validators, node traffic)</td></tr>
+<tr><th scope="row">User migration needed</th><td>Yes, once a new address type is agreed</td><td>May be needed, depending on the approach</td><td>Only 0x accounts move to ieum1</td></tr>
+</tbody></table></div>
+<p><small>As of 2026-12-08. Check the sources below and each project's official material for Bitcoin and Ethereum.</small></p>
+
+<h2 id="start">What you can do now</h2>
+<div class="q-actions">
+<a class="q-btn primary" href="https://github.com/c4ei/ieum-wallet/releases/tag/wallet-light-latest" rel="noopener">Create an ieum1 wallet<small>Download IEUM Wallet</small></a>
+<a class="q-btn" href="/explorer">Open the explorer<small>Blocks, transactions, addresses</small></a>
+<a class="q-btn" href="https://github.com/c4ei/ieum-chain" rel="noopener">Source on GitHub<small>Rust, public repository</small></a>
+<a class="q-btn" href="#run">Run a node on your PC<small>Ubuntu · Windows</small></a>
+<a class="q-btn" href="#rpc">Build with RPC<small>curl example</small></a>
+</div>
+
+<h2 id="run">Run an IEUM node on your PC</h2>
+<p>From the <a href="https://github.com/c4ei/ieum-chain#readme" rel="noopener">ieum-chain README</a>. On Ubuntu, install the build tools and Rust once:</p>
+<div class="q-code"><pre><code>sudo apt update
+sudo apt install -y build-essential pkg-config libssl-dev curl git
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+source "$HOME/.cargo/env"</code></pre></div>
+<p>Then build and run from the source folder:</p>
+<div class="q-code"><pre><code>git clone https://github.com/c4ei/ieum-chain.git
+cd ieum-chain
+cargo build --release --locked
+./target/release/ieum-chain</code></pre></div>
+<p>P2P uses <code>UDP 7001</code>. RPC listens on <code>127.0.0.1:8989</code> by default, so only your own PC can reach it. Windows steps are in the README and on the <a href="/dev/quickstart#run" hreflang="ko">developer quickstart</a> (Korean).</p>
+
+<h2 id="rpc">Build with RPC</h2>
+<p>The public gateway <code>https://irpc.aah.name</code> allows 5 weight per 5 seconds without a key. For more, <a href="https://irpca.aah.name/api-key/apply" rel="noopener">apply for an API key</a> and send it in the <code>X-API-Key</code> header.</p>
+<div class="q-code"><pre><code>curl -s https://irpc.aah.name \
+  -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}'</code></pre></div>
+<p class="q-related">Plain-language guide (Korean): <a href="https://aah.name/ieum/quantum-safe" rel="noopener" hreflang="ko">aah.name quantum-safe guide</a> · <a href="/quantum" hreflang="ko" lang="ko">한국어</a></p>
+
+<h2 id="faq">Frequently asked questions</h2>
+<!-- q-faq:start -->
+<details class="q-faq"><summary>Can a quantum computer really break Bitcoin?</summary><p>Not with any quantum computer that exists today. In March 2026, Google Quantum AI estimated that breaking Bitcoin signatures (the secp256k1 elliptic curve) could take fewer than 500,000 physical qubits, about 20 times fewer than earlier estimates. Experts disagree on when such a machine could exist.</p></details>
+<details class="q-faq"><summary>Which Bitcoin addresses are at risk first?</summary><p>Addresses whose public key is already visible on chain: old P2PK outputs, reused addresses that have already sent coins, and Taproot addresses. A quantum computer could derive the private key from an exposed public key.</p></details>
+<details class="q-faq"><summary>What cryptography does IEUM Chain use?</summary><p>Account transactions are signed with ML-DSA-44 (NIST FIPS 204) and validator blocks with ML-DSA-65. Node-to-node traffic uses a hybrid key exchange that combines X25519 with ML-KEM-768.</p></details>
+<details class="q-faq"><summary>What happens to existing 0x (MetaMask) addresses?</summary><p>Under the 0x sunset policy, legacy signatures can no longer send to other 0x addresses. They can only move their balance to a quantum-resistant ieum1 address, which you create in IEUM Wallet.</p></details>
+<details class="q-faq"><summary>Can I run an IEUM node on my own PC?</summary><p>Yes. Build ieum-chain from source with Rust (cargo build --release --locked) or download a release. The repository README covers Ubuntu and Windows, and RPC listens only on your own PC (127.0.0.1:8989) by default.</p></details>
+<details class="q-faq"><summary>Can I use the RPC without an API key?</summary><p>The public gateway https://irpc.aah.name allows 5 weight per 5 seconds without a key. For more, apply for an API key and send it in the X-API-Key header.</p></details>
+<details class="q-faq"><summary>Is IEUM Chain absolutely secure?</summary><p>No system can guarantee absolute security. IEUM Chain uses standardized post-quantum cryptography and publishes its source and its remaining migration items so anyone can check them.</p></details>
+<!-- q-faq:end -->
+
+<p class="q-note"><b>Not investment advice</b>: this page is technical information, not a recommendation to buy or sell. Crypto assets are volatile and you can lose money. No cryptography can guarantee absolute security. You are responsible for your own decisions.</p>
+
+<h2 id="sources">Sources</h2>
+<!-- q-sources:start -->
+<ol class="q-sources"><li><time datetime="2024-08-13">2024-08-13</time> <a href="https://csrc.nist.gov/pubs/fips/204/final" rel="noopener noreferrer" target="_blank">NIST FIPS 204 · Module-Lattice-Based Digital Signature Standard (ML-DSA)</a></li><li><time datetime="2026-02-11">2026-02-11</time> <a href="https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki" rel="noopener noreferrer" target="_blank">Bitcoin BIP-360 (P2MR, Draft) · bitcoin/bips</a></li><li><time datetime="2026-02-12">2026-02-12</time> <a href="https://bitcoinmagazine.com/news/bitcoin-advances-toward-quantum-resistance" rel="noopener noreferrer" target="_blank">Bitcoin Magazine · BIP 360 merged into the BIP repository</a></li><li><time datetime="2026-03-31">2026-03-31</time> <a href="https://research.google/blog/safeguarding-cryptocurrency-by-disclosing-quantum-vulnerabilities-responsibly/" rel="noopener noreferrer" target="_blank">Google Research · Safeguarding cryptocurrency by disclosing quantum vulnerabilities responsibly</a></li><li><time datetime="2026-10-22">2026-10-22</time> <a href="https://www.fxstreet.com/cryptocurrencies/news/the-estimates-keep-falling-why-bitcoins-quantum-countdown-is-accelerating-202610221331" rel="noopener noreferrer" target="_blank">FXStreet · The estimates keep falling: why Bitcoin’s quantum countdown is accelerating</a></li><li><time datetime="2026-12-04">2026-12-04</time> <a href="https://www.securities.io/bitcoin-selloff-quantum-risk/" rel="noopener noreferrer" target="_blank">Securities.io · Bitcoin sell-off and quantum risk warnings</a></li></ol>
+<!-- q-sources:end -->
+</main>
+<footer class="q-footer"><nav aria-label="Related links"><a href="https://github.com/c4ei/ieum-chain" rel="noopener">GitHub · Chain</a><a href="https://github.com/c4ei/ieum-wallet" rel="noopener">GitHub · Wallet</a><a href="https://github.com/c4ei/ieum-manager" rel="noopener">GitHub · Manager</a><a href="/explorer">Explorer</a><a href="https://irpca.aah.name/api-key/apply" rel="noopener">Apply for an RPC API key</a><a href="/whitepaper.html">Whitepaper</a></nav></footer>
+<script src="/quantum.js?v=10044" defer></script>
+<script src="/site-bar.js?v=10032" defer></script></body></html>

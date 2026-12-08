@@ -1,0 +1,109 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- seo:start -->
+<title>비트코인 양자컴퓨터 위협(Q데이)과 양자내성 블록체인 이음 체인 | IEUM</title>
+<meta name="description" content="양자컴퓨터가 비트코인 서명(ECDSA)을 위협하는 이유, Q데이 전망과 BIP-360, ML-DSA(FIPS 204)로 처음부터 서명하는 양자내성 블록체인 이음 체인의 지갑·소스·노드 안내.">
+<link rel="canonical" href="https://iem.aah.name/quantum">
+<link rel="alternate" hreflang="ko" href="https://iem.aah.name/quantum"><link rel="alternate" hreflang="en" href="https://iem.aah.name/en/quantum"><link rel="alternate" hreflang="x-default" href="https://iem.aah.name/quantum">
+<meta name="theme-color" content="#06131d">
+<meta property="og:type" content="article"><meta property="og:site_name" content="IEUM 이음 체인"><meta property="og:locale" content="ko_KR"><meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="비트코인 양자컴퓨터 위협(Q데이)과 양자내성 블록체인 이음 체인 | IEUM"><meta property="og:description" content="양자컴퓨터가 비트코인 서명(ECDSA)을 위협하는 이유, Q데이 전망과 BIP-360, ML-DSA(FIPS 204)로 처음부터 서명하는 양자내성 블록체인 이음 체인의 지갑·소스·노드 안내."><meta property="og:url" content="https://iem.aah.name/quantum">
+<meta property="og:image" content="https://iem.aah.name/og-quantum.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://iem.aah.name/"},{"@type":"ListItem","position":2,"name":"비트코인 양자 위협","item":"https://iem.aah.name/quantum"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"비트코인 양자컴퓨터 위협(Q데이)과 양자내성 블록체인 이음 체인","description":"양자컴퓨터가 비트코인 서명(ECDSA)을 위협하는 이유, Q데이 전망과 BIP-360, ML-DSA(FIPS 204)로 처음부터 서명하는 양자내성 블록체인 이음 체인의 지갑·소스·노드 안내.","inLanguage":"ko","url":"https://iem.aah.name/quantum","mainEntityOfPage":"https://iem.aah.name/quantum","datePublished":"2026-12-08","dateModified":"2026-12-08","image":"https://iem.aah.name/og-quantum.png","author":{"@type":"Organization","name":"C4EI","url":"https://github.com/c4ei"},"publisher":{"@type":"Organization","name":"C4EI","url":"https://github.com/c4ei"},"about":[{"@type":"Thing","name":"비트코인 양자컴퓨터 위협(Q데이)"},{"@type":"Thing","name":"ML-DSA (FIPS 204)"},{"@type":"Thing","name":"양자내성 블록체인"}],"citation":["https://csrc.nist.gov/pubs/fips/204/final","https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki","https://bitcoinmagazine.com/news/bitcoin-advances-toward-quantum-resistance","https://research.google/blog/safeguarding-cryptocurrency-by-disclosing-quantum-vulnerabilities-responsibly/","https://www.fxstreet.com/cryptocurrencies/news/the-estimates-keep-falling-why-bitcoins-quantum-countdown-is-accelerating-202610221331","https://www.securities.io/bitcoin-selloff-quantum-risk/"]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"ko","mainEntity":[{"@type":"Question","name":"양자컴퓨터가 정말 비트코인을 깰 수 있나요?","acceptedAnswer":{"@type":"Answer","text":"지금 있는 양자컴퓨터로는 깰 수 없습니다. 다만 2026년 3월 구글 양자 AI는 비트코인 서명(secp256k1 타원곡선)을 푸는 데 필요한 물리 큐비트를 50만 개 미만으로 추정해, 이전 추정보다 약 20배 낮췄습니다. 언제 가능해질지는 전문가마다 의견이 다릅니다."}},{"@type":"Question","name":"어떤 비트코인 주소가 먼저 위험한가요?","acceptedAnswer":{"@type":"Answer","text":"공개키가 이미 블록체인에 드러난 주소입니다. 옛 P2PK 출력, 한 번 보낸 뒤 다시 쓰는 주소, Taproot 주소가 해당합니다. 공개키가 드러나면 양자컴퓨터가 그 공개키로 개인키를 계산할 수 있기 때문입니다."}},{"@type":"Question","name":"이음 체인은 어떤 암호를 쓰나요?","acceptedAnswer":{"@type":"Answer","text":"계정 거래 서명은 NIST FIPS 204 표준 ML-DSA-44, 검증자 블록 서명은 ML-DSA-65를 씁니다. 노드 간 통신은 X25519와 ML-KEM-768을 함께 쓰는 하이브리드 키 교환으로 보호합니다."}},{"@type":"Question","name":"기존 0x(메타마스크) 주소는 어떻게 되나요?","acceptedAnswer":{"@type":"Answer","text":"0x 주소는 선셋 정책에 따라 옛 서명으로 다른 0x 주소에 보낼 수 없고, 양자내성 ieum1 주소로 잔액을 옮기는 송금만 할 수 있습니다. IEUM Wallet에서 ieum1 계정을 만든 뒤 옮기면 됩니다."}},{"@type":"Question","name":"노드를 내 PC에서 직접 돌릴 수 있나요?","acceptedAnswer":{"@type":"Answer","text":"네. ieum-chain 소스를 받아 Rust로 빌드(cargo build --release --locked)하거나 릴리스 파일을 받아 실행합니다. Ubuntu와 Windows 안내가 저장소 README에 있고, RPC는 기본으로 내 PC(127.0.0.1:8989)에서만 열립니다."}},{"@type":"Question","name":"API 키 없이도 RPC를 쓸 수 있나요?","acceptedAnswer":{"@type":"Answer","text":"공개 게이트웨이 https://irpc.aah.name 은 키 없이 5초에 5 weight까지 쓸 수 있습니다. 더 많이 쓰려면 API 키를 신청해 X-API-Key 헤더로 보내면 됩니다."}},{"@type":"Question","name":"이음 체인은 절대 안전한가요?","acceptedAnswer":{"@type":"Answer","text":"어떤 시스템도 절대 안전을 보장할 수는 없습니다. 이음 체인은 표준화된 양자내성 암호를 쓰고, 남은 전환 항목과 소스를 공개해 누구나 확인할 수 있게 합니다."}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"IEUM Chain","codeRepository":"https://github.com/c4ei/ieum-chain","programmingLanguage":"Rust","license":"https://github.com/c4ei/ieum-chain/blob/main/LICENSE","description":"Quantum-resistant blockchain node (ML-DSA, ML-KEM hybrid) for IEUM Chain, chainId 21004."}</script>
+<!-- seo:end -->
+<link rel="stylesheet" href="/quantum.css?v=10044"><link rel="stylesheet" href="/site-bar.css?v=10032"></head>
+<body>
+<!-- site-bar:start -->
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<header class="site-bar"><div class="site-bar-in">
+<a class="site-logo" href="/" aria-label="IEUM 홈"><i>∞</i><b>IEUM</b></a>
+<a class="site-back" href="/" data-back>← 이전</a>
+<nav class="crumbs" aria-label="현재 위치"><ol><li><a href="/">홈</a></li><li><span>양자내성 안내</span></li><li><a href="/quantum" aria-current="page">비트코인 양자 위협</a></li></ol></nav>
+<a class="site-lang" href="/en/quantum" hreflang="en" lang="en">English</a>
+<details class="site-menu"><summary>전체 메뉴</summary><div class="site-menu-panel"><div class="site-menu-group"><p>처음이라면</p><a href="/start.html">시작하기</a><a href="/wallet">웹 지갑</a><a href="/learn">배우기</a></div><div class="site-menu-group"><p>양자내성 안내</p><a href="/quantum">비트코인 양자 위협</a><a href="/en/quantum">Quantum threat (English)</a><a href="/dev/quickstart">개발자 빠른 시작</a><a href="https://aah.name/ieum/quantum-safe" rel="noopener" target="_blank">쉬운 설명 (aah.name) ↗</a></div><div class="site-menu-group"><p>탐색기</p><a href="/">Overview</a><a href="/explorer">Explorer</a><a href="/transactions">Transactions</a><a href="/accounts">Accounts</a><a href="/#assets">Tokens · NFT</a><a href="/nodes">Nodes</a><a href="/validators">Validators</a></div><div class="site-menu-group"><p>참여 · 보상</p><a href="/checkin">출석 체크</a><a href="/names">.ieum 이름</a><a href="/guilds.html">이음마당 길드</a><a href="/rewards.html">SNS 참여 보상</a><a href="/vouchers.html">IEUM 상품권</a><a href="/join">함께 만들기</a></div><div class="site-menu-group"><p>이음 서비스</p><a href="/proof">파일 공증</a><a href="/escrow">안전거래</a></div><div class="site-menu-group"><p>개발 · 투명성</p><a href="/transparency">투명성 대시보드</a><a href="/dev">개발 놀이터</a><a href="/whitepaper.html">백서 · Whitepaper</a></div></div></details>
+</div></header>
+<!-- site-bar:end -->
+<main id="main" class="q-main">
+<p class="q-eyebrow">BITCOIN QUANTUM THREAT · POST-QUANTUM BLOCKCHAIN</p>
+<h1>비트코인 양자컴퓨터 위협(Q데이)과 양자내성 블록체인 이음 체인</h1>
+<p class="q-lead">양자컴퓨터가 비트코인을 어떻게 위협하는지, 비트코인은 어떻게 대비하고 있는지, 이음 체인은 무엇이 다른지 사실과 출처로 정리했습니다. <small>작성·확인 <time datetime="2026-12-08">2026-12-08</time></small></p>
+
+<section class="q-summary" aria-labelledby="q-sum"><h2 id="q-sum" style="margin-top:0;border:0;padding:0">3줄 요약</h2>
+<ol>
+<li><b>무엇이 위험한가</b>: 비트코인 서명(ECDSA·Schnorr, secp256k1 타원곡선)은 충분히 큰 양자컴퓨터가 공개키에서 개인키를 계산할 수 있습니다. 공개키가 이미 드러난 주소가 먼저 위험합니다.</li>
+<li><b>언제쯤인가</b>: 지금 있는 양자컴퓨터로는 불가능합니다. 다만 2026년 3월 구글 양자 AI가 필요한 물리 큐비트 추정을 50만 개 미만으로 약 20배 낮췄고, "대비할 시간이 줄고 있다"는 경고가 이어지고 있습니다.</li>
+<li><b>이음은 어떻게 다른가</b>: 이음 체인은 처음부터 NIST 표준 양자내성 서명 ML-DSA(FIPS 204)로 거래를 서명하고, 계정 주소로 <code>ieum1…</code>을 씁니다.</li>
+</ol></section>
+
+<h2 id="why">양자컴퓨터가 비트코인 서명(ECDSA)을 위협하는 이유</h2>
+<p>비트코인 지갑은 개인키로 거래에 서명하고, 네트워크는 공개키로 그 서명을 확인합니다. 지금 컴퓨터로는 공개키에서 개인키를 거꾸로 계산하는 데 사실상 끝없는 시간이 걸립니다. 그런데 쇼어 알고리즘을 돌릴 수 있는 큰 양자컴퓨터는 타원곡선 문제를 빠르게 풀 수 있어, <b>공개키만 보고 개인키를 알아낼 수 있습니다.</b></p>
+<p>그래서 공개키가 블록체인에 이미 드러난 주소가 먼저 위험합니다.</p>
+<ul>
+<li>초기 비트코인의 P2PK 출력(공개키가 그대로 기록됨)</li>
+<li>한 번 돈을 보낸 뒤 다시 쓰는 주소(보낼 때 공개키가 드러남)</li>
+<li>Taproot(P2TR) 주소(키 경로에 공개키가 드러남)</li>
+</ul>
+<p>공개키 해시만 기록된 주소도 돈을 보내는 순간 공개키가 드러납니다. 구글 연구진은 이 짧은 시간을 노리는 공격 가능성도 함께 짚었습니다.</p>
+
+<h2 id="qday">Q데이 전망과 비트코인의 대응(BIP-360)</h2>
+<p><b>Q데이</b>는 양자컴퓨터가 지금 쓰는 공개키 암호를 실제로 깰 수 있게 되는 날을 말합니다. 정확한 시점은 아무도 모르며, 전문가 사이에서도 의견이 갈립니다.</p>
+<ul>
+<li><time datetime="2026-02-11">2026년 2월</time>: 비트코인 <b>BIP-360</b>(양자내성 출력 유형 P2MR 제안, 처음 이름은 P2QRH)이 공식 BIP 저장소에 들어갔습니다. 저장소에 들어갔다고 채택이나 활성화가 정해진 것은 아니며, 상태는 초안(Draft)이고 커뮤니티 합의가 진행 중입니다.</li>
+<li><time datetime="2026-03-31">2026년 3월</time>: 구글 양자 AI가 비트코인이 쓰는 256비트 타원곡선 암호를 푸는 데 <b>물리 큐비트 50만 개 미만</b>이면 될 수 있다는 추정을 냈습니다. 이전 최선 추정보다 약 20배 적은 숫자입니다. 구글은 2029년을 자체 양자내성 암호 전환 목표로 밝혔습니다.</li>
+<li><time datetime="2026-10">2026년 10~12월</time>: "필요한 자원 추정이 계속 줄고 있다", "대비할 시간이 짧아지고 있다"는 보도가 이어졌습니다. 12월 초에는 암호 관련 경고로 시장이 흔들리자 업계에서 "당장의 위협은 아니다"라는 반론도 나왔습니다.</li>
+</ul>
+<p>비트코인은 탈중앙 합의로 움직이므로, 새 주소 유형을 정하고 사용자가 실제로 돈을 옮기기까지 여러 해가 걸릴 수 있습니다. 이 부분이 비트코인 양자 대응의 가장 큰 숙제로 꼽힙니다.</p>
+
+<h2 id="ieum">이음 체인의 접근: 처음부터 ML-DSA로 서명</h2>
+<ul>
+<li><b>계정 거래 서명</b>: NIST FIPS 204(2024년 표준) <b>ML-DSA-44</b>. 격자 기반 서명이라 알려진 양자 공격이 없습니다.</li>
+<li><b>검증자 블록 서명</b>: ML-DSA-65</li>
+<li><b>노드 간 통신</b>: X25519와 ML-KEM-768을 함께 쓰는 하이브리드 키 교환. 지금 저장해 두고 나중에 해독하는 공격(HNDL)에 대비합니다.</li>
+<li><b>주소</b>: <code>ieum1…</code>(bech32m, 64자). 체인 ID는 <code>21004</code>입니다.</li>
+<li><b>0x 선셋 정책</b>: 옛 0x(메타마스크 방식) 서명으로는 다른 0x 주소에 보낼 수 없고, 잔액을 <code>ieum1</code> 주소로 옮기는 송금만 할 수 있습니다.</li>
+</ul>
+<p>모든 내용은 공개 소스에서 확인할 수 있습니다. <a href="https://github.com/c4ei/ieum-chain" rel="noopener">ieum-chain GitHub</a></p>
+
+<h2 id="compare">비교표: 비트코인 · 이더리움 · 이음 체인</h2>
+<div class="q-scroll"><table class="q-table">
+<thead><tr><th>항목</th><th>비트코인</th><th>이더리움</th><th>이음 체인</th></tr></thead>
+<tbody>
+<tr><th scope="row">거래 서명</th><td>ECDSA · Schnorr (secp256k1)</td><td>ECDSA (secp256k1)</td><td><b>ML-DSA-44</b> (FIPS 204)</td></tr>
+<tr><th scope="row">양자 대응 상태</th><td>BIP-360 초안. 활성화 일정 없음</td><td>연구·논의 단계. 확정된 전환 일정 없음</td><td><b>적용됨</b> (계정·검증자·노드 통신)</td></tr>
+<tr><th scope="row">사용자 이전 필요</th><td>새 주소 유형이 정해지면 옮겨야 함</td><td>전환 방식에 따라 필요할 수 있음</td><td>0x 계정만 ieum1로 옮기면 됨</td></tr>
+</tbody></table></div>
+<p><small>2026-12-08 기준. 비트코인·이더리움 상태는 아래 출처와 각 프로젝트 공식 자료로 다시 확인하세요.</small></p>
+
+<h2 id="start">지금 할 수 있는 일</h2>
+<div class="q-actions">
+<a class="q-btn primary" href="https://github.com/c4ei/ieum-wallet/releases/tag/wallet-light-latest" rel="noopener">ieum1 지갑 만들기<small>IEUM Wallet 내려받기</small></a>
+<a class="q-btn" href="/explorer">탐색기 보기<small>블록·거래·주소</small></a>
+<a class="q-btn" href="https://github.com/c4ei/ieum-chain" rel="noopener">GitHub 소스<small>Rust · 공개 저장소</small></a>
+<a class="q-btn" href="/dev/quickstart#run">내 PC에서 실행<small>Ubuntu · Windows</small></a>
+<a class="q-btn" href="/dev/quickstart#rpc">RPC로 개발<small>curl · JavaScript 예제</small></a>
+</div>
+<p class="q-related">쉬운 설명이 필요하면 <a href="https://aah.name/ieum/quantum-safe" rel="noopener">aah.name 양자내성 안내</a> · <a href="/en/quantum" hreflang="en" lang="en">English</a></p>
+
+<h2 id="faq">자주 묻는 질문</h2>
+<!-- q-faq:start -->
+<details class="q-faq"><summary>양자컴퓨터가 정말 비트코인을 깰 수 있나요?</summary><p>지금 있는 양자컴퓨터로는 깰 수 없습니다. 다만 2026년 3월 구글 양자 AI는 비트코인 서명(secp256k1 타원곡선)을 푸는 데 필요한 물리 큐비트를 50만 개 미만으로 추정해, 이전 추정보다 약 20배 낮췄습니다. 언제 가능해질지는 전문가마다 의견이 다릅니다.</p></details>
+<details class="q-faq"><summary>어떤 비트코인 주소가 먼저 위험한가요?</summary><p>공개키가 이미 블록체인에 드러난 주소입니다. 옛 P2PK 출력, 한 번 보낸 뒤 다시 쓰는 주소, Taproot 주소가 해당합니다. 공개키가 드러나면 양자컴퓨터가 그 공개키로 개인키를 계산할 수 있기 때문입니다.</p></details>
+<details class="q-faq"><summary>이음 체인은 어떤 암호를 쓰나요?</summary><p>계정 거래 서명은 NIST FIPS 204 표준 ML-DSA-44, 검증자 블록 서명은 ML-DSA-65를 씁니다. 노드 간 통신은 X25519와 ML-KEM-768을 함께 쓰는 하이브리드 키 교환으로 보호합니다.</p></details>
+<details class="q-faq"><summary>기존 0x(메타마스크) 주소는 어떻게 되나요?</summary><p>0x 주소는 선셋 정책에 따라 옛 서명으로 다른 0x 주소에 보낼 수 없고, 양자내성 ieum1 주소로 잔액을 옮기는 송금만 할 수 있습니다. IEUM Wallet에서 ieum1 계정을 만든 뒤 옮기면 됩니다.</p></details>
+<details class="q-faq"><summary>노드를 내 PC에서 직접 돌릴 수 있나요?</summary><p>네. ieum-chain 소스를 받아 Rust로 빌드(cargo build --release --locked)하거나 릴리스 파일을 받아 실행합니다. Ubuntu와 Windows 안내가 저장소 README에 있고, RPC는 기본으로 내 PC(127.0.0.1:8989)에서만 열립니다.</p></details>
+<details class="q-faq"><summary>API 키 없이도 RPC를 쓸 수 있나요?</summary><p>공개 게이트웨이 https://irpc.aah.name 은 키 없이 5초에 5 weight까지 쓸 수 있습니다. 더 많이 쓰려면 API 키를 신청해 X-API-Key 헤더로 보내면 됩니다.</p></details>
+<details class="q-faq"><summary>이음 체인은 절대 안전한가요?</summary><p>어떤 시스템도 절대 안전을 보장할 수는 없습니다. 이음 체인은 표준화된 양자내성 암호를 쓰고, 남은 전환 항목과 소스를 공개해 누구나 확인할 수 있게 합니다.</p></details>
+<!-- q-faq:end -->
+
+<p class="q-note"><b>투자 유의</b>: 이 페이지는 기술 정보이며 투자 권유가 아닙니다. 암호화폐는 가격 변동이 크고 원금을 잃을 수 있습니다. 어떤 암호 기술도 절대 안전을 보장하지 않습니다. 투자 판단과 책임은 본인에게 있습니다.</p>
+
+<h2 id="sources">참고 출처</h2>
+<!-- q-sources:start -->
+<ol class="q-sources"><li><time datetime="2024-08-13">2024-08-13</time> <a href="https://csrc.nist.gov/pubs/fips/204/final" rel="noopener noreferrer" target="_blank">NIST FIPS 204 · Module-Lattice-Based Digital Signature Standard (ML-DSA)</a></li><li><time datetime="2026-02-11">2026-02-11</time> <a href="https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki" rel="noopener noreferrer" target="_blank">Bitcoin BIP-360 (P2MR, Draft) · bitcoin/bips</a></li><li><time datetime="2026-02-12">2026-02-12</time> <a href="https://bitcoinmagazine.com/news/bitcoin-advances-toward-quantum-resistance" rel="noopener noreferrer" target="_blank">Bitcoin Magazine · BIP 360 merged into the BIP repository</a></li><li><time datetime="2026-03-31">2026-03-31</time> <a href="https://research.google/blog/safeguarding-cryptocurrency-by-disclosing-quantum-vulnerabilities-responsibly/" rel="noopener noreferrer" target="_blank">Google Research · Safeguarding cryptocurrency by disclosing quantum vulnerabilities responsibly</a></li><li><time datetime="2026-10-22">2026-10-22</time> <a href="https://www.fxstreet.com/cryptocurrencies/news/the-estimates-keep-falling-why-bitcoins-quantum-countdown-is-accelerating-202610221331" rel="noopener noreferrer" target="_blank">FXStreet · The estimates keep falling: why Bitcoin’s quantum countdown is accelerating</a></li><li><time datetime="2026-12-04">2026-12-04</time> <a href="https://www.securities.io/bitcoin-selloff-quantum-risk/" rel="noopener noreferrer" target="_blank">Securities.io · Bitcoin sell-off and quantum risk warnings</a></li></ol>
+<!-- q-sources:end -->
+</main>
+<footer class="q-footer"><nav aria-label="관련 링크"><a href="https://github.com/c4ei/ieum-chain" rel="noopener">GitHub · Chain</a><a href="https://github.com/c4ei/ieum-wallet" rel="noopener">GitHub · Wallet</a><a href="https://github.com/c4ei/ieum-manager" rel="noopener">GitHub · Manager</a><a href="/explorer">탐색기</a><a href="https://irpca.aah.name/api-key/apply" rel="noopener">RPC API 키 신청</a><a href="/whitepaper.html">백서</a></nav></footer>
+<script src="/site-bar.js?v=10032" defer></script></body></html>

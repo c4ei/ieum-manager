@@ -3,6 +3,7 @@
 //   node scripts/site-chrome.mjs --check  → 갱신이 필요하면 실패(테스트용)
 import {readFile,writeFile} from 'node:fs/promises';
 import {PAGES,NOINDEX_FILES,LASTMOD,ROBOTS,renderBar,renderHead,renderNext,renderSidebar,renderSitemap} from '../lib/site-pages.js';
+import {renderFaq,renderSources} from '../lib/quantum-content.js';
 
 const root=new URL('../public/',import.meta.url);
 const VER='10032';
@@ -35,6 +36,9 @@ function transform(s,page){
     if(!s.includes('/site-bar.js'))s=s.replace('</body>',`<script src="/site-bar.js?v=${VER}" defer></script></body>`);
     for(const old of OLD_BACK)s=s.replace(old,'');
   }
+  // FAQ·출처는 JSON-LD와 같은 데이터(lib/quantum-content.js)에서 만든다. 표식이 있는 페이지만.
+  if(page.lang&&s.includes('<!-- q-faq:start -->'))s=upsert(s,'q-faq',renderFaq(page.lang),t=>t);
+  if(page.lang&&s.includes('<!-- q-sources:start -->'))s=upsert(s,'q-sources',renderSources(page.lang),t=>t);
   if(['index.html','detail.html'].includes(page.file))s=upsert(s,'side-nav',renderSidebar(),(t,b)=>t.replace(/<nav(?: aria-label="주요 메뉴")?>[\s\S]*?<\/nav>/,b));
   return s;
 }
