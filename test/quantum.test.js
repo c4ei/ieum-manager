@@ -110,8 +110,14 @@ test('빠른 시작의 명령은 README 기준 값만 쓴다',async()=>{
   for(const m of ['eth_blockNumber','eth_getBalance','ieum_getTransfers','X-API-Key','fetch('])assert.ok(s.includes(m),m);
 });
 
-test('robots: 검색 허용 유지, /admin·/api 차단',()=>{
+test('robots: 검색 허용 유지, /admin·/api 차단, AI 검색봇 2종만 따로 허용',async()=>{
   assert.match(ROBOTS,/User-agent: \*\nAllow: \/\nDisallow: \/admin\nDisallow: \/api\//);
+  const group=ROBOTS.split('\n\n').find(g=>g.includes('OAI-SearchBot'));
+  assert.match(group,/User-agent: OAI-SearchBot\nUser-agent: PerplexityBot\n/);
+  assert.match(group,/Content-Signal: search=yes,ai-input=yes,ai-train=no/);
+  assert.match(group,/Allow: \/\nDisallow: \/admin\nDisallow: \/api\//);
+  assert.doesNotMatch(ROBOTS,/GPTBot|ClaudeBot|Google-Extended|CCBot/,'학습용 봇은 허용 목록에 넣지 않는다');
+  assert.equal(await read('robots.txt'),ROBOTS);
 });
 
 test('릴리스 캐시: 성공은 캐시, 실패는 null, Manager는 운영 버전',async()=>{

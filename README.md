@@ -1,4 +1,8 @@
-# IEUM Manager 1.0.0.44
+# IEUM Manager 1.0.0.45
+
+robots.txt에서 AI 검색 답변용 봇 `OAI-SearchBot`·`PerplexityBot`만 허용합니다(학습용 봇은 계속 차단).
+
+## 이전 1.0.0.44
 
 "비트코인 양자 위협" 검색 유입 페이지 `/quantum`·`/en/quantum`, 개발자 빠른 시작 `/dev/quickstart`,
 검색엔진 소유 확인 메타·IndexNow(`scripts/indexnow.mjs`)를 추가했습니다.
