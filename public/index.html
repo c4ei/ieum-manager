@@ -14,7 +14,7 @@
 <!-- seo:end -->
     <link rel="stylesheet" href="/styles.css?v=10031">
     <link rel="stylesheet" href="/amount-format.css">
-    <link rel="stylesheet" href="/ieum-promo.css">
+    <link rel="stylesheet" href="/ieum-promo.css?v=10044">
 </head>
 <body>
 <aside>
@@ -25,6 +25,11 @@
         <a href="/start.html">시작하기</a>
         <a href="/wallet">웹 지갑</a>
         <a href="/learn">배우기</a>
+        <p class="nav-group">양자내성 안내</p>
+        <a href="/quantum">비트코인 양자 위협</a>
+        <a href="/en/quantum">Quantum threat (English)</a>
+        <a href="/dev/quickstart">개발자 빠른 시작</a>
+        <a href="https://aah.name/ieum/quantum-safe" rel="noopener" target="_blank">쉬운 설명 (aah.name) ↗</a>
         <p class="nav-group">탐색기</p>
         <a href="/">Overview</a>
         <a href="/explorer">Explorer</a>
@@ -53,7 +58,7 @@
 </aside>
 <main>
     <header><div><p class="eyebrow">NETWORK CONTROL CENTER</p><h1>이음 체인 <span>운영 관제</span></h1><p class="lead">4개의 메인 노드와 공급량, 검증자, 전체 계정 흐름을 실시간으로 관측합니다.</p></div><div class="live"><span></span><div><b>LIVE NETWORK</b><time id="updated">연결 중</time></div></div></header>
-    <section class="pq-shield" aria-labelledby="pq-title"><div><p class="eyebrow">POST-QUANTUM BLOCKCHAIN</p><h2 id="pq-title">양자 컴퓨터 시대에도 지키는 이음 체인</h2><p>이음 체인은 양자 컴퓨터가 깰 수 있다고 알려진 타원곡선 서명 대신 NIST 표준 양자내성 암호로 거래와 노드 통신을 보호합니다.</p></div><ul><li><b>거래 서명</b><span>ML-DSA · NIST FIPS 204</span></li><li><b>검증자 블록 서명</b><span>ML-DSA-65</span></li><li><b>노드 간 통신</b><span>X25519 + ML-KEM-768 하이브리드</span></li><li><b>노드 업데이트</b><span>ML-DSA 이중 서명</span></li></ul><small>0x(옛 서명) 계정은 ieum1 양자내성 주소로 옮기는 송금만 가능합니다. 어떤 시스템도 절대 안전을 보장할 수는 없어 남은 전환 항목도 공개합니다.</small></section>
+    <section class="pq-shield" aria-labelledby="pq-title"><div><p class="eyebrow">POST-QUANTUM BLOCKCHAIN</p><h2 id="pq-title">양자 컴퓨터 시대에도 지키는 이음 체인</h2><p>이음 체인은 양자 컴퓨터가 깰 수 있다고 알려진 타원곡선 서명 대신 NIST 표준 양자내성 암호로 거래와 노드 통신을 보호합니다.</p></div><ul><li><b>거래 서명</b><span>ML-DSA · NIST FIPS 204</span></li><li><b>검증자 블록 서명</b><span>ML-DSA-65</span></li><li><b>노드 간 통신</b><span>X25519 + ML-KEM-768 하이브리드</span></li><li><b>노드 업데이트</b><span>ML-DSA 이중 서명</span></li></ul><small>0x(옛 서명) 계정은 ieum1 양자내성 주소로 옮기는 송금만 가능합니다. 어떤 시스템도 절대 안전을 보장할 수는 없어 남은 전환 항목도 공개합니다.</small><div class="pq-actions"><a class="pq-primary" href="/quantum">양자 위협 자세히</a><a href="https://github.com/c4ei/ieum-wallet/releases/tag/wallet-light-latest" rel="noopener">ieum1 지갑 만들기</a><a href="/dev/quickstart">개발자 시작하기</a></div></section>
     <section class="ecosystem" aria-labelledby="ecosystem-title"><div><p class="eyebrow">FROM CHAIN TO EVERYDAY EXPERIENCE</p><h2 id="ecosystem-title">IEUM이 움직이는 곳, AAH 생태계</h2><p>블록에서 확인한 IEUM의 흐름을 실제 서비스 경험으로 이어보세요. AAH에서 생태계를 만나고 CEX에서 시장을 확인할 수 있습니다.</p></div><div class="ecosystem-actions"><a class="eco-primary" href="https://aah.name" target="_blank" rel="noopener noreferrer">AAH 서비스 시작하기 <span>↗</span></a><a href="https://cex.aah.name" target="_blank" rel="noopener noreferrer">AAH CEX 둘러보기 <span>↗</span></a></div><small>외부 사이트로 이동합니다. 거래 전 주소와 조건을 직접 확인하세요.</small></section>
     <section id="overview"><div id="summary" class="cards"></div><div id="alerts"></div><div id="chain-kpis" class="kpi-grid"></div></section>
     <section id="explorer"><div class="section-title"><div><p class="eyebrow">BLOCK EXPLORER</p><h2>블록 · 트랜잭션 검색</h2></div><small id="indexer-status">인덱서 연결 중</small></div><form id="search-form" class="explorer-search"><input id="search-input" aria-label="검색" placeholder="블록 높이, 블록/트랜잭션 해시 또는 주소"><button>검색</button></form><div id="search-result"></div><div class="explorer-columns"><div><h3>최근 블록</h3><div class="panel table-wrap"><table><thead><tr><th>높이</th><th>생성자</th><th>거래</th><th>시각</th></tr></thead><tbody id="block-body"></tbody></table><div id="block-pages" class="pagination"></div></div></div><div><h3>최근 트랜잭션</h3><div class="panel table-wrap"><table><thead><tr><th>해시</th><th>From → To</th><th>수량</th></tr></thead><tbody id="explorer-tx-body"></tbody></table><div id="tx-pages" class="pagination"></div></div></div></div></section>
@@ -64,8 +69,8 @@
     <section id="wallets"><div class="section-title"><div><p class="eyebrow">TREASURY WATCH</p><h2>관리 지갑</h2></div><small>설정에 등록한 운영 주소</small></div><div class="panel table-wrap"><table><thead><tr><th>이름</th><th>주소</th><th>잔액</th><th>Nonce</th><th>상태</th></tr></thead><tbody id="wallet-body"></tbody></table></div></section>
     <section id="accounts"><div class="section-title"><div><p class="eyebrow">STATE INDEX</p><h2>전체 계정 잔액</h2></div><small id="account-count">잔액 인덱스 · 페이지당 15행</small></div><div class="panel table-wrap"><table><thead><tr><th>#</th><th>주소</th><th>잔액</th><th>구분</th></tr></thead><tbody id="account-body"></tbody></table><div id="account-pages" class="pagination"></div></div></section>
     <section id="flow"><div class="section-title"><div><p class="eyebrow">LEDGER FLOW</p><h2>최근 온체인 흐름</h2></div><small>확정 블록 거래 · 페이지당 15행</small></div><div class="panel table-wrap"><table><thead><tr><th>블록</th><th>보낸 주소</th><th>받는 주소</th><th>수량</th><th>거래 해시</th></tr></thead><tbody id="tx-body"></tbody></table><div id="flow-pages" class="pagination"></div></div></section>
-    <footer><b>IEUM Manager 연결 중 · 이음마당</b><span><a href="/whitepaper.html">Whitepaper</a> · <a href="https://github.com/c4ei/ieum-chain">Chain</a> · <a href="https://github.com/c4ei/ieum-wallet">Wallet</a> · <a href="https://github.com/c4ei/ieum-cold-wallet">Cold Wallet</a> · <a href="https://github.com/c4ei/ieum-manager">Manager</a></span></footer>
+    <footer><b>IEUM Manager 연결 중 · 이음마당</b><span><a href="/whitepaper.html">Whitepaper</a> · <a href="https://github.com/c4ei/ieum-chain">Chain</a> · <a href="https://github.com/c4ei/ieum-wallet">Wallet</a> · <a href="https://github.com/c4ei/ieum-cold-wallet">Cold Wallet</a> · <a href="https://github.com/c4ei/ieum-manager">Manager</a> · <a href="/explorer">Explorer</a> · <a href="https://irpca.aah.name/api-key/apply" rel="noopener">RPC API 키 신청</a> · <a href="/quantum">양자내성 안내</a></span></footer>
 </main>
-<script src="/nav.js?v=10031"></script><script src="/i18n.js?v=10010"></script><script type="module" src="/app.js?v=10010"></script>
+<script src="/nav.js?v=10031"></script><script src="/i18n.js?v=10044"></script><script type="module" src="/app.js?v=10010"></script>
 </body>
 </html>

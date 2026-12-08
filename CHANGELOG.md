@@ -1,5 +1,14 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.44 - 2026-12-08
+
+- 새 페이지 `/quantum`(한국어)·`/en/quantum`(영어): 비트코인 양자 위협(Q데이), BIP-360, 이음 체인의 ML-DSA(FIPS 204) 적용, 비교표, 지금 할 수 있는 일 버튼 5개, FAQ 7개, 투자 유의, 날짜가 있는 출처. 서로 hreflang(ko·en·x-default)으로 연결
+- 구조화 데이터 `TechArticle`·`FAQPage`·`BreadcrumbList`·`SoftwareSourceCode`. FAQ 본문과 JSON-LD는 `lib/quantum-content.js` 한곳에서 만든다. OG 이미지 `og-quantum.png`(1200×630)
+- 새 페이지 `/dev/quickstart`: GitHub 저장소 카드 3개(최신 릴리스 태그 `/api/dev/releases`, GitHub API 6시간 캐시, 실패 시 링크만), Ubuntu·Windows 노드 실행(ieum-chain README 명령 그대로), 자주 나는 오류, curl·fetch RPC 예제와 복사 버튼
+- 연결: 첫 화면 양자내성 안내에 버튼 3개(양자 위협 자세히, ieum1 지갑 만들기, 개발자 시작하기), 메뉴 "양자내성 안내" 그룹(aah.name 쉬운 설명은 외부 링크), 첫 화면 footer에 탐색기·RPC 키 신청, `/dev`·`/start.html`·`/learn`·백서에서 링크
+- 검색엔진: sitemap에 새 주소와 `xhtml:link` hreflang, lastmod 2026-12-08. `GOOGLE_SITE_VERIFICATION`·`BING_SITE_VERIFICATION`·`NAVER_SITE_VERIFICATION`이 있을 때만 소유 확인 메타를 넣는다. `INDEXNOW_KEY`가 있으면 `/<키>.txt`로 공개하고 `scripts/indexnow.mjs`로 바뀐 주소를 알린다(실행은 운영자)
+- robots.txt는 그대로(검색 허용, `/admin`·`/api/` 차단)
+
 ## 1.0.0.42 - 2026-12-07
 
 - 첫 화면에 "양자 컴퓨터 시대에도 지키는 이음 체인" 안내를 넣었습니다. 실제 적용된 양자내성 암호(ML-DSA, ML-KEM-768 하이브리드, 업데이트 이중 서명)만 적습니다.

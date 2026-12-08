@@ -27,7 +27,7 @@ test('공개 페이지마다 제목·설명·canonical 이 하나씩, 제목은 
 test('상단 바: 현재 위치·이전·전체 메뉴, 본문 건너뛰기',async()=>{
   for(const p of PAGES.filter(x=>x.bar)){
     const s=await read(p.file);
-    assert.match(s,/class="crumbs" aria-label="현재 위치"/,p.file);
+    assert.match(s,p.lang==='en'?/class="crumbs" aria-label="Breadcrumb"/:/class="crumbs" aria-label="현재 위치"/,p.file);
     assert.match(s,/aria-current="page"/,p.file);
     assert.match(s,/data-back/,p.file);
     assert.match(s,/<main id="main"/,p.file);
@@ -46,7 +46,7 @@ test('sitemap·robots·관리 페이지 noindex',async()=>{
 
 test('메뉴의 모든 경로를 서버가 처리한다',async()=>{
   const server=await readFile(new URL('../server.js',import.meta.url),'utf8');
-  for(const p of PAGES.filter(x=>x.menu&&!x.path.includes('#')&&!x.path.endsWith('.html')&&x.path!=='/'))
+  for(const p of PAGES.filter(x=>x.menu&&!x.external&&!x.path.includes('#')&&!x.path.endsWith('.html')&&x.path!=='/'))
     assert.ok(server.includes(`'${p.path}'`)||/explorer|transactions|accounts|nodes|validators/.test(p.path),p.path);
   const side=await read('index.html');for(const p of PAGES.filter(x=>x.menu))assert.ok(side.includes(`href="${p.path}"`),p.path);
 });
