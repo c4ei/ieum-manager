@@ -1,5 +1,10 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.45 - 2026-12-08
+
+- robots.txt: AI 검색 답변용 `OAI-SearchBot`(ChatGPT 검색)·`PerplexityBot`(Perplexity) 그룹을 추가해 허용(`Content-Signal: search=yes,ai-input=yes,ai-train=no`). `/admin`·`/api/` 차단은 그대로
+- 학습용 봇(GPTBot, ClaudeBot, Google-Extended 등) 차단은 Cloudflare 관리 robots 그대로 유지. Cloudflare AI 크롤러 차단에서도 두 봇을 허용해야 실제로 들어온다
+
 ## 1.0.0.44 - 2026-12-08
 
 - 새 페이지 `/quantum`(한국어)·`/en/quantum`(영어): 비트코인 양자 위협(Q데이), BIP-360, 이음 체인의 ML-DSA(FIPS 204) 적용, 비교표, 지금 할 수 있는 일 버튼 5개, FAQ 7개, 투자 유의, 날짜가 있는 출처. 서로 hreflang(ko·en·x-default)으로 연결
