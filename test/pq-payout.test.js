@@ -75,3 +75,10 @@ test('server pays through the shared payout wallet and migrates nonce scope',asy
   assert.match(migration,/coalesce\(payout_from,''\),payout_nonce/);
   for(const file of ['migrate-1.0.0.19.sql','migrate-1.0.0.28.sql','init.sql'])assert.doesNotMatch(await readFile(new URL(`../db/${file}`,import.meta.url),'utf8'),/ON ieum_\w+\(payout_nonce\)/,file);
 });
+
+test('legacy key without 0x prefix signs the same migration and never echoes the key',()=>{
+  const bare='11'.repeat(32);
+  assert.equal(signLegacyToPq(bare,{from:VECTOR_LEGACY_FROM,to:VECTOR_ADDRESS,value:10n**18n,nonce:0,fee:21000n}).expectedHash,VECTOR_LEGACY_ID);
+  try{signLegacyToPq('zz'+bare.slice(2),{from:VECTOR_LEGACY_FROM,to:VECTOR_ADDRESS,value:1n,nonce:0,fee:21000n});assert.fail('should throw');}
+  catch(error){assert.doesNotMatch(String(error.message),/[0-9a-f]{60}/i);}
+});

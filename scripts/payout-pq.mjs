@@ -7,6 +7,9 @@ import {rpc} from '../lib/rpc.js';
 import {LEGACY_SIGNATURE_HEX,fetchFeeQuote,pqAccountFromSeed,quoteFee,signLegacyToPq} from '../lib/pq-payout.js';
 import {formatVoucherAmount} from '../lib/vouchers.js';
 
+// 오류 메시지에 키·시드 같은 64자리 hex가 섞여도 화면·로그에 남지 않게 가립니다.
+const hide=text=>String(text||'').replace(/[0-9a-f]{64,}/gi,'[숨김]');
+for(const event of ['uncaughtException','unhandledRejection'])process.on(event,error=>{console.error(`오류: ${hide(error?.shortMessage||error?.message||error)}`);process.exit(1);});
 const url=process.env.IEUM_VOUCHER_RPC_URL||'',legacyKey=process.env.IEUM_VOUCHER_PRIVATE_KEY||'',seed=process.env.IEUM_PAYOUT_PQ_SEED||'';
 const call=(method,params)=>rpc(url,method,params,10000).then(r=>r.result);
 const [command='status',flag]=process.argv.slice(2);
