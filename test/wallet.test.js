@@ -51,7 +51,7 @@ test('첫 IEUM 지급 규칙과 nonce 공유',async()=>{
   assert.equal(dailyLimits({}).faucet,1);
   const src=await readFile(new URL('../server.js',import.meta.url),'utf8');
   const fn=src.slice(src.indexOf('async function claimFaucet'),src.indexOf('async function walletApi'));
-  for(const rule of [/faucetReady\(\)/,/FROM ieum_web_wallets/,/FROM ieum_faucet_claims WHERE address/,/dailyGate\(ip,'faucet'\)/,/balance>0n\|\|nonce>0/,/pg_advisory_lock\(\$1\)',\[210040006\]/,/used>=faucetDailyMax/,/PAYOUT_NONCE_SQL/,/isPayoutHash/])assert.match(fn,rule);
+  for(const rule of [/faucetReady\(\)/,/FROM ieum_web_wallets/,/FROM ieum_faucet_claims WHERE address/,/dailyGate\(ip,'faucet'\)/,/balance>0n\|\|nonce>0/,/pg_advisory_lock\(\$1\)',\[210040006\]/,/used>=faucetDailyMax/,/nextPayoutNonce/,/isPayoutHash/])assert.match(fn,rule);
   assert.match(src,/IEUM_FAUCET_ENABLED==='1'/);assert.match(src,/v<=10n\*\*19n/);
   assert.doesNotMatch(src,/const PAYOUT_NONCE_SQL=/);
   const {PAYOUT_NONCE_SQL}=await import('../lib/payout-nonce.js');

@@ -13,5 +13,5 @@ CREATE TABLE IF NOT EXISTS ieum_faucet_claims (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE UNIQUE INDEX IF NOT EXISTS ieum_faucet_claims_nonce_idx ON ieum_faucet_claims(payout_nonce) WHERE payout_nonce IS NOT NULL;
+-- nonce 유일 조건은 1.0.0.46에서 (payout_from, payout_nonce)로 만듭니다.
 CREATE INDEX IF NOT EXISTS ieum_faucet_claims_day_idx ON ieum_faucet_claims(kst_date);

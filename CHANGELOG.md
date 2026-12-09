@@ -1,5 +1,15 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.46 - 2026-12-09
+
+- 지급 지갑을 양자내성 ieum1(ML-DSA-44)로 전환. 체인 v10(높이 10)부터 0x 서명의 0x→0x 송금과 웹 적립(GrantAccrual)이 거절돼 상품권·체험·출석 적립·첫 IEUM 지급이 실패하던 문제를 고친다. v12(높이 100)부터는 0x EVM 거래도 모두 거절된다
+- `IEUM_PAYOUT_PQ_SEED`(64자리 hex)가 있으면 지급 거래를 ieum1으로 서명해 `ieum_sendSignedTransaction`으로 보낸다. 서명 규칙은 ieum-wallet `src/pq.ts`·Core `src/pq.rs`와 같고, Core 서명 벡터로 확인한다(`lib/pq-payout.js`, `lib/payout-wallet.js`). 값이 없으면 1.0.0.45와 같은 0x 경로
+- 수수료: `ieum_feeQuote`의 바이트당 요금으로 계산하고 50% 여유를 둔다(바닥 요금에서 ieum1 송금 약 0.0000115 IEUM, 최소 21,000 wei)
+- 상품권·체험·출석 적립은 받는 주소로 `ieum1…`도 받는다(0x도 그대로). 첫 IEUM은 웹 지갑(0x) 주소 그대로
+- DB `migrate-1.0.0.46.sql`: 네 지급 테이블에 `payout_from` 열, nonce 유일 조건을 (지급 주소, nonce)로 변경, 출석 주소 검사에 ieum1 추가. 시작할 때 19→27→28→46 순서로 적용
+- `scripts/payout-pq.mjs`: 두 지갑 상태 보기, 옛 0x 지급 지갑 잔액을 ieum1으로 옮기기(`migrate`는 계획만, `--send`로 실제 전송)
+- 옛 0x 지갑으로 계약을 배포·호출하는 운영 스크립트(`deploy-names` 등)는 v12부터 쓸 수 없다. 이름 사용료가 옛 0x 주소로 들어오면 `payout-pq.mjs migrate --send`로 다시 옮긴다
+
 ## 1.0.0.45 - 2026-12-08
 
 - robots.txt: AI 검색 답변용 `OAI-SearchBot`(ChatGPT 검색)·`PerplexityBot`(Perplexity) 그룹을 추가해 허용(`Content-Signal: search=yes,ai-input=yes,ai-train=no`). `/admin`·`/api/` 차단은 그대로

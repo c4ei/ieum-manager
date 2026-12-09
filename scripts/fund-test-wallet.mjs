@@ -20,7 +20,7 @@ try{
   // 수도꼭지·바우처 지급과 같은 지갑이므로 같은 잠금과 nonce 규칙을 씁니다.
   await client.query('SELECT pg_advisory_lock($1)',[210040006]);
   const chainNonce=Number(BigInt((await rpc(url,'eth_getTransactionCount',[wallet.address,'pending'])).result));
-  const nonce=Math.max(chainNonce,Number((await client.query(PAYOUT_NONCE_SQL)).rows[0].nonce)+1);
+  const nonce=Math.max(chainNonce,Number((await client.query(PAYOUT_NONCE_SQL,[null])).rows[0].nonce)+1);
   const raw=await wallet.signTransaction({type:0,chainId:21004,nonce,gasPrice:1n,gasLimit:21_000n,to,value});
   const hash=(await rpc(url,'eth_sendRawTransaction',[raw],10000)).result;
   let receipt=null;for(let i=0;i<60&&!receipt;i++){receipt=(await rpc(url,'eth_getTransactionReceipt',[hash],10000)).result;if(!receipt)await new Promise(r=>setTimeout(r,2000));}

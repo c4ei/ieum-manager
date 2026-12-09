@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS ieum_accrual_checkins (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ieum_accrual_checkins_user_day_idx ON ieum_accrual_checkins(user_id,kst_date);
 CREATE UNIQUE INDEX IF NOT EXISTS ieum_accrual_checkins_address_day_idx ON ieum_accrual_checkins(address,kst_date);
-CREATE UNIQUE INDEX IF NOT EXISTS ieum_accrual_checkins_nonce_idx ON ieum_accrual_checkins(payout_nonce) WHERE payout_nonce IS NOT NULL;
+-- nonce 유일 조건은 1.0.0.46에서 (payout_from, payout_nonce)로 만듭니다.
 
 CREATE TABLE IF NOT EXISTS ieum_incident_requests (
   id uuid PRIMARY KEY,

@@ -28,7 +28,7 @@ test('incident events reject unsafe input',()=>{
 test('payout nonce reservation covers vouchers, trials, check-ins and faucet',async()=>{
   const source=await readFile(new URL('../server.js',import.meta.url),'utf8');
   const shared=await readFile(new URL('../lib/payout-nonce.js',import.meta.url),'utf8');
-  assert.match(source,/import \{PAYOUT_NONCE_SQL\} from '\.\/lib\/payout-nonce\.js'/);
+  assert.match(source,/import \{nextPayoutNonce\} from '\.\/lib\/payout-nonce\.js'/);assert.match(shared,/payout_from IS NOT DISTINCT FROM \$1/);
   assert.match(shared.replace(/\s+/g,' '),/SELECT greatest\(.*ieum_vouchers.*ieum_trial_claims.*ieum_accrual_checkins.*ieum_faucet_claims/);
   assert.doesNotMatch(source,/max\(payout_nonce\)::text AS nonce FROM ieum_vouchers WHERE/);
 });
