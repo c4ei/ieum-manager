@@ -1,4 +1,9 @@
-# IEUM Manager 1.0.0.45
+# IEUM Manager 1.0.0.46
+
+지급 지갑(상품권·체험·출석 적립·첫 IEUM)을 양자내성 ieum1 계정으로 옮겼습니다. `.env`에 `IEUM_PAYOUT_PQ_SEED`를 넣고
+`scripts/payout-pq.mjs`로 옛 0x 지갑 잔액을 옮깁니다. [`docs/VERSION_1.0.0.46_PQ_PAYOUT.md`](docs/VERSION_1.0.0.46_PQ_PAYOUT.md)를 참고하세요.
+
+## 이전 1.0.0.45
 
 robots.txt에서 AI 검색 답변용 봇 `OAI-SearchBot`·`PerplexityBot`만 허용합니다(학습용 봇은 계속 차단).
 

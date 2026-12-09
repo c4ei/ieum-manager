@@ -26,7 +26,7 @@ try{
   // 출석·상품권 지급과 같은 지갑이라 같은 잠금·nonce 규칙을 씁니다.
   await client.query('SELECT pg_advisory_lock($1)',[210040006]);
   const chainNonce=Number(BigInt((await rpc(url,'eth_getTransactionCount',[wallet.address,'pending'])).result));
-  const reserved=Number((await client.query(PAYOUT_NONCE_SQL)).rows[0].nonce)+1;
+  const reserved=Number((await client.query(PAYOUT_NONCE_SQL,[null])).rows[0].nonce)+1;
   let nonce=Math.max(chainNonce,reserved);
   const created=await send(nonce++,{data:art.bytecode,gasLimit:gas*12n/10n});
   const contract=getAddress(created.contractAddress);

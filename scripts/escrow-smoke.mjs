@@ -33,7 +33,7 @@ const client=await pool.connect();
 try{
   await client.query('SELECT pg_advisory_lock($1)',[210040006]);
   const chainNonce=Number(BigInt(await call('eth_getTransactionCount',[payout.address,'pending'])));
-  let nonce=Math.max(chainNonce,Number((await client.query(PAYOUT_NONCE_SQL)).rows[0].nonce)+1);
+  let nonce=Math.max(chainNonce,Number((await client.query(PAYOUT_NONCE_SQL,[null])).rows[0].nonce)+1);
   await send(payout,{to:buyer.address,value:parseEther('0.025'),gasLimit:21000n},nonce++);
   await send(payout,{to:seller.address,value:parseEther('0.005'),gasLimit:21000n},nonce++);
 }finally{await client.query('SELECT pg_advisory_unlock($1)',[210040006]).catch(()=>{});client.release();}
