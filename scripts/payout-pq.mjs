@@ -2,9 +2,10 @@
 //   node scripts/payout-pq.mjs status            두 지갑 주소·잔액·nonce
 //   node scripts/payout-pq.mjs migrate           옛 0x 지갑 잔액을 ieum1으로 옮기는 계획만 보여 줌
 //   node scripts/payout-pq.mjs migrate --send    실제로 보냄(수수료를 뺀 전액)
+//   node scripts/payout-pq.mjs sweep [--send]    계약용 0x 주소(별칭)에 쌓인 이름 사용료 등을 ieum1 잔액으로 합침
 import {Wallet} from 'ethers';
 import {rpc} from '../lib/rpc.js';
-import {LEGACY_SIGNATURE_HEX,fetchFeeQuote,pqAccountFromSeed,quoteFee,signLegacyToPq} from '../lib/pq-payout.js';
+import {LEGACY_SIGNATURE_HEX,fetchFeeQuote,pqAccountFromSeed,pqEvmAlias,quoteFee,signLegacyToPq} from '../lib/pq-payout.js';
 import {formatVoucherAmount} from '../lib/vouchers.js';
 
 // 오류 메시지에 키·시드 같은 64자리 hex가 섞여도 화면·로그에 남지 않게 가립니다.
@@ -24,6 +25,21 @@ const quote=await call('ieum_feeQuote',[{}]).catch(()=>null);
 console.log(`블록 높이 ${height}  v12(바이트 요금) ${quote?.active?'켜짐':`높이 ${quote?.activationHeight??100}부터`}`);
 const now={pq:await info(pq.address),legacy:legacy?await info(legacy):null};
 show('새 ieum1 지급 지갑',now.pq);if(now.legacy)show('옛 0x 지급 지갑  ',now.legacy);
+const alias=pqEvmAlias(pq.address),aliasBalance=BigInt(await call('eth_getBalance',[alias,'latest']));
+console.log(`계약용 0x 주소     ${alias}  쌓인 잔액 ${formatVoucherAmount(aliasBalance)} IEUM${aliasBalance>0n?' (sweep으로 합칠 수 있음)':''}`);
+
+if(command==='sweep'){
+  if(aliasBalance===0n){console.log('합칠 잔액이 없습니다.');process.exit(0);}
+  console.log(`계획: 계약용 주소의 ${formatVoucherAmount(aliasBalance)} IEUM을 ieum1 지급 지갑 잔액으로 합칩니다(빈 계약 거래 1건, 수수료 아주 조금).`);
+  if(flag!=='--send'){console.log('합치려면 --send를 붙여 다시 실행하세요.');process.exit(0);}
+  const {openPayoutAdmin}=await import('../lib/admin-chain.js');
+  const admin=openPayoutAdmin({url,seed});
+  const receipt=await admin.lock(()=>admin.sweep());
+  console.log(`확정됨 ${receipt.transactionHash}`);
+  show('새 ieum1 지급 지갑',await info(pq.address));
+  console.log(`계약용 0x 주소 남은 잔액 ${formatVoucherAmount(BigInt(await call('eth_getBalance',[alias,'latest'])))} IEUM`);
+  await admin.end();process.exit(0);
+}
 
 if(command==='migrate'){
   if(!now.legacy)throw new Error('IEUM_VOUCHER_PRIVATE_KEY가 없어 옮길 옛 지갑이 없습니다.');

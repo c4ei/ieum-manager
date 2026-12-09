@@ -1,5 +1,15 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.48 - 2026-12-09
+
+- 관리 스크립트를 ieum1 지급 지갑(`IEUM_PAYOUT_PQ_SEED`) 서명으로 전환: `deploy-names`, `admin-register-name`, `deploy-escrow`, `deploy-attest`, `escrow-smoke`, `fund-test-wallet`. 계약 배포·호출은 체인 v11 `PqEvm` 거래로 보내고, 옛 0x 키(`IEUM_VOUCHER_PRIVATE_KEY`)는 더 이상 쓰지 않는다. v12(바이트 요금) 이후에도 동작한다.
+- 공통 도구 `lib/admin-chain.js`: 지급 잠금(210040006)과 `nextPayoutNonce`를 지급 기능과 같이 쓰고, 가스는 `eth_estimateGas` × 1.2에 바이트 요금만큼을 더해 잡는다(gasPrice 1 gwei 이상, 쓰고 남은 가스는 체인이 돌려줌). 오류의 64자리 hex는 가린다.
+- 계약 배포 가스 추정은 임의 주소로 한다. 노드의 추정은 별칭 nonce(항상 0)로 계약 주소를 계산해, 같은 별칭의 두 번째 배포부터 주소가 겹쳐 실패했다.
+- `lib/pq-payout.js`: `signPqEvm`(action tag 10), `pqEvmAlias`(Core `pq_evm_address`와 같은 식). Core 서명 벡터로 시험.
+- `payout-pq.mjs status`가 계약용 0x 주소(별칭)의 쌓인 잔액을 보여 주고, `sweep [--send]`로 그 잔액(이름 사용료 등)을 ieum1 잔액으로 합친다(빈 계약 거래 1건).
+- `admin-register-name`·`fund-test-wallet`은 ieum1 주소도 받는다(이름 소유자는 그 계정의 계약용 0x 주소로 등록). `escrow-smoke`는 임시 ieum1 지갑 2개로 점검하고 남은 잔액을 별칭까지 합쳐 돌려놓는다.
+- 로컬 4노드 시험망(v11 높이 1, v12 높이 15)에서 위 스크립트 전부와 sweep을 실제로 돌려 확인했다.
+
 ## 1.0.0.47 - 2026-12-09
 
 - `payout-pq.mjs migrate`: `.env`의 옛 지급 키가 `0x` 없이 저장돼 있으면 서명 단계에서 실패하고, ethers 오류 메시지에 키가 그대로 찍히던 문제를 고침. 키 앞 `0x`를 붙여 읽고, 스크립트 오류 출력에서 64자리 hex를 가린다

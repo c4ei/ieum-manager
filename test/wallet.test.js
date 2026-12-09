@@ -56,7 +56,8 @@ test('첫 IEUM 지급 규칙과 nonce 공유',async()=>{
   assert.doesNotMatch(src,/const PAYOUT_NONCE_SQL=/);
   const {PAYOUT_NONCE_SQL}=await import('../lib/payout-nonce.js');
   for(const t of ['ieum_vouchers','ieum_trial_claims','ieum_accrual_checkins','ieum_faucet_claims'])assert.ok(PAYOUT_NONCE_SQL.includes(t),t);
-  for(const f of ['deploy-names.mjs','admin-register-name.mjs']){const s=await readFile(new URL(`../scripts/${f}`,import.meta.url),'utf8');assert.match(s,/from '\.\.\/lib\/payout-nonce\.js'/,f);}
+  for(const f of ['deploy-names.mjs','admin-register-name.mjs']){const s=await readFile(new URL(`../scripts/${f}`,import.meta.url),'utf8');assert.match(s,/from '\.\.\/lib\/admin-chain\.js'/,f);}
+  const admin=await readFile(new URL('../lib/admin-chain.js',import.meta.url),'utf8');assert.match(admin,/from '\.\/payout-nonce\.js'/);assert.match(admin,/pg_advisory_lock\(\$1\)',\[PAYOUT_LOCK\]/);assert.match(admin,/PAYOUT_LOCK=210040006/);
 });
 
 test('격리 중인 IP의 차단 요청이 격리 만료 시각을 늘리지 않는다',async()=>{

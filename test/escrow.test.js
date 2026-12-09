@@ -45,7 +45,7 @@ test('계약·배포 스크립트·서버 연결이 맞다', async () => {
   assert.match(art.bytecode,/^0x6080/);
   for(const fn of ['create','release','refund','claim','dispute','resolve','extend','withdraw','get','dealsOf','pending'])assert.ok(I.getFunction(fn),fn);
   const script=await readFile(new URL('../scripts/deploy-escrow.mjs',import.meta.url),'utf8');
-  assert.match(script,/pg_advisory_lock\(\$1\)',\[210040006\]/);assert.doesNotMatch(script,/console\.log\([^)]*key/i);
+  assert.match(script,/openPayoutAdmin\(\)/);assert.match(script,/admin\.lock\(/);assert.doesNotMatch(script,/console\.log\([^)]*key/i);
   const src=await readFile(new URL('../server.js',import.meta.url),'utf8');
   assert.match(src,/startsWith\('\/api\/escrow\/'\)\)return await escrowApi\(req,res,url\)/);
   assert.match(src,/pathname==='\/escrow'\|\|/);
