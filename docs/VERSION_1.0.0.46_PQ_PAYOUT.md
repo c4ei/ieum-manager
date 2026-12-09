@@ -43,5 +43,5 @@
 
 ## 한계
 
-- 옛 0x 지갑으로 계약을 배포·관리하는 스크립트(`deploy-names`, `admin-register-name`, `deploy-escrow`, `deploy-attest`)는 v12부터 쓸 수 없습니다. ieum1 PqEvm 서명으로 옮기는 건 다음 버전에서 합니다.
+- 옛 0x 지갑으로 계약을 배포·관리하는 스크립트(`deploy-names`, `admin-register-name`, `deploy-escrow`, `deploy-attest`)는 v12부터 쓸 수 없습니다. ieum1 PqEvm 서명으로 옮기는 건 다음 버전에서 합니다. → 1.0.0.48에서 ieum1(PqEvm) 서명으로 바뀌었다.
 - 이름 사용료 등이 옛 0x 주소로 계속 들어오면 `migrate --send`를 다시 실행해 옮깁니다.

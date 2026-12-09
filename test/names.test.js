@@ -49,7 +49,7 @@ test('계약 산출물과 배포 스크립트가 서로 맞다', async () => {
   assert.match(art.bytecode,/^0x6080/);
   for(const fn of ['register','renew','resolve','nameOf','setReserved','adminRegister','priceTable','transferFrom','tokenURI'])assert.ok(I.getFunction(fn),fn);
   const script=await readFile(new URL('../scripts/deploy-names.mjs',import.meta.url),'utf8');
-  assert.match(script,/pg_advisory_lock\(\$1\)',\[210040006\]/);
+  assert.match(script,/openPayoutAdmin\(\)/);assert.match(script,/admin\.lock\(/);
   assert.doesNotMatch(script,/console\.log\([^)]*key/i);
 });
 

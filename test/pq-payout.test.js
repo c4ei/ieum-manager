@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {ml_dsa44} from '@noble/post-quantum/ml-dsa.js';
-import {ML_DSA44_SIGNATURE_HEX,STAKING_SYSTEM_ADDRESS,isPayoutRecipient,isPqAddress,nativeTransactionId,pqAccountFromSeed,quoteFee,signLegacyToPq,signPqPayout,signingBytes} from '../lib/pq-payout.js';
+import {ML_DSA44_SIGNATURE_HEX,STAKING_SYSTEM_ADDRESS,isPayoutRecipient,isPqAddress,nativeTransactionId,pqAccountFromSeed,pqEvmAlias,quoteFee,signLegacyToPq,signPqEvm,signPqPayout,signingBytes} from '../lib/pq-payout.js';
 import {createPayoutWallet} from '../lib/payout-wallet.js';
 
 // ieum-chain tests/fixtures/wallet_signing_vectors.json (테스트 시드 [7;32], 테스트 개인키 0x11..11)
@@ -81,4 +81,29 @@ test('legacy key without 0x prefix signs the same migration and never echoes the
   assert.equal(signLegacyToPq(bare,{from:VECTOR_LEGACY_FROM,to:VECTOR_ADDRESS,value:10n**18n,nonce:0,fee:21000n}).expectedHash,VECTOR_LEGACY_ID);
   try{signLegacyToPq('zz'+bare.slice(2),{from:VECTOR_LEGACY_FROM,to:VECTOR_ADDRESS,value:1n,nonce:0,fee:21000n});assert.fail('should throw');}
   catch(error){assert.doesNotMatch(String(error.message),/[0-9a-f]{60}/i);}
+});
+
+test('PqEvm contract call matches Core vector (signing bytes, id, alias)',async()=>{
+  const vector=JSON.parse(await readFile(new URL('./fixtures/pq-evm-vector.json',import.meta.url),'utf8'));
+  assert.ok(verify(vector.tx));
+  assert.equal(nativeTransactionId(vector.tx),vector.id);
+  assert.equal(pqEvmAlias(VECTOR_ADDRESS),vector.alias);
+  const {tx}=vector,account=pqAccountFromSeed(TEST_SEED);
+  const signed=JSON.parse(signPqEvm(account,{to:tx.to.toUpperCase().replace('0X','0x'),value:BigInt(tx.amount),nonce:tx.nonce,data:`0x${tx.action.data.toUpperCase()}`,gasLimit:tx.action.gas_limit,gasPrice:tx.action.gas_price}).raw);
+  assert.deepEqual({...signed,signature:''},{...tx,signature:''});
+  assert.ok(verify(signed));
+  const deploy=JSON.parse(signPqEvm(account,{data:'0x6080',nonce:0,gasLimit:100_000,gasPrice:1_000_000_000}).raw);
+  assert.equal(deploy.to,'');assert.equal(deploy.fee,(100_000n*1_000_000_000n).toString());
+  assert.throws(()=>signPqEvm(account,{to:'ieum1abc',nonce:0,gasLimit:1,gasPrice:1}),/0x 주소/);
+  assert.throws(()=>signPqEvm(account,{to:tx.to,data:'0xabc',nonce:0,gasLimit:1,gasPrice:1}),/hex/);
+});
+
+test('admin scripts sign with the ieum1 payout wallet, never the old 0x key',async()=>{
+  for(const name of ['admin-register-name','deploy-names','deploy-escrow','deploy-attest','escrow-smoke','fund-test-wallet']){
+    const src=await readFile(new URL(`../scripts/${name}.mjs`,import.meta.url),'utf8');
+    assert.doesNotMatch(src,/IEUM_VOUCHER_PRIVATE_KEY|new Wallet\(|eth_sendRawTransaction/,name);
+    assert.match(src,/openPayoutAdmin/,name);
+  }
+  const lib=await readFile(new URL('../lib/admin-chain.js',import.meta.url),'utf8');
+  assert.match(lib,/pg_advisory_lock/);assert.match(lib,/nextPayoutNonce/);
 });

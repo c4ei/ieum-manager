@@ -39,7 +39,7 @@ test('계약·배포 스크립트·서버 연결이 맞다', async () => {
   assert.match(art.bytecode,/^0x6080/);
   for(const fn of ['attest','notarize','revoke','get','isValid','byHash','byAttester','bySubject','setIssuer'])assert.ok(I.getFunction(fn),fn);
   const script=await readFile(new URL('../scripts/deploy-attest.mjs',import.meta.url),'utf8');
-  assert.match(script,/pg_advisory_lock\(\$1\)',\[210040006\]/);assert.match(script,/from '\.\.\/lib\/payout-nonce\.js'/);
+  assert.match(script,/openPayoutAdmin\(\)/);assert.match(script,/admin\.lock\(/);
   assert.doesNotMatch(script,/console\.log\([^)]*key/i);
   const src=await readFile(new URL('../server.js',import.meta.url),'utf8');
   assert.match(src,/startsWith\('\/api\/proof\/'\)\)return await proofApi\(req,res,url\)/);
