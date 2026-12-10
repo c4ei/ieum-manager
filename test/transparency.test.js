@@ -34,3 +34,15 @@ test('투명성 API는 공개 합계만 내보내고 연결돼 있다',async()=>
   const html=await readFile(new URL('../public/transparency.html',import.meta.url),'utf8');assert.doesNotMatch(html,/style=|<script>[^<]/);
   const checkin=await readFile(new URL('../public/checkin.html',import.meta.url),'utf8');assert.doesNotMatch(checkin,/style=/);
 });
+
+test('유통량은 총발행 − 재단 − 잠김이고 재단은 ieum1 주소다',async()=>{
+  const {circulatingWei,FOUNDATION_ADDRESS}=await import('../lib/supply.js');
+  const live={Bal_All:'21070099997000000000000000',Bal_Foundation:'20999919543253291811763349',Bal_Lock_All:'0',Bal_Utong_All:'21070099997000000000000000'};
+  assert.equal(circulatingWei(live),70180453746708188236651n);
+  assert.equal(circulatingWei({...live,Bal_Lock_All:'180453746708188236651'}),70000000000000000000000n);
+  assert.equal(circulatingWei({Bal_All:'10',Bal_Foundation:'20'}),0n);
+  assert.equal(circulatingWei({Bal_Utong_All:'5'}),5n);
+  assert.equal(FOUNDATION_ADDRESS,'ieum1qxz6nwxygaagc5s0pgn9xzrvmjkmsfcg2dj82n3erlhktw28j3zswm776y6');
+  const src=await readFile(new URL('../server.js',import.meta.url),'utf8');
+  assert.match(src,/balance\(FOUNDATION_ADDRESS\)/);assert.match(src,/circulatingWei\(supply\.result\)/);
+});

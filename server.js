@@ -29,6 +29,7 @@ import {createPayoutWallet} from './lib/payout-wallet.js';
 import {isPayoutRecipient,normalizeRecipient} from './lib/pq-payout.js';
 import {createReleaseCache} from './lib/dev-releases.js';
 import {indexNowKey,injectVerification,verificationMeta} from './lib/seo-verify.js';
+import {FOUNDATION_ADDRESS,circulatingWei} from './lib/supply.js';
 const namesCache=new Map();async function cachedNames(key,load){const hit=namesCache.get(key);if(hit&&hit.at>Date.now()-15000)return hit.value;const value=await load();if(namesCache.size>2000)namesCache.clear();namesCache.set(key,{at:Date.now(),value});return value;}
 
 const root = new URL('.', import.meta.url).pathname;
@@ -478,12 +479,12 @@ async function transparencyData(){
         UNION ALL SELECT 'trial',(t.paid_at AT TIME ZONE 'Asia/Seoul')::date::text,c.reward_wei FROM ieum_trial_claims t JOIN ieum_trial_campaigns c ON c.id=t.campaign_id WHERE t.status='paid' AND t.paid_at>=now()-interval '16 days'
         UNION ALL SELECT 'voucher',(claimed_at AT TIME ZONE 'Asia/Seoul')::date::text,amount_wei FROM ieum_vouchers WHERE status='claimed' AND claimed_at>=now()-interval '16 days'
       ) x GROUP BY kind,day`),
-      balance(payoutAddress),balance(FOUNDATION_WALLET),names&&voucherRpcUrl?nameIncome(voucherRpcUrl,names).catch(()=>null):null,
+      balance(payoutAddress),balance(FOUNDATION_ADDRESS),names&&voucherRpcUrl?nameIncome(voucherRpcUrl,names).catch(()=>null):null,
       snapshot().catch(()=>null),
     ]);
     const s=snap?.chain?.supply;
     const data=buildTransparency({
-      supply:s?{total:s.totalIssuedFormatted,circulating:s.circulatingFormatted,locked:s.lockedFormatted}:null,
+      supply:s?{total:s.totalIssuedFormatted,foundation:s.foundationFormatted??null,circulating:s.circulatingFormatted,locked:s.lockedFormatted}:null,
       wallets:{payout,foundation},
       payouts:{faucet,checkin,trial,voucher},
       income:{names:namesIncome,guilds},
@@ -813,7 +814,7 @@ async function inspectChain(primary) {
     return {
       available:true,
       supply:{...supply.result,totalIssuedFormatted:formatUnits(supply.result.Bal_All??supply.result.totalIssued,decimals),
-        circulatingFormatted:formatUnits(supply.result.Bal_Utong_All??supply.result.circulating,decimals),lockedFormatted:formatUnits(supply.result.Bal_Lock_All??supply.result.locked,decimals)},
+        circulatingFormatted:formatUnits(circulatingWei(supply.result)??0n,decimals),foundationFormatted:supply.result.Bal_Foundation==null?null:formatUnits(supply.result.Bal_Foundation,decimals),lockedFormatted:formatUnits(supply.result.Bal_Lock_All??supply.result.locked,decimals)},
       holderReward:holderReward.result,
       validators:validators.result,
       validatorMinimumSamples:Math.max(1,Number(config.validatorMinimumSamples)||20),

@@ -1,5 +1,11 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.49 - 2026-12-10
+
+- 백서(국문·영문)를 양자내성 메인넷 기준 v1.0 · 2026.12로 갱신: 암호 방식 절(거래 ML-DSA·FIPS 204, 블록 ML-DSA-65, 노드 통신 X25519+ML-KEM-768, 노드 업데이트 ML-DSA 이중 서명), 주소 ieum1(0x는 ieum1로 옮기는 송금만), 2026-12-06 새 원장·이월 70,099.997 IEUM, 공급 구조(최대 210,000,000 / 재단 21,000,000 / 노드 보상 188,929,900.003, 2040년 말까지 연 단위 반감). 0x·secp256k1·"Ethereum 계열 주소" 설명 제거. 위험 고지는 그대로.
+- 유통량을 총발행 − 재단(`Bal_Foundation`) − 잠김으로 계산(`lib/supply.js`). 체인 `Bal_Utong_All`은 재단 보유분을 포함해 유통이 21,070,099.997로 보이던 문제. 탐색기 홈과 투명성 대시보드에 함께 적용.
+- 투명성 대시보드 재단 지갑을 `ieum1qxz6nwxygaagc5s0pgn9xzrvmjkmsfcg2dj82n3erlhktw28j3zswm776y6`로 바꾸고 공급량에 재단 보유 칸을 추가.
+
 ## 1.0.0.48 - 2026-12-09
 
 - 관리 스크립트를 ieum1 지급 지갑(`IEUM_PAYOUT_PQ_SEED`) 서명으로 전환: `deploy-names`, `admin-register-name`, `deploy-escrow`, `deploy-attest`, `escrow-smoke`, `fund-test-wallet`. 계약 배포·호출은 체인 v11 `PqEvm` 거래로 보내고, 옛 0x 키(`IEUM_VOUCHER_PRIVATE_KEY`)는 더 이상 쓰지 않는다. v12(바이트 요금) 이후에도 동작한다.
