@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 process.env.IEUM_MANAGER_CONFIG=new URL('../config.example.json',import.meta.url).pathname;
 process.env.IEUM_MANAGER_PORT='0';
 const {hexToBigInt,formatUnits,summarizeProduction,normalizeExplorerTerm,explorerTermType,verifySnsClaim,managerVersion}=await import('../server.js');
-test('manager display version comes from package metadata',()=>assert.equal(managerVersion,'1.0.0.50'));
+test('manager display version comes from package metadata',()=>assert.equal(managerVersion,'1.0.0.51'));
 test('explorer accepts hashes with or without 0x',()=>{const hash='cf91fb3db2bac80635129cb54a9f6eaecefca2e100853000033eceb424de3574';assert.equal(normalizeExplorerTerm(hash),`0x${hash}`);assert.equal(normalizeExplorerTerm(`0x${hash}`),`0x${hash}`);});
 test('explorer distinguishes account addresses from 32-byte identifiers',()=>{assert.equal(explorerTermType('0x7ea8c617ad2635fa7bcfbb66056c3280df0987f4'),'address');assert.equal(explorerTermType('d475e3a8a10a569c05c3d6406bb37adc681f5372e5855ffd76d24d5df91cad5d'),'hash');assert.equal(explorerTermType('not-an-address'),'invalid');assert.equal(explorerTermType('ieum1qxz6nwxygaagc5s0pgn9xzrvmjkmsfcg2dj82n3erlhktw28j3zswm776y6'),'address');assert.equal(explorerTermType('ieum1qxz6nwxygaagc5s0pgn9xzrvmjkmsfcg2dj82n3erlhktw28j3zswm776yb'),'invalid');});
 test('hex quantity parser',()=>assert.equal(hexToBigInt('0x2a'),42n));
@@ -36,7 +36,11 @@ test('guild payment compatibility stores the canonical indexed transaction hash'
   const source=await readFile(new URL('../server.js',import.meta.url),'utf8');
   assert.match(source,/LEFT JOIN guild_payment_receipts/);
   assert.match(source,/\[paid\.hash,made\.rows\[0\]\.id/);
-  assert.match(source,/0x356456ff1216b57a6f8891b195b42d296789b67d/);
+  assert.match(source,/GUILD_PAYMENT_ADDRESS=FOUNDATION_ADDRESS/);
+  assert.doesNotMatch(source,/0x356456ff1216b57a6f8891b195b42d296789b67d/i);
+  const html=await readFile(new URL('../public/guilds.html',import.meta.url),'utf8');
+  assert.match(html,/ieum1qxz6nwxygaagc5s0pgn9xzrvmjkmsfcg2dj82n3erlhktw28j3zswm776y6/);
+  assert.doesNotMatch(html,/0x356456/i);
 });
 const {selectIndexingQuorum}=await import('../lib/quorum.js');
 const {normalizePeer,peerAddressParts,peerSummary}=await import('../lib/peers.js');
