@@ -4,6 +4,19 @@ Version 1.0 · 2026.12 (post-quantum mainnet, 2026-12-06)
 
 IEUM is a public ledger built in Rust to connect everyday services with digital assets. It combines PoS participation, BFT finality, ML-DSA post-quantum signatures with ieum1 addresses, JSON-RPC-style interfaces, QUIC-based P2P networking, independent-node verification, and a public explorer in one operable system.
 
+## How IEUM complements existing cryptocurrencies
+
+IEUM is a quantum-resistant cryptocurrency that addresses the quantum weakness of the elliptic-curve signatures used by Bitcoin and other existing cryptocurrencies.
+
+| Threat | Bitcoin and existing designs | IEUM |
+|---|---|---|
+| Private-key recovery with Shor's algorithm | secp256k1 · Ed25519 signatures → vulnerable | Lattice-based ML-DSA (FIPS 204) → no known quantum attack |
+| Harvest now, decrypt later (HNDL) | Elliptic-curve key exchange → vulnerable | X25519 + ML-KEM-768 hybrid |
+| Block and address hashes | SHA-256 · Keccak | Kept (128-bit security even under Grover) |
+| Migration | Bitcoin BIP-360 is a draft | Default since the 2026-12-06 mainnet |
+
+Post-quantum cryptography protects against known quantum attacks; it does not guarantee absolute security.
+
 ## Verifiable core specifications
 
 - Mainnet Chain ID: `21004`
