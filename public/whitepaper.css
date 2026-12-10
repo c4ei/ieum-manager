@@ -19,3 +19,5 @@
 .wp-grid>article,.wp-compare>article,.wp-stack>div{min-width:0}
 .wp-table th,.wp-table td{white-space:normal}
 .wp-section>p:not(.eyebrow):not(.caution):not(.version):not(.wp-open-risk){color:#91a39d;line-height:1.75}
+.wp-evidence{margin:12px 0 0;padding-left:20px;line-height:1.75;color:#acbcb7}.wp-evidence li{margin:6px 0}
+.wp-section h3+.wp-evidence{margin-top:8px}.wp-open-risk ul{margin:10px 0 6px;padding-left:20px}.wp-open-risk li{margin:6px 0}.wp-open-risk p{margin:6px 0 0}
