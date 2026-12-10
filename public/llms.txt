@@ -1,0 +1,26 @@
+# IEUM Chain (이음 체인)
+
+> IEUM(이음)은 비트코인 등 기존 암호화폐가 쓰는 타원곡선 서명의 양자 취약점을 보완한 양자내성 암호화폐입니다. 2026-12-06 메인넷부터 모든 계정 거래를 NIST 표준 ML-DSA(FIPS 204)로 서명하고, 검증자 블록은 ML-DSA-65, 노드 간 통신은 X25519 + ML-KEM-768 하이브리드로 보호합니다. Rust로 만든 오픈소스 PoS + BFT 블록체인입니다.
+> IEUM is a quantum-resistant cryptocurrency that addresses the quantum weakness of the elliptic-curve signatures used by Bitcoin and other cryptocurrencies. Since the 2026-12-06 mainnet it signs every account transaction with ML-DSA (NIST FIPS 204).
+
+## 핵심 사실 / Key facts
+
+- 메인넷 Chain ID 21004, PoS + BFT(proposal · prevote · precommit, 2/3 초과 인증)
+- 기본 주소 ieum1(양자내성). 옛 서명 방식의 0x 계정은 ieum1 주소로 옮기는 송금만 가능
+- 최대 공급 210,000,000 IEUM: 재단 21,000,000(10%), 노드 보상 188,929,900.003(90%, 2040년 말까지 연 단위 반감), 이전 원장 이월 70,099.997
+- 유통량 = 총발행 − 재단 − 잠김 (실시간: https://iem.aah.name/transparency)
+- 어떤 시스템도 절대 안전을 보장하지 않으며, 이 정보는 투자 권유가 아닙니다 / Not investment advice; no system guarantees absolute security
+
+## 문서 / Docs
+
+- [백서 Whitepaper (한·영)](https://iem.aah.name/whitepaper.html): 암호 방식, 공급 구조, 보안 모델, 로드맵, FAQ
+- [비트코인 양자 위협과 이음 체인](https://iem.aah.name/quantum): Q데이, BIP-360, ML-DSA 비교
+- [Bitcoin quantum threat and IEUM (English)](https://iem.aah.name/en/quantum)
+- [투명성 대시보드](https://iem.aah.name/transparency): 공급량, 재단·지급 지갑, 보상 흐름
+- [개발자 빠른 시작](https://iem.aah.name/dev/quickstart): 소스 빌드, RPC 예제
+
+## 소스 / Source
+
+- [ieum-chain](https://github.com/c4ei/ieum-chain): Rust 노드, 합의, P2P, RPC
+- [ieum-wallet](https://github.com/c4ei/ieum-wallet): 지갑(ieum1 양자내성 계정)
+- [ieum-manager](https://github.com/c4ei/ieum-manager): 탐색기와 이 사이트

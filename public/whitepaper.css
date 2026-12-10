@@ -3,3 +3,19 @@
 .wp-table th,.wp-table td{padding:10px 12px;border:1px solid var(--line);text-align:left;color:#c7d6d0}
 .wp-table th{color:var(--muted);font-size:11px;font-weight:600}
 .wp-addr code{word-break:break-all;color:var(--green);font-size:12px}
+.wp-faq{margin:8px 0;padding:14px 18px;border:1px solid var(--line);background:#0b1210}
+.wp-faq summary{cursor:pointer;font-weight:700;color:#e6f0ec}
+.wp-faq p{margin:10px 0 0;color:#91a39d;line-height:1.75}
+.wp-hero h1,.wp-section h2{word-break:keep-all}
+@media (max-width:720px){
+.wp-table,.wp-table tbody,.wp-table tr,.wp-table td{display:block;width:100%;box-sizing:border-box}
+.wp-table thead{display:none}
+.wp-table tr{margin:0 0 10px;border:1px solid var(--line);background:#0b1210}
+.wp-table td{border:0;padding:6px 14px;overflow-wrap:anywhere}
+.wp-table td:first-child{padding-top:12px;color:var(--green);font-weight:700}
+.wp-table td:last-child{padding-bottom:12px}
+.wp-table td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;color:var(--muted);font-size:11px}
+}
+.wp-grid>article,.wp-compare>article,.wp-stack>div{min-width:0}
+.wp-table th,.wp-table td{white-space:normal}
+.wp-section>p:not(.eyebrow):not(.caution):not(.version):not(.wp-open-risk){color:#91a39d;line-height:1.75}
