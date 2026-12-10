@@ -1,8 +1,8 @@
 # IEUM Chain Whitepaper
 
-Version 1.0 · 2026-08-25
+Version 1.0 · 2026.12 (post-quantum mainnet, 2026-12-06)
 
-IEUM is a public ledger built in Rust to connect everyday services with digital assets. It combines PoS participation, BFT finality, Ethereum-style addresses and JSON-RPC, QUIC-based P2P networking, independent-node verification, and a public explorer in one operable system.
+IEUM is a public ledger built in Rust to connect everyday services with digital assets. It combines PoS participation, BFT finality, ML-DSA post-quantum signatures with ieum1 addresses, JSON-RPC-style interfaces, QUIC-based P2P networking, independent-node verification, and a public explorer in one operable system.
 
 ## Verifiable core specifications
 
@@ -11,14 +11,40 @@ IEUM is a public ledger built in Rust to connect everyday services with digital 
 - Finality evidence: signed certificate backed by more than two-thirds of voting power
 - Minimum target interval accepted by the implementation: `100 ms–15 s`; default `5 s`
 - Whitepaper operating profile: `100 ms–5 s`
-- Accounts/units: 0x accounts, secp256k1 signatures, 18 decimals (`1 IEUM = 10^18 wei`)
+- Accounts/units: ieum1 addresses, ML-DSA signatures (NIST FIPS 204), 18 decimals (`1 IEUM = 10^18 wei`)
 - Network: libp2p/QUIC, persistent Peer IDs, direct sync, certified snapshots/checkpoints
 
 The 100 ms value is a configurable minimum target, not a throughput or time-to-finality guarantee. Observed results depend on validator count, consensus timeouts, network latency, and load.
 
+## Cryptography
+
+| Purpose | Scheme |
+|---|---|
+| Transaction signatures | ML-DSA (NIST FIPS 204) |
+| Validator block signatures | ML-DSA-65 |
+| Node-to-node transport | X25519 + ML-KEM-768 hybrid |
+| Node updates | ML-DSA dual signatures |
+
+The default address is a post-quantum ieum1 address. Legacy-signature 0x accounts can only transfer their balance to an ieum1 address.
+
+## Mainnet transition
+
+A new post-quantum ledger started on 2026-12-06. Balances of 70,099.997 IEUM were carried over from the previous ledger. Maximum supply and the allocation structure are unchanged.
+
+## Supply structure
+
+| Item | Amount |
+|---|---|
+| Maximum supply | 210,000,000 IEUM |
+| Foundation | 21,000,000 IEUM (10%) |
+| Node rewards | 188,929,900.003 IEUM (90%), halving yearly through the end of 2040 |
+| Carried over from previous ledger | 70,099.997 IEUM |
+
+Foundation address: `ieum1qxz6nwxygaagc5s0pgn9xzrvmjkmsfcg2dj82n3erlhktw28j3zswm776y6`. Circulating supply is shown as total issued − foundation − locked.
+
 ## Design principles
 
-IEUM learns from familiar Ethereum/geth address, signature, and JSON-RPC conventions; Solana's focus on latency-aware user experience; and the explicit proposal, prevote, precommit, and greater-than-two-thirds commit pattern documented by Cosmos/CometBFT. IEUM is an independent implementation. It does not claim Ethereum's security scale or full EVM equivalence, Solana-equivalent throughput, or Cosmos SDK/IBC support.
+IEUM follows the JSON-RPC format (with ieum1 addresses and ML-DSA signatures); Solana's focus on latency-aware user experience; and the explicit proposal, prevote, precommit, and greater-than-two-thirds commit pattern documented by Cosmos/CometBFT. IEUM is an independent implementation. It does not claim another chain's security scale or full EVM equivalence, Solana-equivalent throughput, or Cosmos SDK/IBC support.
 
 ## Economics and transparency
 
