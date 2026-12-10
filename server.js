@@ -56,7 +56,8 @@ const recoveryControlDir=process.env.IEUM_RECOVERY_CONTROL_DIR||'';
 const recoveryControlToken=process.env.IEUM_RECOVERY_CONTROL_TOKEN||'';
 const attempts=new Map();
 const requestBuckets=new Map();
-const FOUNDATION_WALLET='0x356456ff1216b57a6f8891b195b42d296789b67d';
+// 1.0.0.51: 길드 결제도 재단 ieum1 주소로 받습니다(0x 계정은 ieum1으로만 보낼 수 있음).
+const GUILD_PAYMENT_ADDRESS=FOUNDATION_ADDRESS;
 const GUILD_PRICE_WEI=1_000_000_000_000_000_000n;
 const GUILD_CAPACITY=[0,20,40,60,80,100];
 const IEUM_BANK={bank:'카카오뱅크',account:'3333-27-5746222',holder:'씨포이아이(C4EI)',rate:'1 AAH = 1 IEUM'};
@@ -379,22 +380,22 @@ async function guildApi(req,res,url){
   if(req.method==='POST'&&url.pathname==='/api/guilds'){
     const input=await readJson(req),name=String(input.name||'').trim(),wallet=String(input.ownerWallet||'').trim(),txHash=String(input.paymentTxHash||'').trim();
     if(name.length<2||name.length>30)return json(res,400,{error:'길드명은 2~30자로 입력하세요.'});
-    if(!validAddress(wallet)||!validHash(txHash))return json(res,400,{error:'지갑 주소 또는 결제 거래 해시를 확인하세요.'});
+    if(!validExplorerAddress(wallet)||!validHash(txHash))return json(res,400,{error:'지갑 주소(0x 또는 ieum1) 또는 결제 거래 해시를 확인하세요.'});
     const found=await query('SELECT hash,block_height,sender,recipient,value FROM transactions WHERE lower(hash)=lower($1)',[txHash]);let paid=found.rows[0];
-    if(paid&&(paid.sender.toLowerCase()!==wallet.toLowerCase()||paid.recipient.toLowerCase()!==FOUNDATION_WALLET||BigInt(paid.value)<GUILD_PRICE_WEI))return json(res,400,{error:'입력한 거래가 해당 지갑의 길드 생성 결제가 아닙니다.'});
+    if(paid&&(paid.sender.toLowerCase()!==wallet.toLowerCase()||paid.recipient.toLowerCase()!==GUILD_PAYMENT_ADDRESS||BigInt(paid.value)<GUILD_PRICE_WEI))return json(res,400,{error:'입력한 거래가 해당 지갑의 길드 생성 결제가 아닙니다.'});
     if(!paid){
       const compatible=await query(`SELECT t.hash,t.block_height,t.sender,t.recipient,t.value FROM transactions t
         LEFT JOIN guild_payment_receipts r ON lower(r.tx_hash)=lower(t.hash)
         WHERE lower(t.sender)=lower($1) AND lower(t.recipient)=lower($2)
           AND t.value::numeric >= $3::numeric AND r.tx_hash IS NULL
-        ORDER BY t.block_height DESC,t.tx_index DESC LIMIT 2`,[wallet,FOUNDATION_WALLET,GUILD_PRICE_WEI.toString()]);
+        ORDER BY t.block_height DESC,t.tx_index DESC LIMIT 2`,[wallet,GUILD_PAYMENT_ADDRESS,GUILD_PRICE_WEI.toString()]);
       if(compatible.rows.length===1)paid=compatible.rows[0];
       else if(compatible.rows.length>1)return json(res,409,{error:'사용하지 않은 1 IEUM 결제가 여러 건입니다. Explorer에 표시된 확정 거래 해시를 입력하세요.'});
     }
     if(!paid)return json(res,400,{error:'재단지갑으로 확정된 1 IEUM 결제를 찾지 못했습니다. 인덱서 동기화 상태를 확인하세요.'});
     const used=await query('SELECT 1 FROM guild_payment_receipts WHERE lower(tx_hash)=lower($1)',[paid.hash]);if(used.rows[0])return json(res,409,{error:'이미 사용한 결제 거래입니다.'});
     const identity=String(user.email||user.username||user.sub);
-    const client=await pool.connect();try{await client.query('BEGIN');const made=await client.query('INSERT INTO guilds(name,description,region,owner_wallet,owner_aah_user) VALUES($1,$2,$3,$4,$5) RETURNING *',[name,String(input.description||'').slice(0,300),String(input.region||'').slice(0,50),wallet,identity]);await client.query('INSERT INTO guild_members(guild_id,wallet,aah_user,rank) VALUES($1,$2,$3,5)',[made.rows[0].id,wallet,identity]);await client.query('INSERT INTO guild_payment_receipts(tx_hash,guild_id,sender,recipient,amount,block_height) VALUES($1,$2,$3,$4,$5,$6)',[paid.hash,made.rows[0].id,paid.sender,paid.recipient,paid.value,paid.block_height]);await client.query('COMMIT');return json(res,201,{guild:{...made.rows[0],capacity:20},payment:{recipient:FOUNDATION_WALLET,amount:'1 IEUM',finalized:true,transactionHash:paid.hash,submittedHash:txHash}});}catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+    const client=await pool.connect();try{await client.query('BEGIN');const made=await client.query('INSERT INTO guilds(name,description,region,owner_wallet,owner_aah_user) VALUES($1,$2,$3,$4,$5) RETURNING *',[name,String(input.description||'').slice(0,300),String(input.region||'').slice(0,50),wallet,identity]);await client.query('INSERT INTO guild_members(guild_id,wallet,aah_user,rank) VALUES($1,$2,$3,5)',[made.rows[0].id,wallet,identity]);await client.query('INSERT INTO guild_payment_receipts(tx_hash,guild_id,sender,recipient,amount,block_height) VALUES($1,$2,$3,$4,$5,$6)',[paid.hash,made.rows[0].id,paid.sender,paid.recipient,paid.value,paid.block_height]);await client.query('COMMIT');return json(res,201,{guild:{...made.rows[0],capacity:20},payment:{recipient:GUILD_PAYMENT_ADDRESS,amount:'1 IEUM',finalized:true,transactionHash:paid.hash,submittedHash:txHash}});}catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
   }
   if(req.method==='POST'&&url.pathname==='/api/guilds/reports'){
     const input=await readJson(req),type=String(input.targetType||'');if(!['guild','member','event'].includes(type)||!String(input.reason||'').trim())return json(res,400,{error:'신고 대상과 사유를 입력하세요.'});
