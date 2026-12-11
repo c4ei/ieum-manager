@@ -83,13 +83,13 @@ Validator, node identity, and user keys are separated. Independent RPC quorum, B
 - Early stage: four main validators, limited production history and users.
 - No external security audit yet.
 - In November 2026 Anthropic published a theoretical quantum algorithm for the structured lattice problems behind ML-KEM and ML-DSA (assessed as no practical threat at deployed key sizes).
-- The foundation holds most of the issued supply and no lockup is in place.
+- The foundation holds most of the issued supply and no contract-enforced lockup is in place yet. Instead the foundation commits to (1) use only for ecosystem, rewards, and operations, (2) spend at most 10% of its 21,000,000 IEUM allocation (2,100,000 IEUM) per year, and (3) announce every use and publish its transaction hash. The foundation address is public, so anyone can verify this.
 - No issuing legal entity yet; a Korean entity is planned once trading support is confirmed.
 - Market, regulatory, and liquidity uncertainty.
 
 ## Governance
 
-IEUM is currently run jointly by three individuals. Consensus changes raise the chain version and activate at a scheduled height where validators upgrade together. Vulnerabilities are reported privately via GitHub Security Advisories.
+IEUM is currently run jointly by three individuals with separate roles: chain and node operations, wallets and security, and community and disclosure. Consensus changes raise the chain version and activate at a scheduled height where validators upgrade together. Vulnerabilities are reported privately via GitHub Security Advisories.
 
 ## Roadmap
 
@@ -100,7 +100,7 @@ IEUM is currently run jointly by three individuals. Consensus changes raise the 
 
 Milestones: 2026-07 node source released (MIT) → 2026-08 wallet and explorer → 2026-11 hybrid key exchange and ML-DSA accounts → 2026-12-06 post-quantum mainnet → 2026-12 0x sunset, ieum1 contract calls, variable fees.
 
-Next (no fixed dates): external security audit, external validators and public node rewards, CoinGecko and CoinMarketCap listings, hardware wallet and custody support, Korean legal entity.
+Next (no fixed dates): external security audit, external validators and public node rewards, CoinGecko and CoinMarketCap listings, hardware wallet and custody support, Korean legal entity, contract-enforced (timelock) lockup for the foundation allocation.
 
 ## Open source
 
