@@ -26,7 +26,7 @@ import {buildTransparency} from './lib/transparency.js';
 import {consumeDaily,dailyLimits,quarantineEntry} from './lib/ip-limits.js';
 import {nextPayoutNonce} from './lib/payout-nonce.js';
 import {createPayoutWallet} from './lib/payout-wallet.js';
-import {isPayoutRecipient,normalizeRecipient} from './lib/pq-payout.js';
+import {isPayoutRecipient,isPqAddress,normalizeRecipient,pqEvmAlias} from './lib/pq-payout.js';
 import {createReleaseCache} from './lib/dev-releases.js';
 import {AAH_CHAIN_ID,checkClaim,claimMessage,deadlinePassed,loadSnapshot} from './lib/aah-migration.js';
 import {indexNowKey,injectVerification,verificationMeta} from './lib/seo-verify.js';
@@ -533,8 +533,9 @@ async function transparencyData(){
 async function learnApi(req,res,url){
   if(req.method!=='GET'||url.pathname!=='/api/learn/progress')return json(res,404,{error:'Not found'});
   const address=String(url.searchParams.get('address')||'').trim();
-  if(!validAddress(address))return json(res,400,{error:'0x로 시작하는 올바른 지갑 주소를 입력하세요.'});
-  const target=address.toLowerCase(),contract=namesContract();
+  if(!isPayoutRecipient(address.toLowerCase()))return json(res,400,{error:'0x 또는 ieum1로 시작하는 올바른 지갑 주소를 입력하세요.'});
+  // ieum1 계정의 이름은 계약용 0x 주소(별칭)가 가진다.
+  const target=address.toLowerCase(),contract=namesContract(),nameOwner=isPqAddress(target)?pqEvmAlias(target):target;
   const data=await cachedNames(`learn:${target}`,async()=>{
     const pick=r=>r.status==='fulfilled'?r.value:null;
     const [bal,nonce,checkins,guilds,names,primary,accrual]=(await Promise.allSettled([
@@ -542,8 +543,8 @@ async function learnApi(req,res,url){
       rpc(voucherRpcUrl,'eth_getTransactionCount',[target,'latest']).then(r=>Number(r.result)),
       query("SELECT count(*)::int n FROM ieum_accrual_checkins WHERE lower(address)=$1 AND status IN ('sent','confirmed')",[target]).then(r=>r.rows[0].n),
       query('SELECT count(*)::int n FROM guild_members WHERE lower(wallet)=$1',[target]).then(r=>r.rows[0].n),
-      contract?ownedNames(voucherRpcUrl,contract,target).then(x=>x.length):0,
-      contract?reverseName(voucherRpcUrl,contract,target):null,
+      contract?ownedNames(voucherRpcUrl,contract,nameOwner).then(x=>x.length):0,
+      contract?reverseName(voucherRpcUrl,contract,nameOwner):null,
       rpc(voucherRpcUrl,'ieum_accrualStatus',[target]).then(r=>r.result),
     ])).map(pick);
     return {address:target,primaryName:primary,...questProgress({address:target,balanceWei:bal,nonce,checkins,guilds,names,primaryName:primary,bonded:accrual?.bonded})};
@@ -622,7 +623,7 @@ async function escrowApi(req,res,url){
 }
 
 // 브라우저 지갑이 이음체인에 연결할 수 있게 허용된 메서드만 노드로 넘기는 공개 RPC입니다.
-const PUBLIC_RPC_METHODS=new Set(['eth_chainId','net_version','eth_blockNumber','eth_getBalance','eth_getCode','eth_call','eth_estimateGas','eth_gasPrice','eth_maxPriorityFeePerGas','eth_feeHistory','eth_getTransactionCount','eth_sendRawTransaction','eth_getTransactionReceipt','eth_getTransactionByHash','eth_getBlockByNumber','eth_getBlockByHash','eth_getLogs','eth_syncing','web3_clientVersion']);
+const PUBLIC_RPC_METHODS=new Set(['eth_chainId','net_version','eth_blockNumber','eth_getBalance','eth_getCode','eth_call','eth_estimateGas','eth_gasPrice','eth_maxPriorityFeePerGas','eth_feeHistory','eth_getTransactionCount','eth_sendRawTransaction','eth_getTransactionReceipt','eth_getTransactionByHash','eth_getBlockByNumber','eth_getBlockByHash','eth_getLogs','eth_syncing','web3_clientVersion','ieum_feeQuote','ieum_sendSignedTransaction']);
 const rpcBuckets=new Map();
 function rpcAllowed(ip){const now=Date.now(),b=rpcBuckets.get(ip)||{at:now,n:0};if(now-b.at>60000){b.at=now;b.n=0;}b.n++;rpcBuckets.set(ip,b);if(rpcBuckets.size>10000)rpcBuckets.clear();return b.n<=Number(process.env.IEUM_PUBLIC_RPC_PER_MINUTE||300);}
 // IP별 하루 횟수 제한. 한도의 3배를 넘기면 WAF 자동 격리 목록에 올린다. DB 오류 때는 막는 쪽으로 처리한다.
@@ -639,10 +640,10 @@ async function dailyGate(ip,kind){
 const faucetReady=()=>faucetEnabled&&faucetWei>0n&&faucetDailyMax>0&&Boolean(payoutWallet.ready&&voucherRpcUrl);
 
 // 웹 지갑 첫 IEUM: 웹 지갑으로 만든 빈 주소에 한 번만, IP당 하루 횟수와 하루 총 건수를 넘지 않게 준다.
-async function claimFaucet(target,ip,captchaToken){
+async function claimFaucet(target,ip,captchaToken,legacy=''){
   if(!faucetReady())return [403,{error:'첫 IEUM 받기가 아직 열리지 않았어요.'}];
   if(!(await query('SELECT 1 FROM ieum_web_wallets WHERE address=$1',[target])).rowCount)return [400,{error:'이 웹 지갑에서 만든 주소만 받을 수 있어요.'}];
-  if((await query('SELECT 1 FROM ieum_faucet_claims WHERE address=$1',[target])).rowCount)return [409,{error:'이 지갑은 이미 첫 IEUM을 받았어요.'}];
+  if((await query('SELECT 1 FROM ieum_faucet_claims WHERE address=ANY($1)',[[target,legacy].filter(Boolean)])).rowCount)return [409,{error:'이 지갑은 이미 첫 IEUM을 받았어요.'}];
   if(walletCaptcha&&!await verifyTurnstile(captchaToken,ip))return [400,{error:'보안 확인을 다시 해 주세요.'}];
   const gate=await dailyGate(ip,'faucet');
   if(!gate.allowed)return [429,{error:`이 네트워크에서는 오늘 더 받을 수 없어요. (하루 ${gate.limit}번)`}];
@@ -679,10 +680,13 @@ async function walletApi(req,res,url){
   if(req.method==='GET'&&url.pathname==='/api/wallet/config'){const l=dailyLimits();return json(res,200,{chainId:21004,rpcUrl:'/rpc',limits:{walletCreatePerDay:l['wallet-create'],sendPerDay:l['rpc-send']},faucet:{enabled:faucetReady(),amount:formatVoucherAmount(faucetWei),perIpDay:l.faucet},turnstileSiteKey:walletCaptcha?turnstileSiteKey:''});}
   if(req.method!=='POST'||!['/api/wallet/register','/api/wallet/faucet'].includes(url.pathname))return json(res,404,{error:'Not found'});
   if(!sameOrigin(req))return json(res,403,{error:'허용되지 않은 Origin입니다.'});
-  const input=await readJson(req),address=String(input.address||'').trim().toLowerCase(),ip=requestIp(req);
-  if(!validAddress(address))return json(res,400,{error:'올바른 지갑 주소가 아닙니다.'});
-  if(url.pathname==='/api/wallet/faucet'){try{const [code,body]=await claimFaucet(address,ip,input.captchaToken);return json(res,code,body);}catch(error){return json(res,400,{error:error.message});}}
+  const input=await readJson(req),address=String(input.address||'').trim().toLowerCase(),legacy=String(input.legacy||'').trim().toLowerCase(),ip=requestIp(req);
+  if(!isPayoutRecipient(address))return json(res,400,{error:'올바른 지갑 주소가 아닙니다.'});
+  if(legacy&&!(validAddress(legacy)&&isPqAddress(address)))return json(res,400,{error:'예전 0x 주소가 올바르지 않습니다.'});
+  if(url.pathname==='/api/wallet/faucet'){try{const [code,body]=await claimFaucet(address,ip,input.captchaToken,legacy);return json(res,code,body);}catch(error){return json(res,400,{error:error.message});}}
   if((await query('SELECT 1 FROM ieum_web_wallets WHERE address=$1',[address])).rowCount)return json(res,200,{ok:true,existing:true});
+  // 예전(0x) 웹 지갑이 같은 복구 문구의 ieum1 주소를 등록할 때는 새 지갑이 아니므로 하루 한도·보안 확인을 쓰지 않는다.
+  if(legacy&&(await query('SELECT 1 FROM ieum_web_wallets WHERE address=$1',[legacy])).rowCount){await query('INSERT INTO ieum_web_wallets(address,created_ip) VALUES($1,$2) ON CONFLICT DO NOTHING',[address,ip.slice(0,64)]);await audit({action:'web-wallet-pq-linked',ip,address,legacy});return json(res,201,{ok:true,linked:true});}
   if(walletCaptcha&&!await verifyTurnstile(input.captchaToken,ip))return json(res,400,{error:'보안 확인을 다시 해 주세요.'});
   const gate=await dailyGate(ip,'wallet-create');
   if(!gate.allowed)return json(res,429,{error:`이 네트워크에서는 오늘 지갑을 더 만들 수 없어요. (하루 ${gate.limit}개)`});
@@ -703,7 +707,7 @@ async function publicRpc(req,res){
   const batch=Array.isArray(body)?body:[body];if(!batch.length||batch.length>20)return send(400,{error:'batch 1~20'});
   const out=await Promise.all(batch.map(async item=>{const id=item?.id??null;
     if(!PUBLIC_RPC_METHODS.has(item?.method))return {jsonrpc:'2.0',id,error:{code:-32601,message:'허용되지 않은 메서드입니다.'}};
-    if(item.method==='eth_sendRawTransaction'){const gate=await dailyGate(requestIp(req),'rpc-send');if(!gate.allowed)return {jsonrpc:'2.0',id,error:{code:-32005,message:`오늘 이 네트워크에서 보낼 수 있는 거래 수(${gate.limit}건)를 넘었어요.`}};}
+    if(['eth_sendRawTransaction','ieum_sendSignedTransaction'].includes(item.method)){const gate=await dailyGate(requestIp(req),'rpc-send');if(!gate.allowed)return {jsonrpc:'2.0',id,error:{code:-32005,message:`오늘 이 네트워크에서 보낼 수 있는 거래 수(${gate.limit}건)를 넘었어요.`}};}
     try{return {jsonrpc:'2.0',id,result:(await rpc(voucherRpcUrl,item.method,Array.isArray(item.params)?item.params:[],15000)).result};}
     catch(error){return {jsonrpc:'2.0',id,error:{code:-32000,message:String(error.message||error).slice(0,300)}};}}));
   return send(200,Array.isArray(body)?out:out[0]);
@@ -1008,7 +1012,7 @@ async function handleRequest(req,res){
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   // 1.0.0.46은 19·28이 만든 테이블에 열을 더하므로 순서대로 적용합니다. 하나가 실패해도 다음 것을 시도합니다.
-  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
+  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
   // 토큰이 없으면 봇은 켜지지 않는다. 롱폴링이라 웹 경로를 따로 열지 않는다.
   createTelegramBot({cfg:telegramConfig(),snapshot,query}).start();

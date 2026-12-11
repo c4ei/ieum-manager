@@ -39,6 +39,6 @@ test('exclude list keeps foundation and exposed key out; page and route exist',a
   const ex=JSON.parse(await readFile(new URL('../snapshots/aah-exclude.json',import.meta.url),'utf8'));
   assert.ok(ex['0xc23104a7dbd6c6616251728018ba4106d57a154b']);
   const server=await readFile(new URL('../server.js',import.meta.url),'utf8'),html=await readFile(new URL('../public/aah-migration.html',import.meta.url),'utf8');
-  assert.match(server,/pathname==='\/aah'\?'aah-migration.html'/);assert.match(server,/'1\.0\.0\.54'\]/);
+  assert.match(server,/pathname==='\/aah'\?'aah-migration.html'/);assert.match(server,/'1\.0\.0\.54'[,\]]/);
   assert.match(html,/1 AAH = 1 IEUM/);assert.match(html,/개인키·시드를 묻는 사람은 사기/);
 });

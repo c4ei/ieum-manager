@@ -19,7 +19,7 @@ function render(data){
 
 async function check(){
   const address=$('address').value.trim();
-  if(!/^0x[0-9a-fA-F]{40}$/.test(address))return say('msg','0x로 시작하는 42자리 주소를 넣어 주세요.');
+  if(!/^0x[0-9a-fA-F]{40}$/.test(address)&&!/^ieum1[02-9ac-hj-np-z]{59}$/i.test(address))return say('msg','0x 또는 ieum1로 시작하는 지갑 주소를 넣어 주세요.');
   say('msg','확인 중…');
   try{
     const r=await fetch(`/api/learn/progress?address=${address}`);const data=await r.json();

@@ -59,7 +59,9 @@ test('이름 API가 요청 분기에 연결돼 있다', async () => {
   assert.match(src,/pathname==='\/rpc'\)return await publicRpc/);
   // 공개 RPC는 서명·계정 관련 메서드를 넘기지 않는다
   const allowed=src.match(/PUBLIC_RPC_METHODS=new Set\(\[([^\]]*)\]/)[1];
-  for(const banned of ['eth_sendTransaction','eth_sign','personal_','admin_','debug_','ieum_'])assert.ok(!allowed.includes(banned),banned);
+  for(const banned of ['eth_sendTransaction','eth_sign','personal_','admin_','debug_'])assert.ok(!allowed.includes(banned),banned);
+  // ieum_ 메서드는 웹 지갑 ieum1 서명 송금에 필요한 두 개만 연다(키를 다루는 ieum_newMnemonic 등은 막음)
+  assert.deepEqual(allowed.match(/'ieum_[A-Za-z]+'/g),["'ieum_feeQuote'","'ieum_sendSignedTransaction'"]);
   assert.ok(allowed.includes('eth_sendRawTransaction'));
 });
 
