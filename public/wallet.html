@@ -9,7 +9,7 @@
 <meta property="og:image" content="https://iem.aah.name/og-ieum.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://iem.aah.name/"},{"@type":"ListItem","position":2,"name":"웹 지갑","item":"https://iem.aah.name/wallet"}]}</script>
-<!-- seo:end --><link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/names.css?v=10024"><link rel="stylesheet" href="/wallet.css?v=10027"><link rel="stylesheet" href="/site-bar.css?v=10032"></head><body>
+<!-- seo:end --><link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/names.css?v=10024"><link rel="stylesheet" href="/wallet.css?v=10055"><link rel="stylesheet" href="/site-bar.css?v=10032"></head><body>
 <!-- site-bar:start -->
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
 <header class="site-bar"><div class="site-bar-in">
@@ -62,12 +62,20 @@
 <section id="v-main" hidden>
 <section class="card"><div class="head"><h2 id="my-name">내 지갑</h2><button id="lock" type="button" class="ghost">잠그기</button></div>
 <p class="addr"><code id="my-addr"></code> <button id="copy" type="button" class="ghost small">복사</button></p>
+<p class="muted legacy">양자내성 ieum1 주소예요. 예전 0x 주소: <code id="legacy-addr"></code></p>
 <p class="balance"><b id="balance">-</b> IEUM <button id="reload" type="button" class="ghost small">새로고침</button></p>
 <p class="links"><a href="/learn" id="to-learn">배우기 퀘스트</a><a href="/checkin">출석으로 IEUM 받기</a><a href="/names">이름 사기</a></p></section>
 
 <section id="faucet-card" class="card" hidden><h2>첫 IEUM 받기</h2>
 <p>웹 지갑으로 만든 빈 지갑에 <b id="faucet-amount"></b> IEUM을 한 번 보내 드려요. 이름을 사거나 송금을 연습해 보세요.</p>
 <button id="faucet" type="button" class="primary">받기</button><p id="faucet-msg" class="muted"></p></section>
+
+<section id="move-card" class="card" hidden><h2>옮길 잔액</h2>
+<p>체인이 양자내성 서명으로 바뀌어 예전 0x 주소에서는 다른 곳으로 보낼 수 없어요. 내 ieum1 주소로 옮기면 다시 쓸 수 있어요.</p>
+<p id="legacy-row" hidden>예전 0x 주소 <b id="legacy-amount"></b> IEUM <button id="move-legacy" type="button" class="primary small">ieum1으로 옮기기</button></p>
+<p id="alias-row" hidden>계약용 주소(이름 사용료 등) <b id="alias-amount"></b> IEUM <button id="merge-alias" type="button" class="ghost small">합치기</button></p>
+<p class="muted">수수료가 조금 빠져요. 예전 0x 주소에 있는 이름은 아래 "내 이름"에서 새 주소로 옮겨 주세요.</p>
+<p id="move-msg" class="muted"></p></section>
 
 <section class="card"><h2>이름 사기</h2>
 <div class="search"><input id="n-name" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="원하는 이름 (3~32자)"><span class="suffix">.ieum</span><select id="n-years"><option value="1">1년</option><option value="2">2년</option><option value="3">3년</option><option value="5">5년</option><option value="10">10년</option></select><button id="n-check" type="button">확인</button></div>
@@ -76,7 +84,7 @@
 <div id="n-mine"></div></section>
 
 <section class="card"><h2>보내기</h2>
-<label>받는 사람<input id="to" autocomplete="off" spellcheck="false" placeholder="0x… 주소 또는 이름.ieum"></label>
+<label>받는 사람<input id="to" autocomplete="off" spellcheck="false" placeholder="ieum1… 주소, 0x… 주소 또는 이름.ieum"></label>
 <label>금액 (IEUM)<input id="amount" type="number" min="0" step="any" placeholder="0.0"></label>
 <button id="preview" type="button">확인하기</button>
 <div id="confirm" class="confirm" hidden><p>받는 사람 <b id="c-to"></b></p><p class="muted"><code id="c-addr"></code></p><p>금액 <b id="c-amount"></b> IEUM · 수수료 약 <b id="c-fee"></b> IEUM</p><p class="muted">블록체인 송금은 되돌릴 수 없어요. 주소를 한 번 더 확인하세요.</p><div class="row gap"><button id="c-cancel" type="button" class="ghost">취소</button><button id="c-send" type="button" class="primary">보내기</button></div></div>
@@ -99,4 +107,4 @@
 <!-- site-next:start -->
 <nav class="site-next" aria-label="처음 사용자 추천 순서"><p>처음 사용자 추천 순서 2 / 10</p><div><a class="prev" href="/start.html"><small>← 이전 단계</small>시작하기</a><a class="next" href="/learn"><small>다음 단계 →</small>배우기</a></div></nav>
 <!-- site-next:end -->
-</main><script src="/vendor/ethers.umd.min.js"></script><script type="module" src="/wallet.js?v=10032"></script><script src="/site-bar.js?v=10032" defer></script></body></html>
+</main><script src="/vendor/ethers.umd.min.js"></script><script src="/vendor/ieum-pq.js?v=10055"></script><script type="module" src="/wallet.js?v=10055"></script><script src="/site-bar.js?v=10032" defer></script></body></html>

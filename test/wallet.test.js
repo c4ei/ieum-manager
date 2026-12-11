@@ -32,7 +32,7 @@ test('웹 지갑 서버 연결과 보안 규칙',async()=>{
   const src=await readFile(new URL('../server.js',import.meta.url),'utf8');
   assert.match(src,/startsWith\('\/api\/wallet\/'\)\)return await walletApi/);
   assert.match(src,/pathname==='\/wallet'\?'wallet\.html'/);
-  assert.match(src,/eth_sendRawTransaction'\)\{const gate=await dailyGate\(requestIp\(req\),'rpc-send'\)/);
+  assert.match(src,/\['eth_sendRawTransaction','ieum_sendSignedTransaction'\]\.includes\(item\.method\)\)\{const gate=await dailyGate\(requestIp\(req\),'rpc-send'\)/);
   assert.match(src,/dailyGate\(ip,'wallet-create'\)/);
   const sql=await readFile(new URL('../db/migrate-1.0.0.27.sql',import.meta.url),'utf8');
   assert.match(sql,/PRIMARY KEY \(ip,kind,day\)/);
@@ -41,8 +41,10 @@ test('웹 지갑 서버 연결과 보안 규칙',async()=>{
 test('지갑 페이지는 키를 서버로 보내지 않는다',async()=>{
   const js=await readFile(new URL('../public/wallet.js',import.meta.url),'utf8');
   const posts=[...js.matchAll(/api\('([^']+)',\{([^}]*)\}/g)].map(m=>[m[1],m[2]]);
-  assert.deepEqual(posts,[['/api/wallet/register','address,captchaToken'],['/api/wallet/faucet','address:wallet.address,captchaToken']]);
-  assert.doesNotMatch(js,/privateKey|sessionStorage/);
+  assert.deepEqual(posts,[['/api/wallet/register','address:PQ.pqAccountFromMnemonic(w.mnemonic.phrase).address,legacy:w.address,captchaToken'],['/api/wallet/register','address:pq.address,legacy:w.address'],['/api/wallet/faucet','address:pq.address,legacy:wallet.address,captchaToken']]);
+  // 0x 개인키는 브라우저 안에서 0x→ieum1 옮기기 서명에만 쓴다.
+  assert.equal(js.match(/privateKey/g).length,1);assert.match(js,/PQ\.signLegacyToPq\(wallet\.privateKey,/);
+  assert.doesNotMatch(js,/sessionStorage|secretKey/);
   const html=await readFile(new URL('../public/wallet.html',import.meta.url),'utf8');
   assert.doesNotMatch(html,/style=|<script>[^<]/);assert.match(html,/src="\/vendor\/ethers\.umd\.min\.js"/);
 });
@@ -63,4 +65,39 @@ test('첫 IEUM 지급 규칙과 nonce 공유',async()=>{
 test('격리 중인 IP의 차단 요청이 격리 만료 시각을 늘리지 않는다',async()=>{
   const s=await readFile(new URL('../server.js',import.meta.url),'utf8');
   assert.match(s,/if\(!decision\.reasons\.some\(r=>r==='quarantine'\|\|r==='manual-block'\)\)\{policy\.waf\.quarantine\[clientIp\]=/);
+});
+
+test('웹 지갑 ieum1: 브라우저 묶음과 설치형 지갑 같은 주소',async()=>{
+  const vm=await import('node:vm'),ethers=await import('ethers');
+  const ctx={TextEncoder,TextDecoder,Uint8Array,crypto:globalThis.crypto,ethers};ctx.globalThis=ctx;vm.createContext(ctx);
+  vm.runInContext(await readFile(new URL('../public/vendor/ieum-pq.js',import.meta.url),'utf8'),ctx);
+  const PQ=ctx.IeumPQ,phrase='test test test test test test test test test test test junk';
+  // ieum-wallet src/pq.ts pqAccountFromMnemonic으로 구한 값
+  const expected='ieum1q9mywptqhw8p4mwg2u3sxq22upc6ftrw9nxxwlp0rgzw3e78ve6v55eawy6';
+  assert.equal(PQ.pqAccountFromMnemonic(phrase).address,expected);
+  assert.equal(PQ.pqAccountFromMnemonic(`  ${phrase.toUpperCase()} `).address,expected);
+  const node=await import('../lib/pq-browser.js');assert.equal(node.pqAccountFromMnemonic(phrase).address,expected);
+  for(const f of ['quoteFee','isPqAddress','pqEvmAlias','signPqPayout','signPqEvm','signLegacyToPq'])assert.equal(typeof PQ[f],'function',f);
+  assert.equal(PQ.pqEvmAlias(expected),node.pqEvmAlias(expected));
+  // 묶음과 원본 서명이 같은 거래 ID를 만든다(ML-DSA 서명은 결정적이 아니므로 서명 바이트 대신 검증으로 확인)
+  const acct=PQ.pqAccountFromMnemonic(phrase),s=PQ.signPqPayout(acct,{to:'0x'+'ab'.repeat(20),value:1n,nonce:0,fee:21000n});
+  const {inspectNativePayout}=await import('../lib/pq-payout.js');assert.equal(inspectNativePayout(s.raw).expectedHash,s.expectedHash);
+  const {ml_dsa44}=await import('@noble/post-quantum/ml-dsa.js'),tx=JSON.parse(s.raw),sig=ethers.getBytes('0x'+tx.signature);
+  const {signingBytes}=await import('../lib/pq-payout.js');
+  assert.ok(ml_dsa44.verify(sig.slice(1312),signingBytes(tx),sig.slice(0,1312),{context:new TextEncoder().encode('ieum-v1')}));
+});
+
+test('웹 지갑 ieum1: 서버 허용 범위와 DB',async()=>{
+  const src=await readFile(new URL('../server.js',import.meta.url),'utf8');
+  assert.match(src,/'ieum_feeQuote','ieum_sendSignedTransaction'\]\);/);
+  const api=src.slice(src.indexOf('async function walletApi'),src.indexOf('async function publicRpc'));
+  assert.match(api,/isPayoutRecipient\(address\)/);assert.match(api,/validAddress\(legacy\)&&isPqAddress\(address\)/);
+  assert.match(src,/FROM ieum_faucet_claims WHERE address=ANY\(\$1\)',\[\[target,legacy\]/);
+  assert.match(src,/'1\.0\.0\.54','1\.0\.0\.55'\]/);
+  const learn=src.slice(src.indexOf('async function learnApi'),src.indexOf('async function namesApi'));
+  assert.match(learn,/isPayoutRecipient\(address\.toLowerCase\(\)\)/);assert.match(learn,/ownedNames\(voucherRpcUrl,contract,nameOwner\)/);
+  const sql=await readFile(new URL('../db/migrate-1.0.0.55.sql',import.meta.url),'utf8');
+  for(const t of ['ieum_web_wallets','ieum_faucet_claims'])assert.match(sql,new RegExp(`${t} ADD CONSTRAINT ${t}_address_check CHECK\\(address ~ '\\^0x\\[0-9a-f\\]\\{40\\}\\$' OR address ~ '\\^ieum1`));
+  const html=await readFile(new URL('../public/wallet.html',import.meta.url),'utf8');
+  assert.match(html,/src="\/vendor\/ethers\.umd\.min\.js"><\/script><script src="\/vendor\/ieum-pq\.js/);
 });

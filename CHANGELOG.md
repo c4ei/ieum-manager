@@ -1,5 +1,18 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.55 - 2026-12-11
+
+- 웹 지갑 `/wallet`을 양자내성 ieum1 계정으로 전환: 체인 v10부터 0x 서명의 0x→0x 송금이 거절돼 웹 지갑 보내기가 막혀 있었습니다.
+  - 복구 문구에서 ieum1(ML-DSA-44) 키를 유도합니다. 규칙이 IEUM Wallet 앱(`ieum-wallet src/pq.ts`)과 같아 같은 문구면 같은 ieum1 주소가 나옵니다.
+  - 보내기는 ieum1 서명으로 `ieum_sendSignedTransaction`을 씁니다. 받는 사람은 ieum1·0x 주소·이름.ieum 모두 됩니다. 수수료는 `ieum_feeQuote`의 바이트 요금으로 계산합니다.
+  - "옮길 잔액" 카드: 예전 0x 주소 잔액을 ieum1으로 옮기기(v10 이후에도 허용되는 0x 송금), 계약용 주소(별칭) 잔액 합치기.
+  - 이름 사기·대표 이름은 ieum1 계정의 계약 호출(PqEvm)로 하고 이름은 계약용 주소가 가집니다. 예전 0x 주소의 이름은 "새 주소로 옮기기"로 보냅니다(0x 계약 호출이 막히는 v12 전까지).
+  - 서명 라이브러리는 `public/vendor/ieum-pq.js`(`lib/pq-browser.js` 묶음, `scripts/build-pq-bundle.mjs`)로 직접 제공합니다. CDN을 쓰지 않습니다.
+- 공개 `/rpc`에 `ieum_feeQuote`·`ieum_sendSignedTransaction`을 열었습니다. 서명 거래 전송은 기존 하루 거래 한도(`IEUM_RPC_SEND_PER_IP_DAY`)를 함께 씁니다.
+- 웹 지갑 등록·첫 IEUM이 ieum1 주소를 받습니다. 예전 0x 웹 지갑과 짝인 ieum1 등록은 하루 지갑 생성 한도를 쓰지 않고, 짝인 0x가 이미 첫 IEUM을 받았으면 다시 주지 않습니다.
+- `/learn` 진행 확인이 ieum1 주소를 받습니다(이름은 계약용 주소 기준).
+- DB `migrate-1.0.0.55.sql`: `ieum_web_wallets`·`ieum_faucet_claims` 주소 검사에 ieum1 허용. 시작 시 자동 적용.
+
 ## 1.0.0.54 - 2026-12-11
 
 - AAH → IEUM 이관 청구 페이지 `/aah`를 추가했습니다(1 AAH = 1 IEUM, 스냅샷 높이 기준). AAH 0x 지갑으로 "받을 ieum1 주소"에 서명하면 청구되고, 지급 전에는 다시 서명해 주소를 바꿀 수 있습니다. 체인은 바꾸지 않습니다.

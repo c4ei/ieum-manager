@@ -7,7 +7,7 @@ label{display:block;margin:8px 0}
 label input{display:block;width:100%;box-sizing:border-box;margin-top:4px}
 .links{display:flex;gap:16px;flex-wrap:wrap}
 #v-main .row,.card .row{display:flex}
-.addr code{word-break:break-all}
+.addr code,.legacy code,.confirm code{word-break:break-all}
 .balance b{font-size:1.8em}
 .small{padding:2px 8px;font-size:.85em}
 .confirm{margin-top:12px;padding:12px;border-radius:8px;border:1px solid rgba(255,180,0,.5);background:rgba(255,180,0,.08)}
