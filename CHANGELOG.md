@@ -1,5 +1,13 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.54 - 2026-12-11
+
+- AAH → IEUM 이관 청구 페이지 `/aah`를 추가했습니다(1 AAH = 1 IEUM, 스냅샷 높이 기준). AAH 0x 지갑으로 "받을 ieum1 주소"에 서명하면 청구되고, 지급 전에는 다시 서명해 주소를 바꿀 수 있습니다. 체인은 바꾸지 않습니다.
+- API: `GET /api/aah-migration`(현황), `GET /api/aah-migration/<0x>`(받을 양·청구 상태), `GET /api/aah-migration/message`, `POST /api/aah-migration/claim`.
+- 재단 주소·키 노출 주소·계약 주소는 청구 대상에서 뺍니다(`snapshots/aah-exclude.json`). 스냅샷 파일(`snapshots/aah-snapshot.json`)이 없으면 페이지는 "준비 중"으로 보입니다.
+- `scripts/aah-snapshot-build.mjs`: `aah-survey.py` 결과로 스냅샷 파일 생성. `scripts/aah-migration-pay.mjs`: 미지급 청구를 서명 재검증 후 미리보기, `--send`로 지급 지갑에서 지급하고 거래 해시 기록.
+- DB `migrate-1.0.0.54.sql`: `aah_migration_claims` 표.
+
 ## 1.0.0.53 - 2026-12-11
 
 - 백서 위험 고지에 재단 물량 운용 원칙을 넣었습니다: 용도 제한, 1년 사용량 재단 배분의 10%(2,100,000 IEUM) 이하, 사용 시 공지·거래 해시 공개. 계약 락업(타임락)은 다음 계획에 추가했습니다.
