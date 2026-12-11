@@ -28,6 +28,7 @@ import {nextPayoutNonce} from './lib/payout-nonce.js';
 import {createPayoutWallet} from './lib/payout-wallet.js';
 import {isPayoutRecipient,normalizeRecipient} from './lib/pq-payout.js';
 import {createReleaseCache} from './lib/dev-releases.js';
+import {AAH_CHAIN_ID,checkClaim,claimMessage,deadlinePassed,loadSnapshot} from './lib/aah-migration.js';
 import {indexNowKey,injectVerification,verificationMeta} from './lib/seo-verify.js';
 import {FOUNDATION_ADDRESS,circulatingWei} from './lib/supply.js';
 const namesCache=new Map();async function cachedNames(key,load){const hit=namesCache.get(key);if(hit&&hit.at>Date.now()-15000)return hit.value;const value=await load();if(namesCache.size>2000)namesCache.clear();namesCache.set(key,{at:Date.now(),value});return value;}
@@ -364,6 +365,38 @@ async function explorerApi(req,res,url){
   if(path==='/api/explorer/nfts'){const rows=await query("SELECT * FROM tokens WHERE standard IN ('IEUM-721','IEUM-1155') ORDER BY verified DESC,name LIMIT $1 OFFSET $2",[limitOf(url),offsetOf(url)]);return json(res,200,{supported:false,reason:'IEUM Chain NFT 표준 및 이벤트 RPC 추가 후 자동 인덱싱됩니다.',items:rows.rows});}
   if(path==='/api/explorer/nodes'){const rows=await query('SELECT * FROM discovered_nodes ORDER BY online DESC,name');return json(res,200,{discoveryMode:'configured+peer-rpc-ready',items:rows.rows});}
   return json(res,404,{error:'API not found'});
+}
+
+// AAH → IEUM 이관 청구(1:1). 스냅샷 파일이 없으면 "준비 중"으로 답합니다.
+const AAH_SNAPSHOT_PATH=process.env.AAH_SNAPSHOT_PATH||join(root,'snapshots/aah-snapshot.json');
+let aahSnapshot;const aahSnap=()=>{if(aahSnapshot===undefined){try{aahSnapshot=loadSnapshot(AAH_SNAPSHOT_PATH);}catch(error){console.error(`AAH 스냅샷 읽기 실패: ${error.message}`);aahSnapshot=null;}}return aahSnapshot;};
+const claimView=r=>r&&{ieumAddress:r.ieum_address,amountWei:String(r.amount_wei),paidTx:r.paid_tx||null,paidAt:r.paid_at||null,updatedAt:r.updated_at};
+async function aahMigrationApi(req,res,url){
+  const snap=aahSnap();
+  if(req.method==='GET'&&url.pathname==='/api/aah-migration'){
+    if(!snap)return json(res,200,{ready:false,chainId:AAH_CHAIN_ID,ratio:'1:1'});
+    const c=(await query(`SELECT count(*)::int claims,coalesce(sum(amount_wei),0)::text claimed,count(paid_tx)::int paid,coalesce(sum(amount_wei) FILTER (WHERE paid_tx IS NOT NULL),0)::text paid_wei FROM aah_migration_claims WHERE snapshot_height=$1`,[snap.height])).rows[0];
+    return json(res,200,{ready:true,chainId:AAH_CHAIN_ID,ratio:'1:1',height:snap.height,blockHash:snap.blockHash,takenAt:snap.takenAt,deadline:snap.deadline||null,closed:deadlinePassed(snap),
+      eligible:{holders:snap.holders.size,totalWei:snap.total.toString()},excluded:Object.keys(snap.excluded).length,claims:{count:c.claims,totalWei:c.claimed,paid:c.paid,paidWei:c.paid_wei}});
+  }
+  const m=url.pathname.match(/^\/api\/aah-migration\/(0x[0-9a-fA-F]{40})$/);
+  if(req.method==='GET'&&m){
+    if(!snap)return json(res,200,{ready:false});
+    const a=m[1].toLowerCase(),row=(await query('SELECT * FROM aah_migration_claims WHERE aah_address=$1',[a])).rows[0];
+    return json(res,200,{ready:true,aahAddress:a,height:snap.height,amountWei:(snap.holders.get(a)||0n).toString(),excluded:snap.excluded[a]||null,claim:claimView(row)});
+  }
+  if(req.method==='GET'&&url.pathname==='/api/aah-migration/message'){
+    if(!snap)return json(res,400,{error:'스냅샷 준비 중입니다.'});
+    return json(res,200,{message:claimMessage({aahAddress:url.searchParams.get('aah')||'',ieumAddress:url.searchParams.get('ieum')||'',height:snap.height})});
+  }
+  if(req.method==='POST'&&url.pathname==='/api/aah-migration/claim'){
+    const c=checkClaim(snap,await readJson(req,4096));
+    const r=await query(`INSERT INTO aah_migration_claims(aah_address,ieum_address,amount_wei,snapshot_height,signature) VALUES($1,$2,$3,$4,$5)
+      ON CONFLICT(aah_address) DO UPDATE SET ieum_address=EXCLUDED.ieum_address,signature=EXCLUDED.signature,updated_at=now() WHERE aah_migration_claims.paid_tx IS NULL RETURNING *`,[c.aahAddress,c.ieumAddress,c.amountWei.toString(),c.height,c.signature]);
+    if(!r.rows[0])return json(res,409,{error:'이미 지급이 끝난 청구입니다.'});
+    return json(res,200,{ok:true,aahAddress:c.aahAddress,claim:claimView(r.rows[0])});
+  }
+  return json(res,404,{error:'없는 요청입니다.'});
 }
 
 async function guildApi(req,res,url){
@@ -933,6 +966,7 @@ async function handleRequest(req,res){
   if(url.pathname.startsWith('/api/admin/')){try{return await adminApi(req,res,url);}catch(error){await audit({action:'admin-error',ip:requestIp(req),error:error.message});return json(res,400,{error:error.message});}}
   if(url.pathname==='/api/session')return json(res,200,{admin:Boolean(aahAdmin(req))});
   if(url.pathname.startsWith('/api/guilds')){try{return await guildApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
+  if(url.pathname.startsWith('/api/aah-migration')){try{return await aahMigrationApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
   if(url.pathname.startsWith('/api/names/'))return await namesApi(req,res,url);
   if(url.pathname.startsWith('/api/proof/'))return await proofApi(req,res,url);
   if(url.pathname.startsWith('/api/escrow/'))return await escrowApi(req,res,url);
@@ -966,7 +1000,7 @@ async function handleRequest(req,res){
   }
   const pathname = new URL(req.url, 'http://localhost').pathname;
   const detailRoutes=new Set(['/nodes','/validators','/accounts','/transactions','/explorer']);const entityRoute=/^\/(?:tx|address|block)\/[^/]+$/;const adminRoutes=/^\/admin(?:\/dashboard|\/rpc|\/waf|\/blocked|\/audit|\/peers|\/rewards)?$/;
-  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/join'?'join.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/dev'?'dev.html':pathname==='/dev/quickstart'?'quickstart.html':pathname==='/quantum'?'quantum.html':pathname==='/en/quantum'?'en-quantum.html':pathname==='/proof'||/^\/proof\/0x[0-9a-fA-F]{64}$/.test(pathname)?'proof.html':pathname==='/escrow'||/^\/escrow\/[1-9]\d{0,9}$/.test(pathname)?'escrow.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
+  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/aah'?'aah-migration.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/join'?'join.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/dev'?'dev.html':pathname==='/dev/quickstart'?'quickstart.html':pathname==='/quantum'?'quantum.html':pathname==='/en/quantum'?'en-quantum.html':pathname==='/proof'||/^\/proof\/0x[0-9a-fA-F]{64}$/.test(pathname)?'proof.html':pathname==='/escrow'||/^\/escrow\/[1-9]\d{0,9}$/.test(pathname)?'escrow.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
   const safe=normalize(requested).replace(/^(\.\.(\/|\\|$))+/,''); const path=join(root,'public',safe);
   try{let body=await readFile(path);const contentType=mime[extname(path)]||'application/octet-stream';if(contentType.startsWith('text/html')&&/^\/trial\/[A-F0-9]{12}$/.test(pathname)){const campaign=(await query('SELECT * FROM ieum_trial_campaigns WHERE public_id=$1',[pathname.slice(-12)])).rows[0];let html=body.toString('utf8'),metadata=campaign?trialMetadata(campaign):'<meta name="robots" content="noindex,nofollow">';html=html.replace('</head>',`${metadata}</head>`);if(campaign)html=html.replace('<title>IEUM 첫 체험</title>',`<title>${escapeMeta(campaign.name)} · ${escapeMeta(formatVoucherAmount(campaign.reward_wei))} IEUM 첫 체험</title>`);body=Buffer.from(html);}if(seoMeta&&contentType.startsWith('text/html')&&!pathname.startsWith('/admin'))body=Buffer.from(injectVerification(body.toString('utf8'),seoMeta));if(contentType.startsWith('text/html')&&pathname.startsWith('/admin/')){let html=body.toString('utf8');if(!html.includes('/admin-nav.css'))html=html.replace('</head>','<link rel="stylesheet" href="/admin-nav.css?v=10014"></head>');if(!html.includes('/admin-nav.js'))html=html.replace('</body>','<script src="/admin-nav.js?v=10014"></script></body>');body=Buffer.from(html);}res.writeHead(200,{'content-type':contentType,'cache-control':'public, max-age=300'});res.end(body);}
   catch{res.writeHead(404);res.end('Not found');}
@@ -974,7 +1008,7 @@ async function handleRequest(req,res){
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   // 1.0.0.46은 19·28이 만든 테이블에 열을 더하므로 순서대로 적용합니다. 하나가 실패해도 다음 것을 시도합니다.
-  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
+  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
   // 토큰이 없으면 봇은 켜지지 않는다. 롱폴링이라 웹 경로를 따로 열지 않는다.
   createTelegramBot({cfg:telegramConfig(),snapshot,query}).start();
