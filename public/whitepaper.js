@@ -10,4 +10,6 @@ function select(language){
   localStorage.setItem(key,next);
 }
 buttons.forEach(button=>button.addEventListener('click',()=>select(button.dataset.language)));
-select(localStorage.getItem(key)||((navigator.language||'').toLowerCase().startsWith('ko')?'ko':'en'));
+// 백서는 한국어·영어판만 있어요. 사이트 언어가 한국어가 아니면 영어판을 기본으로 보여 줍니다.
+const site=(()=>{try{return localStorage.getItem('ieum-language')}catch{return null}})()||((navigator.language||'').toLowerCase().slice(0,2));
+select(localStorage.getItem(key)||(site==='ko'?'ko':'en'));

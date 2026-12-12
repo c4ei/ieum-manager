@@ -1,0 +1,5 @@
+/* 언어 선택(모든 공개 페이지 공통). 번역 사전을 받는 동안 원문 깜빡임을 줄입니다. */
+html.i18n-pending body{visibility:hidden}
+.global-language{position:fixed;right:14px;top:12px;z-index:1000}
+.global-language select{border:1px solid #334155;border-radius:9px;background:#0f172a;color:#f8fafc;padding:7px 9px;font-size:13px;box-shadow:0 4px 18px #0005;cursor:pointer}
+@media (max-width:640px){.global-language{right:10px;top:auto;bottom:12px}.global-language select{padding:6px 8px;font-size:12px}}

@@ -101,7 +101,7 @@ test('연결: 홈 버튼 3개, /dev → 빠른 시작, 빠른 시작 맨 위 →
   assert.ok(qs.indexOf('href="/quantum"')<qs.indexOf('id="source"'));
   for(const f of ['start.html','learn.html','whitepaper.html'])assert.ok((await read(f)).includes('href="/quantum"')||f==='whitepaper.html',f);
   assert.ok((await read('whitepaper.html')).includes('href="/en/quantum"'));
-  const i18n=await read('i18n.js');for(const k of ['양자 위협 자세히','ieum1 지갑 만들기','개발자 시작하기','RPC API 키 신청'])assert.ok(i18n.includes(`'${k}':`),k);
+  for(const lang of ['en','ja','zh','ru']){const dict=await read(`i18n/${lang}.js`);for(const k of ['양자 위협 자세히','ieum{n} 지갑 만들기','개발자 시작하기','RPC API 키 신청'])assert.ok(dict.includes(`${JSON.stringify(k)}:`),`${lang} ${k}`);}
 });
 
 test('빠른 시작의 명령은 README 기준 값만 쓴다',async()=>{
