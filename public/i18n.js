@@ -5,7 +5,8 @@ const key='ieum-language',codes=LANGS.map(l=>l[0]);
 const store={get:()=>{try{return localStorage.getItem(key)}catch{return null}},set:v=>{try{localStorage.setItem(key,v)}catch{}}};
 const fromQuery=new URLSearchParams(location.search).get('lang');
 if(codes.includes(fromQuery))store.set(fromQuery);
-const browser=(navigator.language||'').toLowerCase().slice(0,2);
+// 저장된 선택이 없으면 브라우저 선호 언어 목록에서 처음 맞는 언어를 고릅니다(없으면 영어).
+const browser=[...(navigator.languages||[]),navigator.language||''].map(l=>String(l).toLowerCase().slice(0,2)).find(l=>codes.includes(l));
 const language=codes.includes(fromQuery)?fromQuery:codes.includes(store.get())?store.get():codes.includes(browser)?browser:'en';
 const locale=LANGS.find(l=>l[0]===language)[2];
 window.ieumLanguage=language;window.ieumLocale=locale;
@@ -77,7 +78,7 @@ function switcher(){
 }
 function brand(){const el=document.querySelector('.brand');if(!el||el.tagName==='A')return;el.tabIndex=0;el.setAttribute('role','link');el.onclick=()=>location.href='/';el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();location.href='/'}}}
 function mount(){
-  if(!document.head.querySelector('link[href^="/i18n/i18n.css"]')){const css=document.createElement('link');css.rel='stylesheet';css.href='/i18n/i18n.css?v=10056';document.head.append(css)}
+  if(!document.head.querySelector('link[href^="/i18n/i18n.css"]')){const css=document.createElement('link');css.rel='stylesheet';css.href='/i18n/i18n.css?v=10057';document.head.append(css)}
   brand();switcher();
   if(language==='ko')return;
   // 일본어·중국어·러시아어 양자 안내는 영어판으로 보냅니다(한국어·영어판만 있음).
@@ -85,7 +86,7 @@ function mount(){
   document.documentElement.classList.add('i18n-pending');
   const done=()=>document.documentElement.classList.remove('i18n-pending');
   const timer=setTimeout(done,2500);
-  const s=document.createElement('script');s.src=`/i18n/${language}.js?v=10056`;
+  const s=document.createElement('script');s.src=`/i18n/${language}.js?v=10057`;
   s.onload=()=>{dict=window.IEUM_I18N||{};translateHead();translateTree(document.body);clearTimeout(timer);done();
     new MutationObserver(list=>{for(const m of list){if(m.type==='characterData')translateTree(m.target);else if(m.type==='attributes')translateTree(m.target);else m.addedNodes.forEach(translateTree)}if(HANGUL.test(document.title))translateHead()}).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTRS})};
   s.onerror=done;document.head.append(s);
