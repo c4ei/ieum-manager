@@ -1,10 +1,97 @@
-const key='ieum-language';
-const language=localStorage.getItem(key)||((navigator.language||'').toLowerCase().startsWith('ko')?'ko':'en');
-const en={'양자 컴퓨터 시대에도 지키는 이음 체인':'IEUM Chain, built for the quantum era','이음 체인은 양자 컴퓨터가 깰 수 있다고 알려진 타원곡선 서명 대신 NIST 표준 양자내성 암호로 거래와 노드 통신을 보호합니다.':'IEUM Chain protects transactions and node traffic with NIST-standard post-quantum cryptography instead of the elliptic-curve signatures quantum computers are expected to break.','거래 서명':'Transaction signatures','검증자 블록 서명':'Validator block signatures','노드 간 통신':'Node-to-node traffic','노드 업데이트':'Node updates','X25519 + ML-KEM-768 하이브리드':'X25519 + ML-KEM-768 hybrid','ML-DSA 이중 서명':'ML-DSA dual signature','0x(옛 서명) 계정은 ieum1 양자내성 주소로 옮기는 송금만 가능합니다. 어떤 시스템도 절대 안전을 보장할 수는 없어 남은 전환 항목도 공개합니다.':'Legacy 0x accounts can only move funds to a post-quantum ieum1 address. No system can promise absolute security, so remaining migration items are published too.','시작하기':'Get started','처음이라면':'Start here','탐색기':'Explorer','참여 · 보상':'Join & earn','개발 · 투명성':'Build & transparency','배우기':'Learn','웹 지갑':'Web wallet','출석 체크':'Check-in','.ieum 이름':'.ieum names','SNS 참여 보상':'Social rewards','IEUM 상품권':'IEUM vouchers','개발 놀이터':'Dev playground','투명성 대시보드':'Transparency','메뉴':'Menu','닫기':'Close','이음마당 길드':'IEUM Guilds','운영 관제':'Operations','상세 관제':'Detailed operations','연결 중':'Connecting','4개의 메인 노드와 공급량, 검증자, 전체 계정 흐름을 실시간으로 관측합니다.':'Monitor four main nodes, supply, validators, and account flows in real time.','IEUM이 움직이는 곳, AAH 생태계':'Where IEUM moves: the AAH ecosystem','블록에서 확인한 IEUM의 흐름을 실제 서비스 경험으로 이어보세요. AAH에서 생태계를 만나고 CEX에서 시장을 확인할 수 있습니다.':'Connect on-chain IEUM activity to real services. Explore the AAH ecosystem and check the market on CEX.','AAH 서비스 시작하기':'Open AAH','AAH CEX 둘러보기':'Explore AAH CEX','외부 사이트로 이동합니다. 거래 전 주소와 조건을 직접 확인하세요.':'You are leaving this site. Verify addresses and terms before transacting.','블록 · 트랜잭션 검색':'Search blocks and transactions','인덱서 연결 중':'Connecting to indexer','검색':'Search','블록 높이, 블록/트랜잭션 해시 또는 주소':'Block height, block/transaction hash, or address','최근 블록':'Latest blocks','최근 트랜잭션':'Latest transactions','높이':'Height','생성자':'Producer','거래':'Transactions','시각':'Time','해시':'Hash','수량':'Amount','Top 100 보유 주소':'Top 100 holders','확정 상태 잔액 기준':'Based on finalized balances','주소':'Address','잔액':'Balance','거래 수':'Transactions','상태':'Status','토큰 · NFT':'Tokens & NFTs','IEUM 표준 준비 영역':'IEUM standards readiness','IEUM-20 토큰':'IEUM-20 tokens','체인 표준 연동 상태를 확인 중입니다.':'Checking chain standard support.','IEUM-721 / 1155 NFT':'IEUM-721 / 1155 NFTs','메인 노드 상태':'Main node status','RPC · 합의 · 저장소 상태':'RPC, consensus, and storage','검증자 서명률':'Validator signing rate','최근 확정 블록':'Recent finalized blocks','관리 지갑':'Managed wallets','설정에 등록한 운영 주소':'Operations addresses in configuration','이름':'Name','전체 계정 잔액':'All account balances','잔액 인덱스':'balance index','구분':'Type','최근 온체인 흐름':'Recent on-chain activity','확정 블록 거래':'Finalized block transactions','블록':'Block','보낸 주소':'From','받는 주소':'To','거래 해시':'Transaction hash','활성 노드':'Active nodes','모든 메인 노드':'all main nodes','최신 확정 높이':'latest finalized height','연결 피어':'Connected peers','노드 합계':'across nodes','대기 거래':'Pending transactions','메모리풀 합계':'across mempools','전체 시스템 정상':'All systems operational','네트워크 식별자와 동기화 상태에 이상이 없습니다.':'Network identity and synchronization are healthy.','표본 부족':'Insufficient sample','총 발행량':'Total issued','유통량':'Circulating','잠금 잔액':'Locked balance','평균 블록 시간':'Average block time','추정 누락 슬롯':'Estimated missed slots','genesis 제외':'excluding genesis','관리 RPC를 조회할 수 없습니다.':'Management RPC is unavailable.','노드 연결을 확인하세요.':'Check the node connection.','RPC 지연':'RPC latency','피어':'Peers','메모리풀':'Mempool','조회 우선순위':'Query priority','서명 인증서 표본이 없습니다.':'No signing certificate samples.','정상':'Healthy','오류':'Error','잠금':'Locked','유통':'Circulating','최근 거래가 없습니다.':'No recent transactions.','이전':'Previous','다음':'Next','인덱싱 대기 중':'Waiting for indexing','거래 없음':'No transactions','정상 인덱싱 중':'Indexing normally','등록된 토큰 없음':'No registered tokens','등록된 NFT 없음':'No registered NFTs','조회 중…':'Searching…','트랜잭션':'Transaction','처음이어도 괜찮아요.':'New here? No problem.','세 단계면 시작됩니다.':'Get started in three steps.','지갑을 만들고 IEUM을 받은 뒤, 원하면 네트워크 노드에도 참여할 수 있습니다.':'Create a wallet, receive IEUM, and optionally run a network node.','IEUM Wallet 설치':'Install IEUM Wallet','공식 Wallet 다운로드':'Download official Wallet','Wallet 소스 보기':'View Wallet source','AAH로 IEUM 구매':'Buy IEUM with AAH','AAH에서 IEUM 구매':'Buy IEUM on AAH','Chain 노드 실행':'Run a Chain node','Chain 설치 문서':'Chain installation guide','Manager 소스 보기':'View Manager source','꼭 지켜주세요':'Security checklist','← 블록 익스플로러':'← Block explorer','자료가 늘어나도 페이지 단위로 확인합니다.':'Browse growing datasets page by page.','노드':'Node','검증자':'Validator','서명률':'Signing rate','서명':'Signed','생성':'Produced','계정 잔액 데이터가 없습니다.':'No account balance data.','아직 길드가 없습니다.':'No guilds yet.','자유 주제':'Open topic','생성하지 못했습니다.':'Could not create the guild.'};
-Object.assign(en,{'양자 위협 자세히':'Quantum threat explained','ieum1 지갑 만들기':'Create an ieum1 wallet','개발자 시작하기':'Developer quickstart','RPC API 키 신청':'Apply for an RPC API key','양자내성 안내':'Quantum-safe','비트코인 양자 위협':'Bitcoin quantum threat','개발자 빠른 시작':'Developer quickstart','쉬운 설명 (aah.name) ↗':'Plain guide (aah.name, Korean) ↗'});
-Object.assign(en,{'상세':'Details','조회':'Lookup','실패':'Failed','블록 해시':'Block hash','트랜잭션을 찾을 수 없습니다.':'Transaction not found.','주소를 찾을 수 없습니다.':'Address not found.','블록을 찾을 수 없습니다.':'Block not found.','조회 실패':'Lookup failed','거래 상세':'Transaction details','주소 상세':'Address details'});
-const patterns=[[/^총 ([\d,]+)개 · 화면 ([\d,]+)개$/,m=>`Total ${m[1]} · showing ${m[2]}`],[/^최근 ([\d,]+)개 확정 블록$/,m=>`Latest ${m[1]} finalized blocks`],[/^([\d,]+)개 토큰$/,m=>`${m[1]} tokens`],[/^([\d,]+)개 컬렉션$/,m=>`${m[1]} collections`],[/^거래 ([\d,]+)건 · 최근 블록 ([\d,]+)$/,m=>`${m[1]} transactions · latest block ${m[2]}`]];
-function translate(value){if(language!=='en')return value;const text=value.trim();if(en[text])return value.replace(text,en[text]);for(const [re,fn] of patterns){const m=text.match(re);if(m)return value.replace(text,fn(m));}return value}
-function apply(){document.documentElement.lang=language;if(language!=='en')return;const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let node;while(node=walk.nextNode()){if(node.parentElement?.closest('code'))continue;const next=translate(node.textContent||'');if(next!==node.textContent)node.textContent=next}document.querySelectorAll('[placeholder],[aria-label],[title]').forEach(el=>['placeholder','aria-label','title'].forEach(name=>{const value=el.getAttribute(name);if(value)el.setAttribute(name,translate(value))}))}
-function mount(){if(!document.body)return;const brand=document.querySelector('.brand');if(brand){brand.tabIndex=0;brand.setAttribute('role','link');brand.setAttribute('aria-label','IEUM 첫 페이지');brand.onclick=()=>location.href='/';brand.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();location.href='/'}};}const label=document.createElement('label');label.className='global-language';label.setAttribute('aria-label','Language');label.innerHTML=`<select><option value="ko">한국어</option><option value="en">English</option></select>`;label.querySelector('select').value=language;label.onchange=e=>{localStorage.setItem(key,e.target.value);location.reload()};document.body.append(label);apply();new MutationObserver(apply).observe(document.body,{childList:true,subtree:true})}
+// 다국어: 한국어 원문을 화면에서 찾아 /i18n/<언어>.js 사전으로 바꿉니다. 숫자·해시·주소는 {n} 자리로 맞춰 그대로 옮깁니다.
+(()=>{
+const LANGS=[['ko','한국어','ko-KR'],['en','English','en-US'],['ja','日本語','ja-JP'],['zh','中文','zh-CN'],['ru','Русский','ru-RU']];
+const key='ieum-language',codes=LANGS.map(l=>l[0]);
+const store={get:()=>{try{return localStorage.getItem(key)}catch{return null}},set:v=>{try{localStorage.setItem(key,v)}catch{}}};
+const fromQuery=new URLSearchParams(location.search).get('lang');
+if(codes.includes(fromQuery))store.set(fromQuery);
+const browser=(navigator.language||'').toLowerCase().slice(0,2);
+const language=codes.includes(fromQuery)?fromQuery:codes.includes(store.get())?store.get():codes.includes(browser)?browser:'en';
+const locale=LANGS.find(l=>l[0]===language)[2];
+window.ieumLanguage=language;window.ieumLocale=locale;
+document.documentElement.lang=language;
+
+// 한국어 날짜 표기를 고른 언어로 바꿉니다(ko-KR을 직접 넘기는 코드가 많아서).
+if(language!=='ko')for(const name of ['toLocaleString','toLocaleDateString','toLocaleTimeString']){const original=Date.prototype[name];Date.prototype[name]=function(locales,options){return original.call(this,locales==='ko-KR'||locales==='ko'?locale:locales,options)}}
+
+// 숫자·주소 정규화. 사전 키를 만들 때와 같은 규칙이어야 합니다.
+const NUM=/ieum1[02-9ac-hj-np-z]{20,}|(?:0x)?[0-9a-fA-F]*\d[0-9a-fA-F]*(?:[.,]\d+)*/g;
+const HANGUL=/[가-힣]/;
+let dict=null,slotList=null;
+// {s}가 든 키는 자리 안이 글자든 숫자든 맞춰 봅니다(이름·주소·오류 문구가 끼는 문장).
+function slots(){if(slotList)return slotList;slotList=Object.keys(dict).filter(k=>k.includes('{s}')).map(k=>[new RegExp('^'+k.replace(/[.*+?^$()|[\]\\]/g,'\\$&').replace(/\{s\}/g,'(.+?)').replace(/\{n\}/g,'(.+?)')+'$'),dict[k]]);return slotList}
+function translate(value){
+  if(!dict||!value||!HANGUL.test(value))return value;
+  const text=value.replace(/\s+/g,' ').trim();
+  let hit=dict[text];
+  if(hit===undefined&&/\d/.test(text)){const nums=text.match(NUM)||[];const tpl=dict[text.replace(NUM,'{n}')];if(tpl!==undefined){let i=0;hit=tpl.replace(/\{n\}/g,()=>nums[i++]??'')}}
+  if(hit===undefined){for(const [re,out] of slots()){const m=text.match(re);if(m){let i=1;hit=out.replace(/\{s\}/g,()=>translate(m[i++]??''));break}}}
+  if(hit===undefined)return value;
+  const lead=value.match(/^\s*/)[0],trail=value.match(/\s*$/)[0];
+  return lead+hit+trail;
+}
+const ATTRS=['placeholder','aria-label','title','alt'];
+const SKIP='script,style,code,pre,textarea,[data-no-i18n]';
+// 한국어 조사는 앞 단어에 붙지만 영어·러시아어는 띄어 써야 해서, 앞에 요소가 붙어 있으면 한 칸 띄웁니다.
+const SPACED=language==='en'||language==='ru';
+function translateText(node){
+  const before=node.textContent,next=translate(before);if(next===before)return;
+  node.textContent=SPACED&&node.previousSibling?.nodeType===1&&!/^\s/.test(next)&&/^[\p{L}\p{N}(«"]/u.test(next)&&!/\s$/.test(node.previousSibling.textContent||'')?' '+next:next;
+}
+// 문장 안에 링크·굵은 글씨가 끼면 조각마다 옮기면 어순이 깨져요. 문장 전체를 ⟦A⟧ 자리표가 든 키로 찾아 다시 짜 맞춥니다.
+const INLINE=/^(B|STRONG|A|EM|I|CODE|SPAN|SMALL|U|MARK|KBD)$/,MARKS='ABCDEFGHIJ';
+function translateSentence(el){
+  if(!el||el.nodeType!==1||el.closest(SKIP))return false;
+  const kids=[...el.childNodes];if(kids.some(n=>n.nodeType===1&&!INLINE.test(n.tagName)&&n.tagName!=='BR'))return false;
+  const inline=kids.filter(n=>n.nodeType===1&&INLINE.test(n.tagName));if(!inline.length||!kids.some(n=>n.nodeType===3&&HANGUL.test(n.textContent)))return false;
+  let i=0;const raw=kids.map(n=>n.nodeType===3?n.textContent:n.tagName==='BR'?' ':`⟦${MARKS[i++]}⟧`).join('').replace(/\s+/g,' ').trim();
+  const nums=raw.match(NUM)||[];const out=dict[raw.replace(NUM,'{n}')];if(out===undefined)return false;
+  let k=0;const filled=out.replace(/\{n\}/g,()=>nums[k++]??'');
+  const nodes=[];for(const part of filled.split(/(⟦[A-J]⟧)/)){if(!part)continue;const m=part.match(/^⟦([A-J])⟧$/);nodes.push(m?inline[MARKS.indexOf(m[1])]:document.createTextNode(part))}
+  el.replaceChildren(...nodes.filter(Boolean));return true;
+}
+function translateTree(root){
+  if(!dict||!root)return;
+  if(root.nodeType===1&&!root.closest?.(SKIP)){const parents=new Set();const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let t;while(t=w.nextNode())if(HANGUL.test(t.textContent)&&t.parentElement)parents.add(t.parentElement);parents.forEach(translateSentence)}
+  else if(root.nodeType===3&&root.parentElement&&translateSentence(root.parentElement))return;
+  if(root.nodeType===3){const p=root.parentElement;if(p&&!p.closest(SKIP))translateText(root);return}
+  if(root.nodeType!==1||root.closest?.(SKIP))return;
+  const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;
+  while(node=walk.nextNode()){if(node.parentElement?.closest(SKIP))continue;translateText(node)}
+  const elements=[root,...root.querySelectorAll('*')];
+  for(const el of elements){for(const name of ATTRS){const v=el.getAttribute?.(name);if(v&&HANGUL.test(v)){const next=translate(v);if(next!==v)el.setAttribute(name,next)}}
+    if(el.tagName==='INPUT'&&/^(button|submit)$/i.test(el.type)&&HANGUL.test(el.value))el.value=translate(el.value)}
+}
+function translateHead(){
+  if(HANGUL.test(document.title)){const next=translate(document.title);if(next!==document.title)document.title=next}
+  document.querySelectorAll('meta[name="description"],meta[property="og:title"],meta[property="og:description"]').forEach(m=>{const v=m.getAttribute('content'),next=v&&translate(v);if(next&&next!==v)m.setAttribute('content',next)});
+}
+function switcher(){
+  if(document.querySelector('.global-language'))return;
+  const label=document.createElement('label');label.className='global-language';label.setAttribute('aria-label','Language');
+  const select=document.createElement('select');select.setAttribute('data-no-i18n','');
+  for(const [code,name] of LANGS){const option=document.createElement('option');option.value=code;option.textContent=name;select.append(option)}
+  select.value=language;
+  select.onchange=()=>{store.set(select.value);try{localStorage.removeItem('ieum-whitepaper-language')}catch{}const url=new URL(location.href);if(url.pathname==='/en/quantum'&&select.value==='ko')url.pathname='/quantum';if(url.searchParams.has('lang'))url.searchParams.set('lang',select.value);location.href=url.toString()};
+  label.append(select);document.body.append(label);
+}
+function brand(){const el=document.querySelector('.brand');if(!el||el.tagName==='A')return;el.tabIndex=0;el.setAttribute('role','link');el.onclick=()=>location.href='/';el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();location.href='/'}}}
+function mount(){
+  if(!document.head.querySelector('link[href^="/i18n/i18n.css"]')){const css=document.createElement('link');css.rel='stylesheet';css.href='/i18n/i18n.css?v=10056';document.head.append(css)}
+  brand();switcher();
+  if(language==='ko')return;
+  // 일본어·중국어·러시아어 양자 안내는 영어판으로 보냅니다(한국어·영어판만 있음).
+  if(location.pathname==='/quantum'){location.replace('/en/quantum');return}
+  document.documentElement.classList.add('i18n-pending');
+  const done=()=>document.documentElement.classList.remove('i18n-pending');
+  const timer=setTimeout(done,2500);
+  const s=document.createElement('script');s.src=`/i18n/${language}.js?v=10056`;
+  s.onload=()=>{dict=window.IEUM_I18N||{};translateHead();translateTree(document.body);clearTimeout(timer);done();
+    new MutationObserver(list=>{for(const m of list){if(m.type==='characterData')translateTree(m.target);else if(m.type==='attributes')translateTree(m.target);else m.addedNodes.forEach(translateTree)}if(HANGUL.test(document.title))translateHead()}).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTRS})};
+  s.onerror=done;document.head.append(s);
+}
+window.ieumT=value=>translate(String(value??''));
+// 확인·알림 창 문구도 바꿉니다.
+if(language!=='ko')for(const name of ['alert','confirm','prompt']){const original=window[name];if(typeof original==='function')window[name]=function(message,...rest){return original.call(window,translate(String(message??'')),...rest)}}
 document.readyState==='loading'?document.addEventListener('DOMContentLoaded',mount):mount();
+})();

@@ -10,7 +10,8 @@ function rows(body,list){body.replaceChildren();for(const r of list){const tr=el
 function addrLink(a){const l=el('a','',short(a));l.href=`/address/${a}`;l.title=a;return l;}
 
 function render(d){
-  $('stamp').textContent=`${new Date(d.generatedAt).toLocaleString('ko-KR')} 기준 · 1분마다 갱신`;
+  // 날짜와 문구를 나눠 두면 다국어 사전이 문구만 바꿀 수 있어요.
+  const stamp=document.createElement('span');stamp.textContent='기준 · 1분마다 갱신';$('stamp').replaceChildren(new Date(d.generatedAt).toLocaleString('ko-KR'),' ',stamp);
   const st=$('stage');st.textContent=d.stage;st.className=`pill s-${d.stage}`;
   const pct=d.coveragePct;$('coverage-bar').style.width=`${Math.min(100,pct??0)}%`;
   $('coverage-text').textContent=pct==null?'아직 보상 지급 기록이 없어요.':`쓰임에서 들어온 돈 ${nice(d.incomeTotal)} IEUM은 보상으로 나간 돈 ${nice(d.paidTotal)} IEUM의 ${pct}%예요.${d.stage==='초기'?` 보상 지급이 ${nice(d.minSample)} IEUM을 넘을 때까지는 비율이 크게 흔들려서 단계를 매기지 않아요.`:''}`;
