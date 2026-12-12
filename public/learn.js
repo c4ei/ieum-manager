@@ -4,7 +4,7 @@ const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className
 const store={get(){try{return localStorage.getItem('ieum.learn.address')||'';}catch{return '';}},set(v){try{localStorage.setItem('ieum.learn.address',v);}catch{}}};
 
 function render(data){
-  say('level',`${data.level} · ${data.completed}/${data.total}`);
+  $('level').replaceChildren(el('span','',data.level),` · ${data.completed}/${data.total}`); // 레벨 이름만 따로 두면 번역 사전이 바꿀 수 있어요.
   $('bar').style.width=`${Math.round(data.completed/data.total*100)}%`;
   say('summary',data.next?`다음 퀘스트: ${data.next.title}`:'모든 퀘스트를 끝냈어요. 이제 직접 만들어 볼 차례예요.');
   const box=$('quests');box.replaceChildren();let stage='';
