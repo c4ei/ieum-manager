@@ -1,0 +1,47 @@
+<!doctype html><html lang="ko"><head><meta name="robots" content="noindex,nofollow"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- seo:start -->
+<title>IEUM 파일 공증 증명서</title>
+<meta name="description" content="이음체인에 기록된 파일 공증 증명서. 공증 시각·파일 지문·거래 해시와 검증 경로로 누구나 다시 확인할 수 있어요.">
+<link rel="canonical" href="https://iem.aah.name/proof/cert">
+<meta name="theme-color" content="#06131d">
+<meta property="og:type" content="website"><meta property="og:site_name" content="IEUM 이음 체인"><meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="IEUM 파일 공증 증명서"><meta property="og:description" content="이음체인에 기록된 파일 공증 증명서. 공증 시각·파일 지문·거래 해시와 검증 경로로 누구나 다시 확인할 수 있어요."><meta property="og:url" content="https://iem.aah.name/proof/cert">
+<meta property="og:image" content="https://iem.aah.name/og-ieum.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://iem.aah.name/"},{"@type":"ListItem","position":2,"name":"증명서","item":"https://iem.aah.name/proof/cert"}]}</script>
+<!-- seo:end -->
+<link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10019"><link rel="stylesheet" href="/names.css?v=10024"><link rel="stylesheet" href="/proof.css?v=10034"><link rel="stylesheet" href="/site-bar.css?v=10032"><link rel="stylesheet" href="/proof-api.css?v=10058"></head><body>
+<!-- site-bar:start -->
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<header class="site-bar"><div class="site-bar-in">
+<a class="site-logo" href="/" aria-label="IEUM 홈"><i>∞</i><b>IEUM</b></a>
+<a class="site-back" href="/" data-back>← 이전</a>
+<nav class="crumbs" aria-label="현재 위치"><ol><li><a href="/">홈</a></li><li><span>이음 서비스</span></li><li><a href="/proof">파일 공증</a></li><li><a href="/proof/cert" aria-current="page">증명서</a></li></ol></nav>
+
+<details class="site-menu"><summary>전체 메뉴</summary><div class="site-menu-panel"><div class="site-menu-group"><p>처음이라면</p><a href="/start.html">시작하기</a><a href="/wallet">웹 지갑</a><a href="/aah">AAH → 이음 이관</a><a href="/learn">배우기</a></div><div class="site-menu-group"><p>양자내성 안내</p><a href="/quantum">비트코인 양자 위협</a><a href="/en/quantum">Quantum threat (English)</a><a href="/dev/quickstart">개발자 빠른 시작</a><a href="https://aah.name/ieum/quantum-safe" rel="noopener" target="_blank">쉬운 설명 (aah.name) ↗</a></div><div class="site-menu-group"><p>탐색기</p><a href="/">Overview</a><a href="/explorer">Explorer</a><a href="/transactions">Transactions</a><a href="/accounts">Accounts</a><a href="/#assets">Tokens · NFT</a><a href="/nodes">Nodes</a><a href="/validators">Validators</a></div><div class="site-menu-group"><p>참여 · 보상</p><a href="/checkin">출석 체크</a><a href="/names">.ieum 이름</a><a href="/guilds.html">이음마당 길드</a><a href="/rewards.html">SNS 참여 보상</a><a href="/vouchers.html">IEUM 상품권</a><a href="/join">함께 만들기</a></div><div class="site-menu-group"><p>이음 서비스</p><a href="/proof">파일 공증</a><a href="/proof/api">공증 API</a><a href="/escrow">안전거래</a></div><div class="site-menu-group"><p>개발 · 투명성</p><a href="/transparency">투명성 대시보드</a><a href="/dev">개발 놀이터</a><a href="/whitepaper.html">백서 · Whitepaper</a></div></div></details>
+</div></header>
+<!-- site-bar:end -->
+<main id="main" class="claim cert-page">
+<article class="certificate card" id="certificate" hidden>
+<header class="cert-head"><div><p class="muted">IEUM PROOF CERTIFICATE</p><h1>파일 공증 증명서</h1></div><img id="cert-qr" class="cert-qr" alt="증명서 QR" width="120" height="120"></header>
+<p class="cert-state"><span id="state" class="badge"></span></p>
+<dl class="cert-grid">
+<dt>파일 지문 (SHA-256)</dt><dd><code id="c-hash"></code></dd>
+<dt>공증 시각</dt><dd id="c-time">-</dd>
+<dt>공증 계정</dt><dd id="c-account">-</dd>
+<dt>공증한 지갑</dt><dd id="c-attester">-</dd>
+<dt>증명 번호</dt><dd><code id="c-uid"></code></dd>
+<dt>거래 해시</dt><dd><a id="c-tx" href="#"></a></dd>
+<dt>블록 높이</dt><dd id="c-block">-</dd>
+<dt>묶음</dt><dd id="c-batch">-</dd>
+<dt>공증 계약</dt><dd><code id="c-contract"></code></dd>
+</dl>
+<details class="cert-path"><summary>검증 경로 (머클 증명)</summary><p class="muted">지문에서 시작해 아래 값과 차례로 두 값을 정렬해 붙이고 keccak256을 하면 루트가 나와요. 루트가 공증 계약의 증명 번호 기록과 같으면 이 파일이 그 시각에 있었다는 뜻이에요.</p><p>루트 <code id="c-root"></code></p><ol id="c-path"></ol></details>
+<p class="muted cert-foot">이음체인(IEUM Chain, chainId 21004)은 NIST 표준 양자내성 서명(ML-DSA)을 쓰는 공개 블록체인이에요. 이 증명서는 위 정보만으로 누구나 체인에서 다시 확인할 수 있어요.</p>
+<div class="row gap no-print"><button id="print" type="button" class="primary">PDF로 저장</button><button id="copy" type="button" class="ghost">링크 복사</button></div>
+<div class="drop small no-print" id="verify-drop"><input id="verify-file" type="file" hidden><p><b>파일로 확인하기</b> · 받은 파일을 여기에 끌어다 놓으세요. 파일은 이 브라우저 밖으로 나가지 않아요.</p><p><button type="button" class="link" id="verify-pick">파일 고르기</button></p></div>
+<p id="verify-msg" class="muted no-print"></p>
+</article>
+<p id="msg" class="muted">증명서를 불러오는 중…</p>
+</main>
+<script src="/vendor/ethers.umd.min.js"></script><script type="module" src="/proof-cert.js?v=10058"></script><script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10058"></script></body></html>

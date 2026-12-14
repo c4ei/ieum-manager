@@ -93,7 +93,7 @@ test('웹 지갑 ieum1: 서버 허용 범위와 DB',async()=>{
   const api=src.slice(src.indexOf('async function walletApi'),src.indexOf('async function publicRpc'));
   assert.match(api,/isPayoutRecipient\(address\)/);assert.match(api,/validAddress\(legacy\)&&isPqAddress\(address\)/);
   assert.match(src,/FROM ieum_faucet_claims WHERE address=ANY\(\$1\)',\[\[target,legacy\]/);
-  assert.match(src,/'1\.0\.0\.54','1\.0\.0\.55'\]/);
+  assert.match(src,/'1\.0\.0\.54','1\.0\.0\.55'[,\]]/);
   const learn=src.slice(src.indexOf('async function learnApi'),src.indexOf('async function namesApi'));
   assert.match(learn,/isPayoutRecipient\(address\.toLowerCase\(\)\)/);assert.match(learn,/ownedNames\(voucherRpcUrl,contract,nameOwner\)/);
   const sql=await readFile(new URL('../db/migrate-1.0.0.55.sql',import.meta.url),'utf8');

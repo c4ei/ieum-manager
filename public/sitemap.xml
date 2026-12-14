@@ -21,6 +21,7 @@
   <url><loc>https://iem.aah.name/vouchers.html</loc><lastmod>2026-12-08</lastmod><priority>0.6</priority></url>
   <url><loc>https://iem.aah.name/join</loc><lastmod>2026-12-08</lastmod><priority>0.8</priority></url>
   <url><loc>https://iem.aah.name/proof</loc><lastmod>2026-12-08</lastmod><priority>0.8</priority></url>
+  <url><loc>https://iem.aah.name/proof/api</loc><lastmod>2026-12-08</lastmod><priority>0.7</priority></url>
   <url><loc>https://iem.aah.name/escrow</loc><lastmod>2026-12-08</lastmod><priority>0.8</priority></url>
   <url><loc>https://iem.aah.name/transparency</loc><lastmod>2026-12-08</lastmod><priority>0.8</priority></url>
   <url><loc>https://iem.aah.name/dev</loc><lastmod>2026-12-08</lastmod><priority>0.8</priority></url>
