@@ -1,4 +1,4 @@
-// 공증 API·요금제(1.0.0.58): 요금제 표, 내 계정(AAH 로그인)·API 키, 웹에서 여러 파일 한 번에 공증.
+// 공증 API·요금제(1.0.0.58, USDT 결제 1.0.0.59): 요금제 표, 내 계정(AAH 로그인)·API 키, 웹에서 여러 파일 한 번에 공증.
 const $=id=>document.getElementById(id),say=(id,t)=>{$(id).textContent=t;};
 const num=n=>Number(n).toLocaleString('ko-KR');
 const when=iso=>iso?new Date(iso).toLocaleString('ko-KR'):'-';
@@ -21,7 +21,7 @@ async function account(){
   catch(e){if(e.status===401){$('login').hidden=false;$('account').hidden=true;$('batch-card').hidden=true;$('login-link').href=`https://aah.name/auth/login?returnUrl=${encodeURIComponent(location.href)}`;return;}throw e;}
   $('login').hidden=true;$('account').hidden=false;$('batch-card').hidden=false;
   const u=state.usage,plan=state.account.plan;
-  say('plan',{free:'무료',starter:'스타터',business:'비즈니스',enterprise:'엔터프라이즈'}[plan]||plan);
+  $('plan').replaceChildren(planName(plan),...(state.account.planUntil&&plan!=='free'?[' · ','기한',' '+new Date(state.account.planUntil).toLocaleDateString('ko-KR')]:[]));
   say('used',`${num(u.used)} / ${num(u.quota)}`);say('remaining',num(u.remaining));
   $('usage-bar').style.width=`${u.quota?Math.min(100,u.used/u.quota*100):100}%`;
   if(document.activeElement!==$('display-name'))$('display-name').value=state.account.displayName||'';
@@ -30,8 +30,41 @@ async function account(){
     el('button',{type:'button',className:'ghost small',textContent:'지우기',onclick:()=>revoke(k.id)}))):[el('li',{className:'muted'},'아직 만든 API 키가 없어요.')]));
   $('recent').replaceChildren(...(state.batches.length?state.batches.map(b=>el('li',{},el('b',{},`${num(b.item_count)}개`),' ',
     el('span',{className:'muted'},when(b.created_at)+' · ',statusName(b.status)),' ',b.tx_hash?el('a',{href:`/tx/${b.tx_hash}`},'거래 보기'):null)):[el('li',{className:'muted'},'아직 공증한 파일이 없어요.')]));
+  renderPay();
   plans().catch(()=>{});
 }
+const planName=p=>({free:'무료',starter:'스타터',business:'비즈니스',enterprise:'엔터프라이즈'}[p]||p);
+const NET={polygon:'Polygon (USDT)',tron:'Tron (USDT TRC-20)'};
+const orderStatus=s=>({pending:'입금 기다리는 중',paid:'결제 완료',expired:'기한 지남',cancelled:'취소됨'}[s]||s);
+
+// ---------- USDT 결제 ----------
+let payTimer=null;
+function renderPay(){
+  const nets=state.payments||[];$('pay-off').hidden=nets.length>0;$('pay-form').hidden=!nets.length;
+  const sel=$('pay-network');if(sel.options.length!==nets.length)sel.replaceChildren(...nets.map(n=>el('option',{value:n},NET[n]||n)));
+  const open=(state.orders||[]).find(o=>o.status==='pending');showOrder(open||null);
+  $('orders').replaceChildren(...(state.orders||[]).filter(o=>o!==open&&o.status!=='cancelled').slice(0,5).map(o=>el('li',{},el('b',{},planName(o.plan)),' ',
+    el('span',{className:'muted'},`${o.months}개월`,` · ${o.amount} USDT · `,orderStatus(o.status),' · '+when(o.createdAt)),' ',
+    o.txUrl?el('a',{href:o.txUrl,target:'_blank',rel:'noopener'},'거래 보기'):null)));
+}
+function showOrder(o){
+  clearTimeout(payTimer);$('pay-order').hidden=!o;if(!o)return;
+  say('po-network',NET[o.network]||o.network);say('po-to',o.payTo);say('po-amount',o.amount);say('po-token',o.token);
+  $('po-status').replaceChildren(orderStatus(o.status));say('po-expires',when(o.expiresAt));
+  $('po-cancel').hidden=o.status!=='pending';
+  if(o.status==='pending')payTimer=setTimeout(async()=>{try{const d=await api(`/api/proof/account/orders/${o.id}`);if(d.order.status==='pending')showOrder(d.order);else{say('pay-msg',d.order.status==='paid'?'결제를 확인했어요. 요금제가 켜졌어요.':orderStatus(d.order.status));await account();}}catch{showOrder(o);}},15000);
+}
+$('pay-go').onclick=async()=>{
+  $('pay-go').disabled=true;say('pay-msg','');
+  try{const d=await api('/api/proof/account/orders',{method:'POST',body:JSON.stringify({plan:$('pay-plan').value,months:Number($('pay-months').value),network:$('pay-network').value})});
+    state.orders=[d.order,...(state.orders||[]).filter(o=>o.status!=='pending')];renderPay();$('pay-order').scrollIntoView({behavior:'smooth',block:'center'});}
+  catch(e){say('pay-msg',e.message);}finally{$('pay-go').disabled=false;}
+};
+$('po-cancel').onclick=async()=>{const o=(state.orders||[]).find(x=>x.status==='pending');if(!o)return;try{await api(`/api/proof/account/orders/${o.id}/cancel`,{method:'POST',body:'{}'});await account();}catch(e){say('pay-msg',e.message);}};
+const copy=(id,msg)=>navigator.clipboard?.writeText($(id).textContent).then(()=>say('pay-msg',msg),()=>say('pay-msg','복사하지 못했어요. 직접 선택해 주세요.'));
+$('po-copy-to').onclick=()=>copy('po-to','주소를 복사했어요.');
+$('po-copy-amount').onclick=()=>copy('po-amount','금액을 복사했어요.');
+
 const statusName=s=>({pending:'처리 중',sent:'블록 대기',confirmed:'완료',failed:'실패'}[s]||s);
 
 async function revoke(id){

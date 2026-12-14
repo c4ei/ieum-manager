@@ -1,5 +1,17 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.59 - 2026-12-14
+
+- 공증 API USDT 결제(Polygon·Tron): `/proof/api` 내 계정에서 요금제(스타터·비즈니스)·기간(1·3·6·12개월)·네트워크를 고르면 결제 주문을 만듭니다.
+  - 서버는 받는 주소만 압니다(`IEUM_PAY_POLYGON_ADDRESS`, `IEUM_PAY_TRON_ADDRESS`). 키는 없습니다. 주소를 비우면 그 네트워크 결제는 꺼집니다.
+  - 주문마다 끝자리(0.0001~0.0999 USDT)가 다른 금액을 정하고, 기다리는 주문끼리는 같은 네트워크에서 금액이 겹치지 않습니다. 주문은 60분 동안 유효하고, 늦게 온 입금도 24시간 안이면 받아 줍니다.
+  - 30초마다 Polygon은 USDT Transfer 로그(확정 30블록 후, 기본 RPC publicnode), Tron은 TronGrid의 확정된 TRC-20 입금을 읽습니다. 받은 송금은 모두 장부(`ieum_proof_payments`)에 남고, 금액이 맞는 주문이 없으면 "금액이 맞는 주문 없음"으로 표시해 관리자가 처리합니다.
+  - 결제가 확인되면 요금제·한도·기한이 바로 바뀝니다. 같은 요금제는 남은 기한 뒤에 30일×개월을 붙이고, 다른 요금제는 지금부터 셉니다.
+  - 관리자 `GET /api/admin/proof/payments`: 네트워크별 마지막 확인 상태, 주문·입금 목록.
+- 내 계정 요금제 옆에 기한을 보여 줍니다.
+- 이름·키 입력칸이 좁던 모바일 배치를 고쳤습니다.
+- DB `migrate-1.0.0.59.sql`: `ieum_proof_orders`·`ieum_proof_payments`·`ieum_proof_pay_state`. 시작 시 자동 적용.
+
 ## 1.0.0.58 - 2026-12-14
 
 - 파일 공증 API·요금제 `/proof/api`: 파일은 보내지 않고 SHA-256 지문만 받아 서비스 지갑(ieum1, ML-DSA)이 IeumAttest에 대신 기록합니다.

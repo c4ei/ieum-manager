@@ -33,3 +33,10 @@ pre{overflow:auto;background:rgba(0,0,0,.3);padding:12px;border-radius:10px;font
   a{color:#000!important;text-decoration:none}
   .cert-path{display:block}.cert-path[open] summary,.cert-path summary{list-style:none}
 }
+.pay-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:10px}
+.pay-grid select{width:100%}
+.pay-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:10px 0}
+.pay-dl dt{color:var(--muted,#9ab)}.pay-dl dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.pay-dl code{word-break:break-all}
+#account .row input{flex:1 1 auto;min-width:8em}
+#account .row button{flex:0 0 auto}
