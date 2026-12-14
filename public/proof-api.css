@@ -1,0 +1,35 @@
+/* 공증 API·증명서 (1.0.0.58) */
+.points{padding-left:1.2em;line-height:1.7}
+.plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.plan{border:1px solid rgba(127,180,220,.3);border-radius:12px;padding:14px}
+.plan h3{margin:0 0 6px}
+.plan .price{font-size:1.4em;font-weight:800}
+.plan.current{border-color:#6be0a0;box-shadow:0 0 0 1px #6be0a0 inset}
+.progress{height:8px;border-radius:99px;background:rgba(127,127,127,.25);overflow:hidden;margin:8px 0 14px}
+.progress i{display:block;height:100%;width:0;background:#5ab0ff}
+.field{display:block;margin:10px 0}
+.field input,#key-name{min-width:0;flex:1}
+.check{display:flex;gap:8px;align-items:center;margin:10px 0}
+.batch-list{max-height:260px;overflow:auto;padding-left:1.4em;font-size:.9em}
+.batch-list li{margin:4px 0;word-break:break-all}
+.batch-list code{font-size:.85em}
+pre{overflow:auto;background:rgba(0,0,0,.3);padding:12px;border-radius:10px;font-size:.85em}
+#new-key-value{word-break:break-all}
+.cert-head{display:flex;justify-content:space-between;gap:14px;align-items:flex-start}
+.cert-head h1{margin:.2em 0}
+.cert-qr{background:#fff;border-radius:8px;padding:4px;flex:none}
+.cert-grid{display:grid;grid-template-columns:160px 1fr;gap:8px 14px;margin:16px 0}
+.cert-grid dt{color:#9fb3c8}
+.cert-grid dd{margin:0;word-break:break-all}
+.cert-grid code,.cert-path code{font-size:.85em}
+.cert-path ol{font-size:.8em;word-break:break-all}
+.cert-foot{font-size:.85em}
+@media (max-width:560px){.cert-grid{grid-template-columns:1fr}.cert-grid dt{margin-top:6px}.cert-head{flex-direction:column}}
+@media print{
+  body{background:#fff!important;color:#000!important}
+  .site-bar,.skip-link,.no-print,.global-language,#msg{display:none!important}
+  .certificate{border:2px solid #000!important;background:#fff!important;color:#000!important;box-shadow:none!important}
+  .cert-grid dt,.muted{color:#333!important}
+  a{color:#000!important;text-decoration:none}
+  .cert-path{display:block}.cert-path[open] summary,.cert-path summary{list-style:none}
+}

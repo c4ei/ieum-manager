@@ -26,7 +26,9 @@ import {buildTransparency} from './lib/transparency.js';
 import {consumeDaily,dailyLimits,quarantineEntry} from './lib/ip-limits.js';
 import {nextPayoutNonce} from './lib/payout-nonce.js';
 import {createPayoutWallet} from './lib/payout-wallet.js';
-import {isPayoutRecipient,isPqAddress,normalizeRecipient,pqEvmAlias} from './lib/pq-payout.js';
+import {isPayoutRecipient,isPqAddress,normalizeRecipient,pqAccountFromSeed,pqEvmAlias,signPqEvm} from './lib/pq-payout.js';
+import {pqEvmGas,rpcCaller} from './lib/admin-chain.js';
+import {MAX_KEYS,PLANS,accountByKey,batchView,confirmBatch,ensureAccount,newApiKey,normalizeHashes,readApiKey,recordsByHash,refundBatch,reserveBatch,submitBatch,usageOf} from './lib/proof-service.js';
 import {createReleaseCache} from './lib/dev-releases.js';
 import {AAH_CHAIN_ID,checkClaim,claimMessage,deadlinePassed,loadSnapshot} from './lib/aah-migration.js';
 import {indexNowKey,injectVerification,verificationMeta} from './lib/seo-verify.js';
@@ -164,6 +166,18 @@ async function syncIncidentRequests(){
 async function adminApi(req,res,url){
   const ip=requestIp(req);if(!adminAuthorized(req)){await audit({action:'auth-failed',ip});return json(res,401,{error:'관리자 인증이 필요합니다.'});}
   if(!sameOrigin(req))return json(res,403,{error:'허용되지 않은 Origin입니다.'});
+  if(url.pathname.startsWith('/api/admin/proof/accounts')){
+    // 공증 API 계정 관리: 요금제·한도·기한 바꾸기(USDT 결제 자동화 전까지 수동).
+    if(req.method==='GET')return json(res,200,{items:(await query(`SELECT a.id,a.owner,a.display_name,a.plan,a.monthly_quota,a.plan_until,a.disabled,a.created_at,coalesce(u.used,0) AS used
+      FROM ieum_proof_accounts a LEFT JOIN ieum_proof_usage u ON u.account_id=a.id AND u.month=$1 ORDER BY a.created_at DESC LIMIT 200`,[new Date(Date.now()+9*3600_000).toISOString().slice(0,7)])).rows,plans:PLANS});
+    const m=url.pathname.match(/^\/api\/admin\/proof\/accounts\/([0-9a-f-]{36})$/i);
+    if(req.method==='POST'&&m){const input=await readJson(req),plan=PLANS.find(p=>p.id===input.plan);if(!plan)return json(res,400,{error:'요금제 값이 올바르지 않습니다.'});
+      const quota=Number(input.monthlyQuota??plan.monthlyQuota);if(!Number.isInteger(quota)||quota<0||quota>10_000_000)return json(res,400,{error:'월 한도는 0 이상의 정수여야 합니다.'});
+      const until=input.planUntil?new Date(input.planUntil):null;if(until&&Number.isNaN(until.getTime()))return json(res,400,{error:'기한 날짜가 올바르지 않습니다.'});
+      await query('UPDATE ieum_proof_accounts SET plan=$2,monthly_quota=$3,plan_until=$4,disabled=$5,updated_at=now() WHERE id=$1',[m[1],plan.id,quota,until,Boolean(input.disabled)]);
+      await audit({action:'proof-plan-changed',ip,accountId:m[1],plan:plan.id,quota});return json(res,200,{ok:true});}
+    return json(res,404,{error:'not found'});
+  }
   if(req.method==='GET'&&url.pathname==='/api/admin/session'){const user=aahAdmin(req);return json(res,200,{authenticated:true,source:user?'aah-jwt':'emergency-token',user:user?{email:user.email,username:user.username}:null});}
   if(req.method==='GET'&&url.pathname==='/api/admin/status'){const policy=await loadPolicy(),jwtAdmin=aahAdmin(req);return json(res,200,{auth:jwtAdmin?{type:'aah-jwt',label:'AAH 관리자 JWT 인증됨',user:{email:jwtAdmin.email,username:jwtAdmin.username}}:{type:'emergency-token',label:'비상 관리자 토큰 인증'},policy,nodes:applyPolicy(config.nodes,policy),security:{activeAuthBlocks:[...attempts.values()].filter(entry=>entry.blockedUntil>Date.now()).length,trackedRateBuckets:requestBuckets.size},capabilities:{managerRpcPolicy:true,alertRefresh:true,wafAudit:true,chainDiagnostics:true,limitedRecovery:Boolean(recoveryControlDir&&recoveryControlToken),p2pPeerBan:false,validatorPowerChange:false},notice:'우선순위는 Manager 조회 소스 선택에만 적용되며 채굴·합의 투표권을 변경하지 않습니다.'});}
   if(req.method==='GET'&&url.pathname==='/api/admin/trial-audience'){
@@ -595,6 +609,86 @@ async function proofApi(req,res,url){
   }catch(error){return json(res,error.message?.includes('올바르지')?400:502,{error:error.message?.includes('올바르지')?error.message:'증명 기록 조회에 실패했습니다.'});}
 }
 
+// 공증 API(1.0.0.58). 고객은 API 키(또는 AAH 로그인)로 해시만 보내고, 공증 지갑(IEUM_PROOF_PQ_SEED)이 대신 서명합니다.
+const proofWallet=(()=>{try{return process.env.IEUM_PROOF_PQ_SEED?pqAccountFromSeed(process.env.IEUM_PROOF_PQ_SEED):null;}catch{return null;}})();
+const proofReady=()=>Boolean(proofWallet&&attestContract()&&voucherRpcUrl);
+const proofCall=()=>rpcCaller(voucherRpcUrl);
+const proofKeyHits=new Map();
+function proofKeyAllowed(id,limit=60){const now=Date.now(),list=(proofKeyHits.get(id)||[]).filter(t=>now-t<60_000);if(list.length>=limit){proofKeyHits.set(id,list);return false;}list.push(now);proofKeyHits.set(id,list);return true;}
+async function notarizeFor(account,body){
+  if(!proofReady())throw Object.assign(new Error('공증 API가 아직 준비되지 않았습니다.'),{status:503});
+  if(account.disabled)throw Object.assign(new Error('사용이 중지된 계정입니다.'),{status:403});
+  const items=normalizeHashes(body?.hashes);
+  const client=await pool.connect();let batch;
+  try{batch=await reserveBatch(client,account,items);}finally{client.release();}
+  try{await submitBatch({pool,call:proofCall(),wallet:proofWallet,contract:attestContract(),batchId:batch.id,pqEvmGas,signPqEvm,pqEvmAlias});}
+  catch(error){throw Object.assign(new Error(`체인에 보내지 못했습니다: ${String(error.message).slice(0,160)}`),{status:502});}
+  // 블록이 바로 만들어지므로 잠깐 기다려 확정까지 알려 줍니다. 늦으면 sent로 돌려주고 GET으로 다시 확인합니다.
+  for(let i=0;i<10;i++){const row=(await query('SELECT * FROM ieum_proof_batches WHERE id=$1',[batch.id])).rows[0];if((await confirmBatch({query,call:proofCall(),contract:attestContract(),batch:row}))!=='sent')break;await new Promise(r=>setTimeout(r,1000));}
+  return batchView(query,batch.id,account.id);
+}
+async function proofV1Api(req,res,url){
+  const [kind,arg='']=url.pathname.slice('/api/proof/v1/'.length).split('/');
+  try{
+    if(kind==='plans'&&req.method==='GET')return json(res,200,{plans:PLANS,currency:'USDT',networks:['polygon','tron'],ready:proofReady(),wallet:proofWallet?.address||null,attester:proofWallet?pqEvmAlias(proofWallet.address):null});
+    if(kind==='verify'&&req.method==='GET'){if(!HASH_PATTERN.test(arg))return json(res,400,{error:'파일 해시(0x + 64자리)가 올바르지 않습니다.'});return json(res,200,{hash:arg.toLowerCase(),contract:attestContract()||null,records:await recordsByHash(query,arg)});}
+    if(kind==='qr'&&req.method==='GET'){
+      const hash=String(url.searchParams.get('hash')||''),batch=String(url.searchParams.get('batch')||'');
+      if(!HASH_PATTERN.test(hash)||(batch&&!/^[0-9a-f-]{36}$/i.test(batch)))return json(res,400,{error:'파일 해시(0x + 64자리)가 올바르지 않습니다.'});
+      const svg=await QRCode.toString(`https://iem.aah.name/proof/cert?hash=${hash.toLowerCase()}${batch?`&batch=${batch}`:''}`,{type:'svg',margin:1,width:160});
+      res.writeHead(200,{'content-type':'image/svg+xml','cache-control':'public, max-age=86400'});return res.end(svg);
+    }
+    const key=readApiKey(req),account=await accountByKey(query,key);
+    if(!account)return json(res,401,{error:'API 키가 필요합니다. X-API-Key 헤더로 보내 주세요.'});
+    if(!proofKeyAllowed(account.key_id))return json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도하세요.'});
+    if(kind==='usage'&&req.method==='GET')return json(res,200,await usageOf(query,account));
+    if(kind==='notarize'&&req.method==='POST')return json(res,200,await notarizeFor(account,await readJson(req,200_000)));
+    if(kind==='batches'&&req.method==='GET'){
+      if(!arg)return json(res,200,{items:(await query('SELECT id,status,root,item_count,tx_hash,created_at FROM ieum_proof_batches WHERE account_id=$1 ORDER BY created_at DESC LIMIT 50',[account.id])).rows});
+      if(!/^[0-9a-f-]{36}$/i.test(arg))return json(res,400,{error:'묶음 번호가 올바르지 않습니다.'});
+      const view=await batchView(query,arg,account.id);return view?json(res,200,view):json(res,404,{error:'없는 묶음입니다.'});
+    }
+    return json(res,404,{error:'not found'});
+  }catch(error){return json(res,error.status||(/올바르지|넣어|최대|빈 해시|본문/.test(error.message)?400:502),{error:error.message});}
+}
+// 내 공증 계정(AAH 로그인): 키 만들기·지우기, 사용량, 웹에서 여러 파일 공증.
+async function proofAccountApi(req,res,url){
+  const user=aahUser(req);if(!user)return json(res,401,{error:'AAH 로그인이 필요합니다.'});
+  const owner=String(user.email||user.username||user.sub||'');if(!owner)return json(res,401,{error:'로그인 계정을 확인할 수 없습니다.'});
+  try{
+    const account=await ensureAccount(query,owner,String(user.username||'').slice(0,40));
+    const tail=url.pathname.slice('/api/proof/account'.length);
+    if(req.method==='GET'&&!tail){
+      const keys=(await query('SELECT id,prefix,name,created_at,last_used_at FROM ieum_proof_keys WHERE account_id=$1 AND revoked_at IS NULL ORDER BY created_at',[account.id])).rows;
+      const batches=(await query('SELECT id,status,item_count,tx_hash,created_at FROM ieum_proof_batches WHERE account_id=$1 ORDER BY created_at DESC LIMIT 20',[account.id])).rows;
+      return json(res,200,{account:{id:account.id,displayName:account.display_name,plan:account.plan,planUntil:account.plan_until},usage:await usageOf(query,account),keys,batches,ready:proofReady()});
+    }
+    if(req.method==='POST'&&tail==='/keys'){
+      const n=Number((await query('SELECT count(*)::int n FROM ieum_proof_keys WHERE account_id=$1 AND revoked_at IS NULL',[account.id])).rows[0].n);
+      if(n>=MAX_KEYS)return json(res,400,{error:`API 키는 계정당 ${MAX_KEYS}개까지 만들 수 있습니다.`});
+      const input=await readJson(req),made=newApiKey();
+      await query('INSERT INTO ieum_proof_keys(id,account_id,key_hash,prefix,name) VALUES($1,$2,$3,$4,$5)',[randomUUID(),account.id,made.hash,made.prefix,String(input.name||'').slice(0,40)]);
+      await audit({action:'proof-key-created',userId:owner,prefix:made.prefix});
+      return json(res,201,{key:made.key,prefix:made.prefix,message:'키는 지금 한 번만 보여 줍니다. 안전한 곳에 저장하세요.'});
+    }
+    const m=tail.match(/^\/keys\/([0-9a-f-]{36})\/revoke$/i);
+    if(req.method==='POST'&&m){await query('UPDATE ieum_proof_keys SET revoked_at=now() WHERE id=$1 AND account_id=$2 AND revoked_at IS NULL',[m[1],account.id]);return json(res,200,{ok:true});}
+    if(req.method==='POST'&&tail==='/name'){const input=await readJson(req);await query('UPDATE ieum_proof_accounts SET display_name=$2,updated_at=now() WHERE id=$1',[account.id,String(input.displayName||'').trim().slice(0,40)]);return json(res,200,{ok:true});}
+    if(req.method==='POST'&&tail==='/notarize')return json(res,200,await notarizeFor(account,await readJson(req,200_000)));
+    const b=tail.match(/^\/batches\/([0-9a-f-]{36})$/i);
+    if(req.method==='GET'&&b){const view=await batchView(query,b[1],account.id);return view?json(res,200,view):json(res,404,{error:'없는 묶음입니다.'});}
+    return json(res,404,{error:'not found'});
+  }catch(error){return json(res,error.status||(/올바르지|넣어|최대|빈 해시|본문/.test(error.message)?400:502),{error:error.message});}
+}
+// 보낸 묶음의 영수증을 확인하고, 보내지 못한 채 남은 묶음은 실패로 돌려 사용량을 되돌립니다.
+async function sweepProofBatches(){
+  if(!proofReady())return;
+  try{
+    for(const batch of (await query("SELECT * FROM ieum_proof_batches WHERE status='sent' ORDER BY created_at LIMIT 50")).rows)await confirmBatch({query,call:proofCall(),contract:attestContract(),batch}).catch(()=>{});
+    for(const batch of (await query("UPDATE ieum_proof_batches SET status='failed',last_error='보내지 못한 채 시간이 지났습니다.',updated_at=now() WHERE status='pending' AND created_at<now()-interval '5 minutes' RETURNING *")).rows)await refundBatch(query,batch).catch(()=>{});
+  }catch{}
+}
+
 // 안전거래(IeumEscrow). 서명은 브라우저 웹 지갑이 하고, 서버는 조회와 거래 데이터만 만듭니다.
 async function resolveParty(input,label){
   const value=String(input||'').trim();if(!value)return '';
@@ -972,6 +1066,8 @@ async function handleRequest(req,res){
   if(url.pathname.startsWith('/api/guilds')){try{return await guildApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
   if(url.pathname.startsWith('/api/aah-migration')){try{return await aahMigrationApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
   if(url.pathname.startsWith('/api/names/'))return await namesApi(req,res,url);
+  if(url.pathname.startsWith('/api/proof/v1/'))return await proofV1Api(req,res,url);
+  if(url.pathname==='/api/proof/account'||url.pathname.startsWith('/api/proof/account/'))return await proofAccountApi(req,res,url);
   if(url.pathname.startsWith('/api/proof/'))return await proofApi(req,res,url);
   if(url.pathname.startsWith('/api/escrow/'))return await escrowApi(req,res,url);
   if(url.pathname.startsWith('/api/learn/'))return await learnApi(req,res,url);
@@ -1004,7 +1100,7 @@ async function handleRequest(req,res){
   }
   const pathname = new URL(req.url, 'http://localhost').pathname;
   const detailRoutes=new Set(['/nodes','/validators','/accounts','/transactions','/explorer']);const entityRoute=/^\/(?:tx|address|block)\/[^/]+$/;const adminRoutes=/^\/admin(?:\/dashboard|\/rpc|\/waf|\/blocked|\/audit|\/peers|\/rewards)?$/;
-  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/aah'?'aah-migration.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/join'?'join.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/dev'?'dev.html':pathname==='/dev/quickstart'?'quickstart.html':pathname==='/quantum'?'quantum.html':pathname==='/en/quantum'?'en-quantum.html':pathname==='/proof'||/^\/proof\/0x[0-9a-fA-F]{64}$/.test(pathname)?'proof.html':pathname==='/escrow'||/^\/escrow\/[1-9]\d{0,9}$/.test(pathname)?'escrow.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
+  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/aah'?'aah-migration.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/join'?'join.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/dev'?'dev.html':pathname==='/dev/quickstart'?'quickstart.html':pathname==='/quantum'?'quantum.html':pathname==='/en/quantum'?'en-quantum.html':pathname==='/proof/api'?'proof-api.html':pathname==='/proof/cert'?'proof-cert.html':pathname==='/proof'||/^\/proof\/0x[0-9a-fA-F]{64}$/.test(pathname)?'proof.html':pathname==='/escrow'||/^\/escrow\/[1-9]\d{0,9}$/.test(pathname)?'escrow.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
   const safe=normalize(requested).replace(/^(\.\.(\/|\\|$))+/,''); const path=join(root,'public',safe);
   try{let body=await readFile(path);const contentType=mime[extname(path)]||'application/octet-stream';if(contentType.startsWith('text/html')&&/^\/trial\/[A-F0-9]{12}$/.test(pathname)){const campaign=(await query('SELECT * FROM ieum_trial_campaigns WHERE public_id=$1',[pathname.slice(-12)])).rows[0];let html=body.toString('utf8'),metadata=campaign?trialMetadata(campaign):'<meta name="robots" content="noindex,nofollow">';html=html.replace('</head>',`${metadata}</head>`);if(campaign)html=html.replace('<title>IEUM 첫 체험</title>',`<title>${escapeMeta(campaign.name)} · ${escapeMeta(formatVoucherAmount(campaign.reward_wei))} IEUM 첫 체험</title>`);body=Buffer.from(html);}if(seoMeta&&contentType.startsWith('text/html')&&!pathname.startsWith('/admin'))body=Buffer.from(injectVerification(body.toString('utf8'),seoMeta));if(contentType.startsWith('text/html')&&pathname.startsWith('/admin/')){let html=body.toString('utf8');if(!html.includes('/admin-nav.css'))html=html.replace('</head>','<link rel="stylesheet" href="/admin-nav.css?v=10014"></head>');if(!html.includes('/admin-nav.js'))html=html.replace('</body>','<script src="/admin-nav.js?v=10014"></script></body>');body=Buffer.from(html);}res.writeHead(200,{'content-type':contentType,'cache-control':'public, max-age=300'});res.end(body);}
   catch{res.writeHead(404);res.end('Not found');}
@@ -1012,8 +1108,9 @@ async function handleRequest(req,res){
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   // 1.0.0.46은 19·28이 만든 테이블에 열을 더하므로 순서대로 적용합니다. 하나가 실패해도 다음 것을 시도합니다.
-  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
+  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
+  setInterval(sweepProofBatches,5000).unref();
   // 토큰이 없으면 봇은 켜지지 않는다. 롱폴링이라 웹 경로를 따로 열지 않는다.
   createTelegramBot({cfg:telegramConfig(),snapshot,query}).start();
 }

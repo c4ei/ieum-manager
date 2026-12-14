@@ -61,6 +61,9 @@ async function lookup(){
     else body.replaceChildren(el('p',{},`이 파일은 이미 ${r.total}번 공증됐어요.`),
       el('ul',{className:'proof-list'},...r.items.map((it,i)=>itemRow(it,i===0))),
       ...(file.mine?[el('p',{className:'muted'},'내 지갑으로 이미 공증한 파일이라 다시 공증할 필요가 없어요.')]:[]));
+    // 공증 API로 묶어서 공증한 기록(머클 증명)도 함께 보여 줍니다.
+    const batch=await api(`/api/proof/v1/verify/${file.hash}`).catch(()=>({records:[]}));
+    if(batch.records?.length)body.append(el('p',{},`공증 API 묶음 기록 ${batch.records.length}건 · `,el('a',{href:`/proof/cert?hash=${file.hash}&batch=${batch.records[0].batch}`},'증명서 보기')));
   }catch(e){body.replaceChildren(el('p',{className:'muted'},e.message));}
   updateButton();
 }

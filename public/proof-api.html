@@ -1,0 +1,70 @@
+<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- seo:start -->
+<title>IEUM 파일 공증 API · 요금제</title>
+<meta name="description" content="파일 지문만 보내면 이음체인에 공증하고 한국어 증명서를 만들어 드려요. 여러 파일을 거래 한 번으로 묶고, 무료로 매달 100건까지 써 볼 수 있어요.">
+<link rel="canonical" href="https://iem.aah.name/proof/api">
+<meta name="theme-color" content="#06131d">
+<meta property="og:type" content="website"><meta property="og:site_name" content="IEUM 이음 체인"><meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="IEUM 파일 공증 API · 요금제"><meta property="og:description" content="파일 지문만 보내면 이음체인에 공증하고 한국어 증명서를 만들어 드려요. 여러 파일을 거래 한 번으로 묶고, 무료로 매달 100건까지 써 볼 수 있어요."><meta property="og:url" content="https://iem.aah.name/proof/api">
+<meta property="og:image" content="https://iem.aah.name/og-ieum.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://iem.aah.name/"},{"@type":"ListItem","position":2,"name":"공증 API","item":"https://iem.aah.name/proof/api"}]}</script>
+<!-- seo:end -->
+<link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10019"><link rel="stylesheet" href="/names.css?v=10024"><link rel="stylesheet" href="/proof.css?v=10034"><link rel="stylesheet" href="/site-bar.css?v=10032"><link rel="stylesheet" href="/proof-api.css?v=10058"></head><body>
+<!-- site-bar:start -->
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<header class="site-bar"><div class="site-bar-in">
+<a class="site-logo" href="/" aria-label="IEUM 홈"><i>∞</i><b>IEUM</b></a>
+<a class="site-back" href="/" data-back>← 이전</a>
+<nav class="crumbs" aria-label="현재 위치"><ol><li><a href="/">홈</a></li><li><span>이음 서비스</span></li><li><a href="/proof/api" aria-current="page">공증 API</a></li></ol></nav>
+
+<details class="site-menu"><summary>전체 메뉴</summary><div class="site-menu-panel"><div class="site-menu-group"><p>처음이라면</p><a href="/start.html">시작하기</a><a href="/wallet">웹 지갑</a><a href="/aah">AAH → 이음 이관</a><a href="/learn">배우기</a></div><div class="site-menu-group"><p>양자내성 안내</p><a href="/quantum">비트코인 양자 위협</a><a href="/en/quantum">Quantum threat (English)</a><a href="/dev/quickstart">개발자 빠른 시작</a><a href="https://aah.name/ieum/quantum-safe" rel="noopener" target="_blank">쉬운 설명 (aah.name) ↗</a></div><div class="site-menu-group"><p>탐색기</p><a href="/">Overview</a><a href="/explorer">Explorer</a><a href="/transactions">Transactions</a><a href="/accounts">Accounts</a><a href="/#assets">Tokens · NFT</a><a href="/nodes">Nodes</a><a href="/validators">Validators</a></div><div class="site-menu-group"><p>참여 · 보상</p><a href="/checkin">출석 체크</a><a href="/names">.ieum 이름</a><a href="/guilds.html">이음마당 길드</a><a href="/rewards.html">SNS 참여 보상</a><a href="/vouchers.html">IEUM 상품권</a><a href="/join">함께 만들기</a></div><div class="site-menu-group"><p>이음 서비스</p><a href="/proof">파일 공증</a><a href="/proof/api">공증 API</a><a href="/escrow">안전거래</a></div><div class="site-menu-group"><p>개발 · 투명성</p><a href="/transparency">투명성 대시보드</a><a href="/dev">개발 놀이터</a><a href="/whitepaper.html">백서 · Whitepaper</a></div></div></details>
+</div></header>
+<!-- site-bar:end -->
+<main id="main" class="claim">
+<p class="muted">IEUM PROOF API</p><h1>파일 공증 API · 요금제</h1>
+<p>파일은 보내지 않고 <b>SHA-256 지문만</b> 보내면, 이음체인에 공증 기록을 남기고 <b>증명서</b>를 만들어 드려요. 여러 파일은 <b>한 번의 거래로 묶어</b> 기록해 빠르고 저렴해요.</p>
+<ul class="points"><li><b>양자내성 서명</b> · 공증 거래는 NIST 표준 ML-DSA로 서명돼요.</li><li><b>한국어 증명서</b> · 공증 시각·지문·거래 해시·QR이 든 증명서를 PDF로 저장해요.</li><li><b>여러 파일 한 번에</b> · 최대 1,000개를 거래 1건으로 공증해요.</li><li><b>누구나 확인</b> · 증명서의 경로로 체인에서 직접 검증할 수 있어요.</li></ul>
+<p id="not-ready" class="notice" hidden>공증 API가 아직 준비되지 않았어요. 조금만 기다려 주세요.</p>
+
+<section class="card"><h2>요금제</h2>
+<div class="plans" id="plans"></div>
+<p class="muted">사용량은 공증한 파일 수로 세요. 결제는 USDT(Polygon·Tron)로 받을 예정이에요. 지금 유료 요금제가 필요하면 <a href="https://github.com/c4ei/ieum-manager/issues/new?title=%EA%B3%B5%EC%A6%9D%20API%20%EC%9A%94%EA%B8%88%EC%A0%9C%20%EB%AC%B8%EC%9D%98" rel="noopener" target="_blank">요금제 문의</a>를 남겨 주세요.</p></section>
+
+<section class="card" id="account-card"><h2>내 공증 계정</h2>
+<div id="login" hidden><p>API 키 발급과 여러 파일 공증은 AAH 로그인 후 쓸 수 있어요.</p><p><a id="login-link" class="primary" href="https://aah.name/auth/login" rel="noopener" target="_blank">AAH 로그인 (새 창)</a> 로그인한 뒤 이 창으로 돌아오면 자동으로 다시 확인해요.</p></div>
+<div id="account" hidden>
+<div class="stat-row"><span>요금제<b id="plan">-</b></span><span>이번 달 사용<b id="used">-</b></span><span>남은 건수<b id="remaining">-</b></span></div>
+<div class="progress"><i id="usage-bar"></i></div>
+<label class="field">증명서에 보일 이름 (선택) <span class="row gap"><input id="display-name" maxlength="40" placeholder="예: 홍길동 디자인"><button id="save-name" type="button" class="ghost">저장</button></span></label>
+<p id="name-msg" class="muted"></p>
+<h3>API 키</h3>
+<ul id="keys" class="proof-list"></ul>
+<div class="row gap"><input id="key-name" maxlength="40" placeholder="키 이름 (예: 서버1)"><button id="new-key" type="button" class="primary">API 키 만들기</button></div>
+<div id="new-key-box" class="notice" hidden><p><b>키는 지금 한 번만 보여 줘요.</b> 안전한 곳에 저장하세요.</p><p><code id="new-key-value"></code> <button id="copy-key" type="button" class="ghost">복사</button></p></div>
+<p id="key-msg" class="muted"></p>
+</div></section>
+
+<section class="card" id="batch-card" hidden><h2>여러 파일 한 번에 공증</h2>
+<div class="drop" id="batch-drop"><input id="batch-files" type="file" multiple hidden><p><b>여기에 파일들을 끌어다 놓으세요</b> <button type="button" class="link" id="batch-pick">파일 고르기</button></p><p class="muted">파일은 서버로 올라가지 않아요. 이 브라우저에서 지문만 계산해요. (파일당 최대 200MB, 한 번에 1,000개)</p></div>
+<label class="check"><input id="keep-names" type="checkbox"> 파일 이름을 내 기록에 함께 저장 (나만 볼 수 있어요)</label>
+<ol id="batch-list" class="batch-list"></ol>
+<div class="row gap"><button id="batch-go" type="button" class="primary" disabled>공증하기</button><span id="batch-msg" class="muted"></span></div>
+<div id="batch-result" hidden><h3>공증 결과</h3><p id="batch-summary" class="muted"></p><ol id="batch-done" class="batch-list"></ol></div>
+<h3>최근 공증</h3><ul id="recent" class="proof-list"></ul></section>
+
+<section class="card"><h2>API 사용법</h2>
+<p>모든 요청에 <code>X-API-Key</code> 헤더를 붙여요. 지문은 <code>0x</code> + 64자리 SHA-256 hex예요.</p>
+<h3>공증하기</h3>
+<pre><code>curl -X POST https://iem.aah.name/api/proof/v1/notarize \
+  -H "X-API-Key: ipk_…" -H "content-type: application/json" \
+  -d '{"hashes":["0x9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"]}'</code></pre>
+<p class="muted">여러 개를 보내면 거래 1건으로 묶어요. 응답의 <code>items[].certificate</code>가 파일별 증명서 주소예요. 응답이 <code>sent</code>면 몇 초 뒤 아래로 다시 확인하세요.</p>
+<h3>결과·사용량 확인</h3>
+<pre><code>curl https://iem.aah.name/api/proof/v1/batches/&lt;묶음 번호&gt; -H "X-API-Key: ipk_…"
+curl https://iem.aah.name/api/proof/v1/usage -H "X-API-Key: ipk_…"</code></pre>
+<h3>누구나 확인 (키 필요 없음)</h3>
+<pre><code>curl https://iem.aah.name/api/proof/v1/verify/0x9f86…0a08</code></pre>
+<p class="muted">응답의 <code>path</code>로 지문에서 시작해 두 값을 정렬해 붙이고 keccak256을 반복하면 <code>root</code>가 나와요. 그 <code>root</code>가 공증 계약(IeumAttest)의 <code>uid</code> 기록과 같으면 확인 끝이에요.</p></section>
+</main>
+<script type="module" src="/proof-api.js?v=10058"></script><script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10058"></script></body></html>
