@@ -73,20 +73,21 @@ function switcher(){
   const select=document.createElement('select');select.setAttribute('data-no-i18n','');
   for(const [code,name] of LANGS){const option=document.createElement('option');option.value=code;option.textContent=name;select.append(option)}
   select.value=language;
-  select.onchange=()=>{store.set(select.value);try{localStorage.removeItem('ieum-whitepaper-language')}catch{}const url=new URL(location.href);if(url.pathname==='/en/quantum'&&select.value==='ko')url.pathname='/quantum';if(url.searchParams.has('lang'))url.searchParams.set('lang',select.value);location.href=url.toString()};
+  select.onchange=()=>{store.set(select.value);try{localStorage.removeItem('ieum-whitepaper-language')}catch{}const url=new URL(location.href);if(url.pathname==='/en/quantum'&&select.value==='ko')url.pathname='/quantum';if(url.pathname==='/en/quantum/check'&&select.value==='ko')url.pathname='/quantum/check';if(url.searchParams.has('lang'))url.searchParams.set('lang',select.value);location.href=url.toString()};
   label.append(select);document.body.append(label);
 }
 function brand(){const el=document.querySelector('.brand');if(!el||el.tagName==='A')return;el.tabIndex=0;el.setAttribute('role','link');el.onclick=()=>location.href='/';el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();location.href='/'}}}
 function mount(){
-  if(!document.head.querySelector('link[href^="/i18n/i18n.css"]')){const css=document.createElement('link');css.rel='stylesheet';css.href='/i18n/i18n.css?v=10061';document.head.append(css)}
+  if(!document.head.querySelector('link[href^="/i18n/i18n.css"]')){const css=document.createElement('link');css.rel='stylesheet';css.href='/i18n/i18n.css?v=10062';document.head.append(css)}
   brand();switcher();
   if(language==='ko')return;
   // 일본어·중국어·러시아어 양자 안내는 영어판으로 보냅니다(한국어·영어판만 있음).
   if(location.pathname==='/quantum'){location.replace('/en/quantum');return}
+  if(location.pathname==='/quantum/check'){location.replace('/en/quantum/check'+location.search);return}
   document.documentElement.classList.add('i18n-pending');
   const done=()=>document.documentElement.classList.remove('i18n-pending');
   const timer=setTimeout(done,2500);
-  const s=document.createElement('script');s.src=`/i18n/${language}.js?v=10061`;
+  const s=document.createElement('script');s.src=`/i18n/${language}.js?v=10062`;
   s.onload=()=>{dict=window.IEUM_I18N||{};translateHead();translateTree(document.body);clearTimeout(timer);done();
     new MutationObserver(list=>{for(const m of list){if(m.type==='characterData')translateTree(m.target);else if(m.type==='attributes')translateTree(m.target);else m.addedNodes.forEach(translateTree)}if(HANGUL.test(document.title))translateHead()}).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTRS})};
   s.onerror=done;document.head.append(s);

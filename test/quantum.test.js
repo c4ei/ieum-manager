@@ -19,7 +19,7 @@ test('새 페이지가 양자내성 안내 메뉴·사이드바·sitemap 에 있
     assert.ok(side.includes(`href="${path}"`),path);
     assert.ok(map.includes(`<loc>https://iem.aah.name${path}</loc>`),path);
   }
-  assert.match(map,/<lastmod>2026-12-08<\/lastmod>/);
+  assert.match(map,/<lastmod>2026-12-15<\/lastmod>/);
   // 외부 안내(aah.name)는 메뉴에만, sitemap 에는 넣지 않는다
   assert.ok(menu.includes('href="https://aah.name/ieum/quantum-safe" rel="noopener" target="_blank"'));
   assert.ok(!map.includes('aah.name/ieum'));

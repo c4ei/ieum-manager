@@ -1,5 +1,15 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.62 - 2026-12-15
+
+- 양자 위험 주소 확인 도구 `/quantum/check`(한국어)·`/en/quantum/check`(영어, 일본어·중국어·러시아어는 영어판으로).
+  - 비트코인(1·3·bc1q·bc1p)·이더리움(0x) 주소를 넣으면 공개키가 이미 체인에 드러났는지와 잔액으로 위험도(높음·보통·낮음·걸린 돈 없음·판단 불가)를 보여 줍니다.
+  - 비트코인: 주소 형식·체크섬(Base58Check, bech32/bech32m)을 직접 검사하고, Esplora API(mempool.space → blockstream.info)로 받은·보낸 횟수와 잔액을 읽습니다. 보낸 적이 있으면 공개키 노출, Taproot는 항상 노출로 봅니다.
+  - 이더리움: nonce>0이면 공개키 노출, 코드가 있으면 계약 지갑(판단 불가), EIP-7702 위임 계정은 일반 계정으로 봅니다(eth.drpc.org → 1rpc.io).
+  - 개인정보: 주소는 DB·로그에 남기지 않고, 접속 기록(URL)에 남지 않도록 POST 본문으로만 받습니다. 같은 주소는 5분만 메모리에 캐시합니다. IP당 분당 20회.
+  - SEO: 페이지별 WebApplication·FAQPage 구조화 데이터, hreflang(ko/en), sitemap·IndexNow 목록에 추가. `/quantum`·`/en/quantum`에서 확인 도구로 가는 버튼을 넣었습니다.
+- 새 환경 변수(선택) `IEUM_QUANTUM_BTC_API`·`IEUM_QUANTUM_ETH_RPC`.
+
 ## 1.0.0.61 - 2026-12-15
 
 - 공증 API 결제를 쉽게:

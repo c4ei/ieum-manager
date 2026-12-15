@@ -1,0 +1,26 @@
+/* 양자 위험 주소 확인 (1.0.0.62) */
+.qc-form{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 6px}
+.qc-form input{flex:1 1 260px;min-width:0;font:inherit;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;padding:12px 14px;border-radius:12px;border:1px solid rgba(127,180,220,.35);background:rgba(255,255,255,.04);color:inherit}
+.qc-form button{padding:12px 20px;border-radius:12px;font-weight:700;cursor:pointer}
+.qc-samples,.qc-privacy{font-size:.9em;opacity:.8;margin:4px 0}
+.qc-samples .link{background:none;border:0;color:#6be0a0;text-decoration:underline;cursor:pointer;font:inherit;padding:0}
+.qc-msg{min-height:1.4em}
+.qc-result{border:1px solid rgba(127,180,220,.3);border-radius:16px;padding:18px;margin:14px 0 24px;background:rgba(255,255,255,.03)}
+.qc-result h2{margin:6px 0;border:0;padding:0}
+.qc-badge{display:inline-block;margin:0;padding:4px 12px;border-radius:999px;font-weight:800;font-size:.9em;background:#2a3b4a}
+.qc-result[data-risk=high] .qc-badge{background:#7a1f2b;color:#ffd7dc}
+.qc-result[data-risk=medium] .qc-badge{background:#6b4a12;color:#ffe7b8}
+.qc-result[data-risk=low] .qc-badge{background:#164a33;color:#c9f5df}
+.qc-result[data-risk=none] .qc-badge{background:#1d3b52;color:#cfe8ff}
+.qc-result[data-risk=high]{border-color:#b33a4a}
+.qc-dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0}
+.qc-dl dt{opacity:.75}.qc-dl dd{margin:0;overflow-wrap:anywhere}
+.qc-advice{margin:8px 0 0;padding-left:1.2em}
+.qc-table{overflow-x:auto}
+.qc-table table{border-collapse:collapse;width:100%;min-width:480px}
+.qc-table th,.qc-table td{border-bottom:1px solid rgba(127,180,220,.2);padding:8px;text-align:left;vertical-align:top}
+.qc-links{display:flex;gap:8px;flex-wrap:wrap}
+.qc-links a{padding:8px 12px;border-radius:10px;border:1px solid rgba(127,180,220,.35);text-decoration:none}
+.qc-faq details{border-bottom:1px solid rgba(127,180,220,.2);padding:10px 0}
+.qc-faq summary{cursor:pointer;font-weight:700}
+.qc-disclaimer{font-size:.85em;opacity:.7;margin-top:24px}
