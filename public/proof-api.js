@@ -18,8 +18,8 @@ async function plans(){
 
 async function account(){
   try{state=await api('/api/proof/account');}
-  catch(e){if(e.status===401){$('login').hidden=false;$('account').hidden=true;$('batch-card').hidden=true;$('qbulk-card').hidden=true;$('login-link').href=`https://aah.name/auth/login?returnUrl=${encodeURIComponent(location.href)}`;return;}throw e;}
-  $('login').hidden=true;$('account').hidden=false;$('batch-card').hidden=false;$('qbulk-card').hidden=false;loadJobs();
+  catch(e){if(e.status===401){$('login').hidden=false;$('account').hidden=true;$('batch-card').hidden=true;$('qbulk-card').hidden=true;$('qwatch-card').hidden=true;$('login-link').href=`https://aah.name/auth/login?returnUrl=${encodeURIComponent(location.href)}`;return;}throw e;}
+  $('login').hidden=true;$('account').hidden=false;$('batch-card').hidden=false;$('qbulk-card').hidden=false;$('qwatch-card').hidden=false;loadJobs();loadWatches();
   const u=state.usage,plan=state.account.plan;
   $('plan').replaceChildren(planName(plan),...(state.account.planUntil&&plan!=='free'?[' · ','기한',' '+new Date(state.account.planUntil).toLocaleDateString('ko-KR')]:[]));
   say('used',`${num(u.used)} / ${num(u.quota)}`);say('remaining',num(u.remaining));
@@ -180,4 +180,37 @@ $('qb-go').onclick=async()=>{
     say('qb-msg',d.invalid?.length?`${num(d.total)}개를 확인해요. 형식이 맞지 않는 ${num(d.invalid.length)}개는 뺐어요.`:`${num(d.total)}개를 확인해요. 끝나면 CSV로 받을 수 있어요.`);
     $('qb-input').value='';$('qb-label').value='';countAddr();await account();}
   catch(e){say('qb-msg',e.message);}finally{$('qb-go').disabled=false;}
+};
+
+// 양자 위험 주소 감시(1.0.0.65)
+const WSTATE={active:'감시 중',paused:'멈춤',quota:'한도 부족으로 멈춤'};
+const WAPI='/api/proof/account/quantum/watches';
+async function loadWatches(){
+  try{
+    const d=await api(WAPI);
+    if(!d.email){$('qw-email').checked=false;$('qw-email').disabled=true;say('qw-email-text','이메일 알림은 지금 쓸 수 없어요 (웹훅을 넣어 주세요)');}
+    $('qw-list').replaceChildren(...(d.items.length?d.items.map(w=>{
+      const btn=(t,fn)=>el('button',{type:'button',className:'ghost small',textContent:t,onclick:fn});
+      const act=async(fn,ok)=>{try{await fn();if(ok)say('qw-msg',ok);await loadWatches();await account();}catch(e){say('qw-msg',e.message);}};
+      const risk=w.risk?el('b',{},RISK[w.risk]||w.risk):el('span',{className:'muted'},'첫 확인 대기 중');
+      return el('li',{className:'qw-item'},el('b',{},w.label||'이름 없음'),' ',risk,' ',el('span',{className:'muted'},WSTATE[w.status]||w.status),
+        el('span',{className:'qw-addr'},w.address),
+        el('span',{className:'qw-meta muted'},'잔액',` ${w.balance??'-'} ${w.unit||''} · `,'마지막 확인',` ${w.lastCheckedAt?new Date(w.lastCheckedAt).toLocaleString(window.ieumLocale||'ko-KR'):'-'}`),
+        el('span',{className:'qw-meta muted'},'알림',': ',...[w.email?'이메일':null,w.webhook?'웹훅':null].filter(Boolean).flatMap((x,i)=>i?[' + ',x]:[x])),
+        w.lastError?el('span',{className:'qw-meta muted'},w.lastError):null,
+        el('div',{className:'qw-actions'},
+          btn('테스트 알림',()=>act(()=>api(`${WAPI}/${w.id}/test`,{method:'POST'}),'테스트 알림을 보냈어요. 1분 안에 도착해요.')),
+          w.status==='active'?btn('멈추기',()=>act(()=>api(`${WAPI}/${w.id}`,{method:'POST',body:JSON.stringify({active:false})}))):btn('다시 시작',()=>act(()=>api(`${WAPI}/${w.id}`,{method:'POST',body:JSON.stringify({active:true})}))),
+          btn('지우기',()=>{if(confirm((window.ieumT||(x=>x))('이 주소 감시를 지울까요? 이번 달에 쓴 1건은 돌아오지 않아요.')))act(()=>api(`${WAPI}/${w.id}`,{method:'DELETE'}),'감시를 지웠어요.');})));
+    }):[el('li',{className:'muted'},'아직 감시 중인 주소가 없어요.')]));
+  }catch(e){say('qw-msg',e.message);}
+}
+$('qw-go').onclick=async()=>{
+  const address=$('qw-address').value.trim();if(!address)return;
+  $('qw-go').disabled=true;say('qw-msg','');$('qw-secret').hidden=true;
+  try{const d=await api(WAPI,{method:'POST',body:JSON.stringify({address,label:$('qw-label').value.trim(),webhook:$('qw-webhook').value.trim(),email:$('qw-email').checked})});
+    say('qw-msg','감시를 시작했어요. 첫 확인은 1분 안에 끝나요.');
+    if(d.webhookSecret){$('qw-secret').hidden=false;$('qw-secret').replaceChildren(el('b',{},'웹훅 서명 키 (지금 한 번만 보여 줘요)'),el('br'),el('code',{},d.webhookSecret));}
+    $('qw-address').value='';$('qw-label').value='';$('qw-webhook').value='';await loadWatches();await account();}
+  catch(e){say('qw-msg',e.message);}finally{$('qw-go').disabled=false;}
 };
