@@ -14,7 +14,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"ko","mainEntity":[{"@type":"Question","name":"양자컴퓨터가 정말 비트코인을 깰 수 있나요?","acceptedAnswer":{"@type":"Answer","text":"지금 있는 양자컴퓨터로는 깰 수 없습니다. 다만 2026년 3월 구글 양자 AI는 비트코인 서명(secp256k1 타원곡선)을 푸는 데 필요한 물리 큐비트를 50만 개 미만으로 추정해, 이전 추정보다 약 20배 낮췄습니다. 언제 가능해질지는 전문가마다 의견이 다릅니다."}},{"@type":"Question","name":"어떤 비트코인 주소가 먼저 위험한가요?","acceptedAnswer":{"@type":"Answer","text":"공개키가 이미 블록체인에 드러난 주소입니다. 옛 P2PK 출력, 한 번 보낸 뒤 다시 쓰는 주소, Taproot 주소가 해당합니다. 공개키가 드러나면 양자컴퓨터가 그 공개키로 개인키를 계산할 수 있기 때문입니다."}},{"@type":"Question","name":"이음 체인은 어떤 암호를 쓰나요?","acceptedAnswer":{"@type":"Answer","text":"계정 거래 서명은 NIST FIPS 204 표준 ML-DSA-44, 검증자 블록 서명은 ML-DSA-65를 씁니다. 노드 간 통신은 X25519와 ML-KEM-768을 함께 쓰는 하이브리드 키 교환으로 보호합니다."}},{"@type":"Question","name":"기존 0x(메타마스크) 주소는 어떻게 되나요?","acceptedAnswer":{"@type":"Answer","text":"0x 주소는 선셋 정책에 따라 옛 서명으로 다른 0x 주소에 보낼 수 없고, 양자내성 ieum1 주소로 잔액을 옮기는 송금만 할 수 있습니다. IEUM Wallet에서 ieum1 계정을 만든 뒤 옮기면 됩니다."}},{"@type":"Question","name":"노드를 내 PC에서 직접 돌릴 수 있나요?","acceptedAnswer":{"@type":"Answer","text":"네. ieum-chain 소스를 받아 Rust로 빌드(cargo build --release --locked)하거나 릴리스 파일을 받아 실행합니다. Ubuntu와 Windows 안내가 저장소 README에 있고, RPC는 기본으로 내 PC(127.0.0.1:8989)에서만 열립니다."}},{"@type":"Question","name":"API 키 없이도 RPC를 쓸 수 있나요?","acceptedAnswer":{"@type":"Answer","text":"공개 게이트웨이 https://irpc.aah.name 은 키 없이 5초에 5 weight까지 쓸 수 있습니다. 더 많이 쓰려면 API 키를 신청해 X-API-Key 헤더로 보내면 됩니다."}},{"@type":"Question","name":"이음 체인은 절대 안전한가요?","acceptedAnswer":{"@type":"Answer","text":"어떤 시스템도 절대 안전을 보장할 수는 없습니다. 이음 체인은 표준화된 양자내성 암호를 쓰고, 남은 전환 항목과 소스를 공개해 누구나 확인할 수 있게 합니다."}}]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"IEUM Chain","codeRepository":"https://github.com/c4ei/ieum-chain","programmingLanguage":"Rust","license":"https://github.com/c4ei/ieum-chain/blob/main/LICENSE","description":"Quantum-resistant blockchain node (ML-DSA, ML-KEM hybrid) for IEUM Chain, chainId 21004."}</script>
 <!-- seo:end -->
-<link rel="stylesheet" href="/quantum.css?v=10062"><link rel="stylesheet" href="/site-bar.css?v=10032"></head>
+<link rel="stylesheet" href="/quantum.css?v=10063"><link rel="stylesheet" href="/site-bar.css?v=10032"></head>
 <body>
 <!-- site-bar:start -->
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -32,7 +32,7 @@
 <p class="q-lead">양자컴퓨터가 비트코인을 어떻게 위협하는지, 비트코인은 어떻게 대비하고 있는지, 이음 체인은 무엇이 다른지 사실과 출처로 정리했습니다. <small>작성·확인 <time datetime="2026-12-08">2026-12-08</time></small></p>
 <p class="q-cta-check"><a class="primary" href="/quantum/check">내 비트코인·이더리움 주소 양자 위험 확인하기 →</a></p>
 
-<section class="q-summary" aria-labelledby="q-sum"><h2 id="q-sum" style="margin-top:0;border:0;padding:0">3줄 요약</h2>
+<section class="q-summary" aria-labelledby="q-sum"><h2 id="q-sum" class="q-sum-h">3줄 요약</h2>
 <ol>
 <li><b>무엇이 위험한가</b>: 비트코인 서명(ECDSA·Schnorr, secp256k1 타원곡선)은 충분히 큰 양자컴퓨터가 공개키에서 개인키를 계산할 수 있습니다. 공개키가 이미 드러난 주소가 먼저 위험합니다.</li>
 <li><b>언제쯤인가</b>: 지금 있는 양자컴퓨터로는 불가능합니다. 다만 2026년 3월 구글 양자 AI가 필요한 물리 큐비트 추정을 50만 개 미만으로 약 20배 낮췄고, "대비할 시간이 줄고 있다"는 경고가 이어지고 있습니다.</li>

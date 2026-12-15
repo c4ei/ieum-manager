@@ -52,3 +52,14 @@ test('pages, FAQ text, routes and privacy (POST only)',async()=>{
   for(const s of ["'/api/quantum/check'","'quantum-check.html'","'en-quantum-check.html'","if(req.method!=='POST')"])assert.ok(server.includes(s),s);
   const js=await readFile(new URL('../public/quantum-check.js',import.meta.url),'utf8');assert.match(js,/method:'POST'/);assert.doesNotMatch(js,/searchParams\.set\('address'/);
 });
+
+test('share preview: risk-only titles, unknown values ignored, no address in share code',async()=>{
+  const {shareMeta}=await import('../lib/quantum-check.js');
+  const html='<meta property="og:title" content="A"><meta property="og:description" content="B">';
+  assert.match(shareMeta(html,'ko','high'),/content="내 코인 주소의 양자 위험: 높음"/);
+  assert.match(shareMeta(html,'en','low'),/quantum risk: LOW/);
+  assert.equal(shareMeta(html,'ko','"><script>'),html);assert.equal(shareMeta(html,'fr','high'),html);
+  const js=await readFile(new URL('../public/quantum-check.js',import.meta.url),'utf8');
+  assert.match(js,/\?r=\$\{risk\}&utm_source=share/);assert.doesNotMatch(js,/r=\$\{risk\}[^`]*address/);
+  for(const f of ['quantum-check.html','en-quantum-check.html'])assert.match(await readFile(new URL(`../public/${f}`,import.meta.url),'utf8'),/0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045/);
+});

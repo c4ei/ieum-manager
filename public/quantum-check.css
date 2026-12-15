@@ -24,3 +24,7 @@
 .qc-faq details{border-bottom:1px solid rgba(127,180,220,.2);padding:10px 0}
 .qc-faq summary{cursor:pointer;font-weight:700}
 .qc-disclaimer{font-size:.85em;opacity:.7;margin-top:24px}
+.qc-share{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.qc-share a,.qc-share button{padding:9px 14px;border-radius:10px;text-decoration:none;font:inherit;cursor:pointer}
+.qc-share-note{font-size:.85em;opacity:.75;margin:6px 0 0}
+.qc-share a{border:1px solid rgba(127,180,220,.35)}

@@ -21,3 +21,8 @@ aside .secure{position:static;flex:none;padding-top:14px;border-top:1px solid va
   aside.open nav{display:grid;flex-basis:100%;max-height:calc(100vh - 80px);margin:12px 0 0}
 }
 @media(max-width:720px){#guild-form{display:grid;grid-template-columns:1fr}#guild-form input{min-width:0}}
+
+/* 1.0.0.63: CSP(style-src 'self')가 인라인 style 을 막아 모바일에서 넘치던 곳을 CSS 파일로 옮김 */
+.aah-form{display:grid!important;grid-template-columns:1fr;gap:10px}.aah-form input{min-width:0;width:100%}.aah-form button{white-space:nowrap}
+@media(min-width:760px){.aah-form{grid-template-columns:1fr 1fr auto auto}}#aah-paste.aah-form{grid-template-columns:1fr auto}
+.break-all{word-break:break-all;overflow-wrap:anywhere}.pre-wrap{white-space:pre-wrap}
