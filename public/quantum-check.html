@@ -13,7 +13,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"비트코인·이더리움 주소 양자 위험 확인 | 공개키 노출 검사","description":"내 비트코인(1·3·bc1q·bc1p)·이더리움(0x) 주소의 공개키가 이미 드러났는지, 잔액이 있는지로 양자컴퓨터 위험도를 무료로 확인하세요. 주소는 저장하지 않아요.","url":"https://iem.aah.name/quantum/check","inLanguage":"ko","applicationCategory":"SecurityApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"C4EI","url":"https://github.com/c4ei"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"ko","mainEntity":[{"@type":"Question","name":"이 결과를 믿어도 되나요?","acceptedAnswer":{"@type":"Answer","text":"공개된 블록체인 정보(거래 내역·잔액)를 읽어 정해진 규칙으로 판단한 추정이에요. 지갑마다 주소를 쓰는 방식이 달라 실제 위험과 다를 수 있고, 투자 조언이 아니에요."}},{"@type":"Question","name":"지금 당장 비트코인을 옮겨야 하나요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 지금 공개된 양자컴퓨터로는 비트코인 서명을 깰 수 없어요. 언제 가능해질지는 전문가마다 의견이 달라요. 미리 알고 대비하자는 도구예요."}},{"@type":"Question","name":"왜 보낸 적이 있으면 위험한가요?","acceptedAnswer":{"@type":"Answer","text":"보낼 때 서명과 함께 공개키가 블록체인에 영구히 남아요. 충분히 큰 양자컴퓨터가 생기면 그 공개키로 개인키를 계산할 수 있다고 알려져 있어요."}},{"@type":"Question","name":"Taproot(bc1p) 주소는 왜 위험이 높게 나오나요?","acceptedAnswer":{"@type":"Answer","text":"Taproot 주소는 주소 자체에 공개키가 들어 있어서, 보낸 적이 없어도 공개키가 드러나 있어요."}},{"@type":"Question","name":"입력한 주소를 저장하나요?","acceptedAnswer":{"@type":"Answer","text":"저장하지 않아요. 같은 주소를 짧은 시간 다시 물으면 빠르게 답하려고 서버 메모리에 5분만 두고 지워요."}}]}</script>
 <!-- seo:end -->
-<link rel="stylesheet" href="/quantum.css?v=10062"><link rel="stylesheet" href="/quantum-check.css?v=10062"><link rel="stylesheet" href="/site-bar.css?v=10032"></head>
+<link rel="stylesheet" href="/quantum.css?v=10063"><link rel="stylesheet" href="/quantum-check.css?v=10063"><link rel="stylesheet" href="/site-bar.css?v=10032"></head>
 <body>
 <!-- site-bar:start -->
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -30,7 +30,7 @@
 <h1>내 비트코인·이더리움 주소, 양자컴퓨터에 안전할까?</h1>
 <p class="q-lead">주소를 넣으면 공개키가 이미 블록체인에 드러났는지, 잔액이 있는지로 양자컴퓨터 위험도를 알려 드려요. 지갑 연결이나 개인키는 필요 없어요.</p>
 <form id="qc-form" class="qc-form" autocomplete="off"><input id="qc-address" name="address" maxlength="100" spellcheck="false" placeholder="예: bc1q… · 1… · 3… · bc1p… · 0x…" aria-label="address" data-no-i18n><button id="qc-go" type="submit" class="primary">확인하기</button></form>
-<p class="qc-samples">예시로 해 보기: <button type="button" class="link" data-sample="1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa">비트코인 첫 블록 주소</button> · <button type="button" class="link" data-sample="0xde0B295669a9FD93d5F28D9Ec85E40f4cb697BAe">이더리움 재단</button></p>
+<p class="qc-samples">예시로 해 보기: <button type="button" class="link" data-sample="1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa">비트코인 첫 블록 주소</button> · <button type="button" class="link" data-sample="0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045">vitalik.eth</button></p>
 <p class="qc-privacy">입력한 주소는 저장하지 않아요. 공개된 블록체인 정보만 읽어요.</p>
 <p id="qc-msg" class="qc-msg" role="status"></p>
 <section id="qc-result" class="qc-result" hidden aria-live="polite">
@@ -39,6 +39,8 @@
 <p id="qc-summary"></p>
 <dl class="qc-dl" id="qc-dl"></dl>
 <ul id="qc-advice" class="qc-advice"></ul>
+<div class="qc-share"><button id="qc-share" type="button" class="primary">결과 공유</button><a id="qc-x" class="ghost" target="_blank" rel="noopener">X</a><a id="qc-tg" class="ghost" target="_blank" rel="noopener">Telegram</a><button id="qc-copy" type="button" class="ghost">링크 복사</button></div>
+<p class="qc-share-note">공유할 때 주소는 넣지 않고 위험도만 알려요. <span id="qc-share-msg"></span></p>
 </section>
 <section><h2>어떻게 판단하나요?</h2><p>비트코인·이더리움의 서명(ECDSA)은 <b>공개키</b>만 알면 충분히 큰 양자컴퓨터가 개인키를 계산해 낼 수 있다고 알려져 있어요(쇼어 알고리즘).</p><p>대부분의 주소는 공개키를 해시로 감춰 두다가, <b>그 주소에서 처음 보낼 때</b> 서명과 함께 공개키가 드러나요. 그래서 "보낸 적이 있는 주소에 잔액이 남아 있으면" 위험이 가장 커요.</p><p>비트코인 Taproot(bc1p) 주소는 주소 자체에 공개키가 들어 있어서, 돈이 들어 있는 동안 늘 드러나 있어요.</p></section>
 <section><h2>주소 종류별 공개키 노출</h2><div class="qc-table"><table><thead><tr><th>주소 종류</th><th>공개키가 드러나는 때</th><th>위험</th></tr></thead><tbody><tr><td>P2PK (초창기 채굴 보상)</td><td>처음부터 공개키 그대로</td><td>높음</td></tr><tr><td>P2PKH (1…)</td><td>보낸 뒤부터 노출</td><td>보낸 적 있고 잔액 있으면 높음</td></tr><tr><td>P2SH (3…)</td><td>보낸 뒤 스크립트·공개키 노출</td><td>보낸 적 있고 잔액 있으면 높음</td></tr><tr><td>P2WPKH (bc1q…, 42자)</td><td>보낸 뒤부터 노출</td><td>보낸 적 있고 잔액 있으면 높음</td></tr><tr><td>P2WSH (bc1q…, 62자)</td><td>보낸 뒤 스크립트·공개키 노출</td><td>보낸 적 있고 잔액 있으면 높음</td></tr><tr><td>Taproot (bc1p…)</td><td>주소에 공개키가 들어 있음</td><td>잔액 있으면 높음</td></tr><tr><td>이더리움 계정 (0x…)</td><td>한 번이라도 보내면 노출</td><td>보낸 적 있고 잔액 있으면 높음</td></tr><tr><td>이더리움 계약 지갑</td><td>소유자 키 구조에 따라 다름</td><td>이 도구로는 판단 못 함</td></tr></tbody></table></div></section>
@@ -47,5 +49,5 @@
 <section><h2>자주 묻는 질문</h2><div class="qc-faq"><details><summary>이 결과를 믿어도 되나요?</summary><p>공개된 블록체인 정보(거래 내역·잔액)를 읽어 정해진 규칙으로 판단한 추정이에요. 지갑마다 주소를 쓰는 방식이 달라 실제 위험과 다를 수 있고, 투자 조언이 아니에요.</p></details><details><summary>지금 당장 비트코인을 옮겨야 하나요?</summary><p>아니요. 지금 공개된 양자컴퓨터로는 비트코인 서명을 깰 수 없어요. 언제 가능해질지는 전문가마다 의견이 달라요. 미리 알고 대비하자는 도구예요.</p></details><details><summary>왜 보낸 적이 있으면 위험한가요?</summary><p>보낼 때 서명과 함께 공개키가 블록체인에 영구히 남아요. 충분히 큰 양자컴퓨터가 생기면 그 공개키로 개인키를 계산할 수 있다고 알려져 있어요.</p></details><details><summary>Taproot(bc1p) 주소는 왜 위험이 높게 나오나요?</summary><p>Taproot 주소는 주소 자체에 공개키가 들어 있어서, 보낸 적이 없어도 공개키가 드러나 있어요.</p></details><details><summary>입력한 주소를 저장하나요?</summary><p>저장하지 않아요. 같은 주소를 짧은 시간 다시 물으면 빠르게 답하려고 서버 메모리에 5분만 두고 지워요.</p></details></div></section>
 <p class="qc-disclaimer">이 도구는 공개된 블록체인 정보로 만든 추정이며 투자·법률 조언이 아니에요.</p>
 </main>
-<script src="/quantum-check.js?v=10062" defer></script>
+<script src="/quantum-check.js?v=10063" defer></script>
 <script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10062"></script></body></html>
