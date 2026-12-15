@@ -40,3 +40,9 @@ pre{overflow:auto;background:rgba(0,0,0,.3);padding:12px;border-radius:10px;font
 .pay-dl code{word-break:break-all}
 #account .row input{flex:1 1 auto;min-width:8em}
 #account .row button{flex:0 0 auto}
+.pay-balance{font-size:1.05em;margin:4px 0 10px}
+.row.wrap{flex-wrap:wrap}
+.pay-wallets{margin:8px 0}
+.pay-qr{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.pay-qr img{background:#fff;border-radius:8px;padding:4px}
+.small-h{font-size:1em;margin-top:14px}

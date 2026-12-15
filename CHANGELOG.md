@@ -1,5 +1,17 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.61 - 2026-12-15
+
+- 공증 API 결제를 쉽게:
+  - **지갑으로 바로 결제**: 주문 화면의 버튼을 누르면 MetaMask(Polygon)·TronLink(Tron) 결제 창이 받는 주소·금액이 채워진 채 열립니다. 고객 지갑이 USDT `transfer`를 서명해 보내고, 서버는 여전히 키가 없습니다. Polygon 네트워크가 지갑에 없으면 추가를 요청합니다.
+  - **결제 QR**: Polygon은 EIP-681(`ethereum:<USDT>@137/transfer?address=…&uint256=…`)로 휴대폰 지갑에서 바로 결제 화면이 열리고, Tron은 받는 주소를 담습니다. 휴대폰에 지갑이 없으면 "MetaMask 앱에서 열기" 링크를 보여 줍니다.
+- **충전식 잔액**: 들어온 USDT는 계정 잔액에 쌓이고 요금제 가격만큼 빠집니다. 모든 증감은 장부(`ieum_proof_ledger`)에 남고 내 계정에 "잔액 내역"으로 보입니다.
+  - 금액이 딱 맞지 않아도 ±5%(최소 2 USDT) 안의 기다리는 주문이 한 계정뿐이면 그 주문으로 연결합니다(거래소 출금 수수료 대비).
+  - 모자라면 남은 금액(+새 끝자리)으로 주문 금액을 바꾸고 60분 더 기다립니다. 남으면 잔액으로 남습니다.
+  - 잔액이 요금제 가격 이상이면 "잔액으로 결제"로 바로 켭니다. 주문을 만들 때도 잔액만큼 뺀 금액만 보내면 됩니다.
+  - 관리자 `POST /api/admin/proof/payments/assign`(network·txHash·accountId): 주인을 못 찾은 입금을 계정 잔액에 넣고, 기다리는 주문이 있으면 이어서 채웁니다.
+- DB `migrate-1.0.0.61.sql`: 계정 `balance_units`, 주문 `price_units`·네트워크 `balance`, 입금 `account_id`, `ieum_proof_ledger`. 시작 시 자동 적용.
+
 ## 1.0.0.60 - 2026-12-15
 
 - USDT 결제 Polygon 확인 고침: 148에서 기본 RPC(publicnode)에 연결되지 않아 Polygon 입금 확인이 실패하고 있었습니다(Tron은 정상).

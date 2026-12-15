@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {MONTHS,USDT,formatUsdt,isTronAddress,payConfig,payNetworks,priceUnits,scanPolygon,scanTron} from '../lib/proof-pay.js';
+import {MONTHS,TOLERANCE_PERCENT,TOLERANCE_UNITS,USDT,formatUsdt,isTronAddress,orderView,payConfig,payNetworks,payUri,priceUnits,scanPolygon,scanTron} from '../lib/proof-pay.js';
 
 const POLY='0x1111111111111111111111111111111111111111',TRON='TD5gsCwxykWsLN9aPrq2TAfNjByuZKYp4E';
 const cfg=payConfig({IEUM_PAY_POLYGON_ADDRESS:POLY,IEUM_PAY_TRON_ADDRESS:TRON,IEUM_PAY_POLYGON_RPC:'http://rpc',IEUM_PAY_TRON_API:'http://tron/',IEUM_PAY_POLYGON_CONFIRMATIONS:'10',IEUM_PAY_POLYGON_SPAN:'100',IEUM_PAY_POLYGON_CHUNKS:'1'});
@@ -69,4 +69,20 @@ test('payment wiring: migration, server routes, compose env',async()=>{
   assert.match(sql,/PRIMARY KEY\(network,tx_hash,log_index\)/);
   const compose=await readFile(new URL('../docker-compose.yml',import.meta.url),'utf8');
   for(const k of ['IEUM_PAY_POLYGON_ADDRESS','IEUM_PAY_TRON_ADDRESS','IEUM_PAY_POLYGON_SPAN'])assert.ok(compose.includes(k),k);
+});
+
+test('wallet pay data: EIP-681 QR for Polygon, address for Tron, order view for balance orders',()=>{
+  const row={id:'x',plan:'starter',months:1,network:'polygon',pay_to:POLY,amount_units:'19031400',price_units:'19000000',status:'pending'};
+  assert.equal(payUri(row),`ethereum:${USDT.polygon.contract}@137/transfer?address=${POLY}&uint256=19031400`);
+  assert.equal(payUri({...row,network:'tron',pay_to:TRON}),TRON);
+  const v=orderView(row);assert.equal(v.amount,'19.0314');assert.equal(v.price,'19');assert.equal(v.amountUnits,'19031400');assert.equal(v.token,USDT.polygon.contract);
+  const b=orderView({...row,network:'balance',pay_to:'',amount_units:'99000000',price_units:'99000000',status:'paid'});assert.equal(b.token,null);assert.equal(b.uri,'');assert.equal(b.txUrl,null);
+  assert.equal(TOLERANCE_UNITS,2_000_000n);assert.equal(TOLERANCE_PERCENT,5n);
+});
+
+test('balance migration and routes are wired',async()=>{
+  const sql=await readFile(new URL('../db/migrate-1.0.0.61.sql',import.meta.url),'utf8');
+  for(const s of ['balance_units','ieum_proof_ledger','price_units',"CHECK(network IN ('polygon','tron','balance'))"])assert.ok(sql.includes(s),s);
+  const server=await readFile(new URL('../server.js',import.meta.url),'utf8');
+  for(const s of ["'1.0.0.61'",'/api/admin/proof/payments/assign','payWithBalance','/qr$/i'])assert.ok(server.includes(s),s);
 });
