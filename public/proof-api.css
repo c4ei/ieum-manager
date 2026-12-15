@@ -57,3 +57,4 @@ pre{overflow:auto;background:rgba(0,0,0,.3);padding:12px;border-radius:10px;font
 .qw-item .qw-actions button{font-size:.85em;padding:4px 10px}
 .qw-addr{display:block;margin-top:2px;word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em}
 .qw-doc code{overflow-wrap:anywhere;word-break:break-word}
+.qb-report{margin:6px 0 0}

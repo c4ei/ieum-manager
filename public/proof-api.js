@@ -33,9 +33,9 @@ async function account(){
   renderPay();
   plans().catch(()=>{});
 }
-const planName=p=>({free:'무료',starter:'스타터',business:'비즈니스',enterprise:'엔터프라이즈'}[p]||p);
+const planName=p=>({free:'무료',starter:'스타터',business:'비즈니스',enterprise:'엔터프라이즈',qreport:'양자 위험 보고서'}[p]||p);
 const NET={polygon:'Polygon (USDT)',tron:'Tron (USDT TRC-20)'};
-const ledgerName=r=>({deposit:'입금',plan:'요금제 결제',admin:'관리자 조정'}[r]||r);
+const ledgerName=r=>({deposit:'입금',plan:'요금제 결제',admin:'관리자 조정',report:'보고서 결제'}[r]||r);
 const PRICE={starter:19,business:99};
 function balanceButton(){const need=(PRICE[$('pay-plan').value]||0)*Number($('pay-months').value);$('pay-balance').hidden=!(Number(state?.account?.balance||0)>=need&&need>0);}
 $('pay-plan').onchange=$('pay-months').onchange=()=>state&&balanceButton();
@@ -79,7 +79,7 @@ function renderPay(){
   const sel=$('pay-network');if(sel.options.length!==nets.length)sel.replaceChildren(...nets.map(n=>el('option',{value:n},NET[n]||n)));
   const open=(state.orders||[]).find(o=>o.status==='pending');showOrder(open||null);
   $('orders').replaceChildren(...(state.orders||[]).filter(o=>o!==open&&o.status!=='cancelled').slice(0,5).map(o=>el('li',{},el('b',{},planName(o.plan)),' ',
-    el('span',{className:'muted'},`${o.months}개월`,` · ${o.price||o.amount} USDT · `,o.network==='balance'?'잔액 결제':orderStatus(o.status),' · '+when(o.createdAt)),' ',
+    el('span',{className:'muted'},o.plan==='qreport'?'PDF':`${o.months}개월`,` · ${o.price||o.amount} USDT · `,o.network==='balance'?'잔액 결제':orderStatus(o.status),' · '+when(o.createdAt)),' ',
     o.txUrl?el('a',{href:o.txUrl,target:'_blank',rel:'noopener'},'거래 보기'):null)));
 }
 function showOrder(o){
@@ -168,9 +168,27 @@ async function loadJobs(){
       const bar=el('div',{className:'qb-bar'},el('i'));bar.firstChild.style.width=`${j.total?Math.round(j.done/j.total*100):0}%`;
       const sum=el('p',{className:'qb-sum muted'},...Object.entries(RISK).filter(([k])=>j.summary?.[k]).flatMap(([k,v])=>[el('b',{},v),`${num(j.summary[k])} `]));
       return el('li',{},el('b',{},j.label||when(j.createdAt)),' ',el('span',{className:'muted'},JOB[j.status]||j.status,` · ${num(j.done)}/${num(j.total)}`),' ',
-        j.status==='done'?el('a',{href:`/api/proof/account/quantum/jobs/${j.id}?format=csv`},'CSV 받기'):null,bar,sum);
+        j.status==='done'?el('a',{href:`/api/proof/account/quantum/jobs/${j.id}?format=csv`},'CSV 받기'):null,bar,sum,
+        j.status==='done'?reportRow(j):null);
     }):[el('li',{className:'muted'},'아직 일괄 확인한 작업이 없어요.')]));
     if(d.items.some(j=>j.status!=='done'))jobTimer=setTimeout(loadJobs,5000);
+  }catch(e){say('qb-msg',e.message);}
+}
+// 양자 위험 보고서 PDF(1.0.0.67): 결제 전에는 결제 버튼, 결제 뒤에는 한국어·영어 PDF 받기
+function reportRow(j){
+  const base=`/api/proof/account/quantum/jobs/${j.id}/report`;
+  if(j.reportPaid)return el('p',{className:'qb-report'},el('b',{},'PDF 보고서'),' ',el('a',{href:`${base}?lang=ko`},'한국어'),' · ',el('a',{href:`${base}?lang=en`},'English'));
+  return el('p',{className:'qb-report'},el('button',{type:'button',className:'ghost small',textContent:`PDF 보고서 만들기 · ${j.reportPrice} USDT`,onclick:()=>buyReport(j)}));
+}
+async function buyReport(j){
+  say('qb-msg','');
+  try{
+    const network=$('pay-network')?.value||'polygon';
+    const d=await api(`/api/proof/account/quantum/jobs/${j.id}/report`,{method:'POST',body:JSON.stringify({network})});
+    if(d.paid){say('qb-msg','결제했어요. 이제 PDF를 받을 수 있어요.');await account();return;}
+    state.orders=[d.order,...(state.orders||[]).filter(o=>o.status!=='pending')];renderPay();
+    say('qb-msg','아래 결제 칸의 금액을 보내면 보고서가 열려요. 잔액이 있으면 그만큼 빼고 보낼 금액을 정했어요.');
+    $('pay-order').scrollIntoView({behavior:'smooth',block:'center'});
   }catch(e){say('qb-msg',e.message);}
 }
 $('qb-go').onclick=async()=>{
