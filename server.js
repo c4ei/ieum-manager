@@ -705,7 +705,7 @@ async function scanProofPayments(){
     await expireOrders(query).catch(()=>{});
     for(const [network,scan] of [['polygon',scanPolygon],['tron',scanTron]]){
       if(!payCfg[network].enabled)continue;
-      try{const r=await scan({query,pool,cfg:payCfg});payLast[network]={at:new Date().toISOString(),ok:true,to:r.to};
+      try{const r=await scan({query,pool,cfg:payCfg});payLast[network]={at:new Date().toISOString(),ok:true,to:r.to,behind:r.behind??null};
         for(const x of r.results||[])if(x.status==='paid')await audit({action:'proof-order-paid',network,orderId:x.orderId,accountId:x.accountId,plan:x.plan});}
       catch(error){payLast[network]={at:new Date().toISOString(),ok:false,error:String(error.message).slice(0,200)};}
     }

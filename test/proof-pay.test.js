@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {MONTHS,USDT,formatUsdt,isTronAddress,payConfig,payNetworks,priceUnits,scanPolygon,scanTron} from '../lib/proof-pay.js';
 
 const POLY='0x1111111111111111111111111111111111111111',TRON='TD5gsCwxykWsLN9aPrq2TAfNjByuZKYp4E';
-const cfg=payConfig({IEUM_PAY_POLYGON_ADDRESS:POLY,IEUM_PAY_TRON_ADDRESS:TRON,IEUM_PAY_POLYGON_RPC:'http://rpc',IEUM_PAY_TRON_API:'http://tron/',IEUM_PAY_POLYGON_CONFIRMATIONS:'10',IEUM_PAY_POLYGON_SPAN:'100'});
+const cfg=payConfig({IEUM_PAY_POLYGON_ADDRESS:POLY,IEUM_PAY_TRON_ADDRESS:TRON,IEUM_PAY_POLYGON_RPC:'http://rpc',IEUM_PAY_TRON_API:'http://tron/',IEUM_PAY_POLYGON_CONFIRMATIONS:'10',IEUM_PAY_POLYGON_SPAN:'100',IEUM_PAY_POLYGON_CHUNKS:'1'});
 function memQuery(){const state={};return Object.assign(async(sql,params)=>{
   if(sql.startsWith('SELECT cursor'))return {rows:state[params[0]]===undefined?[]:[{cursor:state[params[0]]}]};
   if(sql.startsWith('INSERT INTO ieum_proof_pay_state')){state[params[0]]=params[1];return {rows:[]};}
@@ -36,6 +36,20 @@ test('Polygon scan reads confirmed Transfer logs to the pay address and moves th
   const again=await scanPolygon({query,pool:null,cfg,fetchFn,apply:async()=>({})});assert.equal(again.from,890);assert.equal(again.to,989);
 });
 
+test('Polygon scan reads several small chunks and falls back to the next RPC',async()=>{
+  const c=payConfig({IEUM_PAY_POLYGON_ADDRESS:POLY,IEUM_PAY_POLYGON_RPC:'http://bad, http://good',IEUM_PAY_POLYGON_CONFIRMATIONS:'10'});
+  assert.deepEqual(c.polygon.rpcs,['http://bad','http://good']);assert.equal(c.polygon.span,50);assert.equal(c.polygon.maxChunks,8);
+  assert.deepEqual(payConfig({}).polygon.rpcs,['https://polygon.drpc.org','https://1rpc.io/matic']);
+  const query=memQuery(),ranges=[];
+  const fetchFn=async(url,{body})=>{if(url==='http://bad')throw new Error('fetch failed');const m=JSON.parse(body);
+    if(m.method==='eth_getLogs'){const f=parseInt(m.params[0].fromBlock,16),t=parseInt(m.params[0].toBlock,16);ranges.push([f,t]);
+      if(t-f+1>50)return {json:async()=>({jsonrpc:'2.0',id:1,error:{message:'limited to 0 - 50 blocks range'}})};}
+    return {json:async()=>({jsonrpc:'2.0',id:1,result:m.method==='eth_blockNumber'?'0x3e8':[]})};};
+  const r=await scanPolygon({query,pool:null,cfg:c,fetchFn,apply:async()=>({})});
+  assert.equal(r.from,790);assert.equal(r.to,990);assert.equal(r.behind,0);assert.equal(ranges.length,5);
+  assert.deepEqual(ranges[0],[790,839]);assert.deepEqual(ranges[4],[990,990]);assert.equal(query.state.polygon,'990');
+});
+
 test('Tron scan keeps only USDT transfers to the pay address',async()=>{
   const applied=[],query=memQuery();let seen='';
   const data=[{transaction_id:'AA',token_info:{address:USDT.tron.contract},from:'Tx',to:TRON,type:'Transfer',value:'57062000',block_timestamp:5000},
@@ -54,5 +68,5 @@ test('payment wiring: migration, server routes, compose env',async()=>{
   assert.match(sql,/UNIQUE INDEX IF NOT EXISTS ieum_proof_orders_pending_amount ON ieum_proof_orders\(network,amount_units\) WHERE status='pending'/);
   assert.match(sql,/PRIMARY KEY\(network,tx_hash,log_index\)/);
   const compose=await readFile(new URL('../docker-compose.yml',import.meta.url),'utf8');
-  for(const k of ['IEUM_PAY_POLYGON_ADDRESS','IEUM_PAY_TRON_ADDRESS'])assert.ok(compose.includes(k),k);
+  for(const k of ['IEUM_PAY_POLYGON_ADDRESS','IEUM_PAY_TRON_ADDRESS','IEUM_PAY_POLYGON_SPAN'])assert.ok(compose.includes(k),k);
 });
