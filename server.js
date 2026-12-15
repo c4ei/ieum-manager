@@ -15,6 +15,7 @@ import {createVoucherSecrets,isPayoutHash,formatVoucherAmount,parseVoucherAmount
 import {decryptVoucherSecret,encryptVoucherSecret} from './lib/voucher-archive.js';
 import {jwtAdmin,jwtUser} from './lib/admin-auth.js';
 import {ACCRUAL_DAILY_CAP_WEI,buildIncidentEvent,incidentConfirmation,kstDate} from './lib/accrual.js';
+import {SIM_METHODS,capGas,createSimGuard} from './lib/rpc-sim.js';
 import {createAlertMailer,createTrialMailer,createVerificationToken,emailDigest,normalizeEmail,validEmail,verificationDigest} from './lib/trial-email.js';
 import {buildNameTx,lookupName,nameIncome,namesContract,normalizeName,ownedNames,priceTable,reverseName} from './lib/names.js';
 import {buildEscrowTx,dealsOf,defaultArbiter,DURATION_DAYS,escrowContract,getDeal,pendingOf} from './lib/escrow.js';
@@ -897,6 +898,7 @@ async function walletApi(req,res,url){
   return json(res,201,{ok:true,remaining:gate.remaining});
 }
 
+const simGuard=createSimGuard();
 async function publicRpc(req,res){
   const cors={'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type'};
   if(req.method==='OPTIONS'){res.writeHead(204,cors);return res.end();}
@@ -907,8 +909,17 @@ async function publicRpc(req,res){
   let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>131072)return send(413,{error:'too large'});}
   let body;try{body=JSON.parse(raw);}catch{return send(400,{jsonrpc:'2.0',id:null,error:{code:-32700,message:'parse error'}});}
   const batch=Array.isArray(body)?body:[body];if(!batch.length||batch.length>20)return send(400,{error:'batch 1~20'});
+  if(batch.filter(item=>SIM_METHODS.has(item?.method)).length>simGuard.cfg.perBatch)return send(400,{jsonrpc:'2.0',id:null,error:{code:-32600,message:`한 번에 보낼 수 있는 시뮬레이션은 ${simGuard.cfg.perBatch}개까지입니다.`}});
   const out=await Promise.all(batch.map(async item=>{const id=item?.id??null;
     if(!PUBLIC_RPC_METHODS.has(item?.method))return {jsonrpc:'2.0',id,error:{code:-32601,message:'허용되지 않은 메서드입니다.'}};
+    if(SIM_METHODS.has(item.method)){
+      if(!simGuard.allowIp(requestIp(req)))return {jsonrpc:'2.0',id,error:{code:-32005,message:'시뮬레이션 요청이 너무 많습니다. 잠시 후 다시 시도하세요.'}};
+      const release=await simGuard.acquire();
+      if(!release)return {jsonrpc:'2.0',id,error:{code:-32005,message:'시뮬레이션 요청이 몰려 있습니다. 잠시 후 다시 시도하세요.'}};
+      try{return {jsonrpc:'2.0',id,result:(await rpc(voucherRpcUrl,item.method,capGas(item.params,simGuard.cfg.gas),15000)).result};}
+      catch(error){return {jsonrpc:'2.0',id,error:{code:-32000,message:String(error.message||error).slice(0,300)}};}
+      finally{release();}
+    }
     if(['eth_sendRawTransaction','ieum_sendSignedTransaction'].includes(item.method)){const gate=await dailyGate(requestIp(req),'rpc-send');if(!gate.allowed)return {jsonrpc:'2.0',id,error:{code:-32005,message:`오늘 이 네트워크에서 보낼 수 있는 거래 수(${gate.limit}건)를 넘었어요.`}};}
     try{return {jsonrpc:'2.0',id,result:(await rpc(voucherRpcUrl,item.method,Array.isArray(item.params)?item.params:[],15000)).result};}
     catch(error){return {jsonrpc:'2.0',id,error:{code:-32000,message:String(error.message||error).slice(0,300)}};}}));
