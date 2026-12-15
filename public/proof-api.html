@@ -10,7 +10,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://iem.aah.name/"},{"@type":"ListItem","position":2,"name":"공증 API","item":"https://iem.aah.name/proof/api"}]}</script>
 <!-- seo:end -->
-<link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10019"><link rel="stylesheet" href="/names.css?v=10024"><link rel="stylesheet" href="/proof.css?v=10034"><link rel="stylesheet" href="/site-bar.css?v=10032"><link rel="stylesheet" href="/proof-api.css?v=10061"></head><body>
+<link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10019"><link rel="stylesheet" href="/names.css?v=10024"><link rel="stylesheet" href="/proof.css?v=10034"><link rel="stylesheet" href="/site-bar.css?v=10032"><link rel="stylesheet" href="/proof-api.css?v=10064"></head><body>
 <!-- site-bar:start -->
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
 <header class="site-bar"><div class="site-bar-in">
@@ -86,6 +86,15 @@
 <div id="batch-result" hidden><h3>공증 결과</h3><p id="batch-summary" class="muted"></p><ol id="batch-done" class="batch-list"></ol></div>
 <h3>최근 공증</h3><ul id="recent" class="proof-list"></ul></section>
 
+<section class="card" id="qbulk-card" hidden><h2>양자 위험 일괄 확인</h2>
+<p class="muted">비트코인·이더리움 주소를 한 줄에 하나씩(쉼표·공백도 돼요) 넣으면 공개키 노출과 잔액으로 양자 위험도를 한꺼번에 확인해요. 주소 1개가 공증 1건처럼 이번 달 한도에서 빠져요. 한 번에 최대 5,000개, 결과는 7일 뒤 지워요.</p>
+<label class="field">작업 이름 (선택)<input id="qb-label" maxlength="80" placeholder="예: 거래소 콜드월렛 점검"></label>
+<textarea id="qb-input" class="qb-input" rows="6" spellcheck="false" placeholder="bc1q…&#10;1…&#10;0x…" data-no-i18n></textarea>
+<div class="row gap wrap"><button id="qb-go" type="button" class="primary">일괄 확인 시작</button><span id="qb-count" class="muted"></span></div>
+<p id="qb-msg" class="muted"></p>
+<ul id="qb-jobs" class="proof-list"></ul>
+</section>
+
 <section class="card"><h2>API 사용법</h2>
 <p>모든 요청에 <code>X-API-Key</code> 헤더를 붙여요. 지문은 <code>0x</code> + 64자리 SHA-256 hex예요.</p>
 <h3>공증하기</h3>
@@ -98,6 +107,19 @@
 curl https://iem.aah.name/api/proof/v1/usage -H "X-API-Key: ipk_…"</code></pre>
 <h3>누구나 확인 (키 필요 없음)</h3>
 <pre><code>curl https://iem.aah.name/api/proof/v1/verify/0x9f86…0a08</code></pre>
-<p class="muted">응답의 <code>path</code>로 지문에서 시작해 두 값을 정렬해 붙이고 keccak256을 반복하면 <code>root</code>가 나와요. 그 <code>root</code>가 공증 계약(IeumAttest)의 <code>uid</code> 기록과 같으면 확인 끝이에요.</p></section>
+<p class="muted">응답의 <code>path</code>로 지문에서 시작해 두 값을 정렬해 붙이고 keccak256을 반복하면 <code>root</code>가 나와요. 그 <code>root</code>가 공증 계약(IeumAttest)의 <code>uid</code> 기록과 같으면 확인 끝이에요.</p>
+<h3>양자 위험 일괄 확인</h3>
+<pre><code>curl -X POST https://iem.aah.name/api/proof/v1/quantum/jobs \
+  -H "X-API-Key: ipk_…" -H "content-type: application/json" \
+  -d '{"label":"점검","addresses":["bc1q…","0x…"]}'
+curl https://iem.aah.name/api/proof/v1/quantum/jobs/&lt;작업 번호&gt; -H "X-API-Key: ipk_…"
+curl "https://iem.aah.name/api/proof/v1/quantum/jobs/&lt;작업 번호&gt;?format=csv" -H "X-API-Key: ipk_…" -o result.csv</code></pre>
+<p class="muted">작업은 차례로 처리돼요(공개 블록체인 API 한도 때문에 주소가 많으면 몇십 분 걸릴 수 있어요). <code>status</code>가 <code>done</code>이 되면 끝이에요. 끝내 확인하지 못한 주소는 사용량을 돌려줘요.</p>
+<h3>GitHub Action으로 릴리스 자동 공증</h3>
+<pre><code>- uses: c4ei/ieum-notarize-action@v1
+  with:
+    api-key: ${{ secrets.IEUM_API_KEY }}
+    files: dist/*</code></pre>
+<p class="muted">릴리스 파일 지문을 자동으로 공증하고 파일마다 증명서 링크를 남겨요. <a href="https://github.com/marketplace/actions/ieum-notarize-release-files" rel="noopener" target="_blank">GitHub Marketplace에서 보기</a></p></section>
 </main>
-<script type="module" src="/proof-api.js?v=10061"></script><script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10062"></script></body></html>
+<script type="module" src="/proof-api.js?v=10064"></script><script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10064"></script></body></html>

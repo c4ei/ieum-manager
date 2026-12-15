@@ -46,3 +46,7 @@ pre{overflow:auto;background:rgba(0,0,0,.3);padding:12px;border-radius:10px;font
 .pay-qr{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:8px 0}
 .pay-qr img{background:#fff;border-radius:8px;padding:4px}
 .small-h{font-size:1em;margin-top:14px}
+.qb-input{width:100%;box-sizing:border-box;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em;padding:10px;border-radius:10px;border:1px solid rgba(127,180,220,.35);background:rgba(255,255,255,.04);color:inherit;margin:8px 0}
+.qb-bar{height:6px;border-radius:3px;background:rgba(127,180,220,.2);overflow:hidden;margin:6px 0}.qb-bar i{display:block;height:100%;background:#6be0a0}
+.qb-sum b{margin-right:8px}
+#qbulk-card .field input{width:100%;box-sizing:border-box}

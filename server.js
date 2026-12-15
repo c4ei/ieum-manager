@@ -31,6 +31,7 @@ import {pqEvmGas,rpcCaller} from './lib/admin-chain.js';
 import {MAX_KEYS,PLANS,accountByKey,batchView,confirmBatch,ensureAccount,newApiKey,normalizeHashes,readApiKey,recordsByHash,refundBatch,reserveBatch,submitBatch,usageOf} from './lib/proof-service.js';
 import {MONTHS,assignPayment,createOrder,expireOrders,formatUsdt,ledgerOf,orderView,payConfig,payNetworks,payWithBalance,scanPolygon,scanTron} from './lib/proof-pay.js';
 import {checkAddress,quantumConfig,shareMeta} from './lib/quantum-check.js';
+import {createJob,jobView,jobsOf,processJobs,purgeOldJobs,toCsv} from './lib/quantum-bulk.js';
 import {createReleaseCache} from './lib/dev-releases.js';
 import {AAH_CHAIN_ID,checkClaim,claimMessage,deadlinePassed,loadSnapshot} from './lib/aah-migration.js';
 import {indexNowKey,injectVerification,verificationMeta} from './lib/seo-verify.js';
@@ -655,6 +656,7 @@ async function proofV1Api(req,res,url){
     if(!account)return json(res,401,{error:'API 키가 필요합니다. X-API-Key 헤더로 보내 주세요.'});
     if(!proofKeyAllowed(account.key_id))return json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도하세요.'});
     if(kind==='usage'&&req.method==='GET')return json(res,200,await usageOf(query,account));
+    if(kind==='quantum')return await quantumJobsApi(req,res,url,account,url.pathname.slice('/api/proof/v1/quantum/'.length).split('/'));
     if(kind==='notarize'&&req.method==='POST')return json(res,200,await notarizeFor(account,await readJson(req,200_000)));
     if(kind==='batches'&&req.method==='GET'){
       if(!arg)return json(res,200,{items:(await query('SELECT id,status,root,item_count,tx_hash,created_at FROM ieum_proof_batches WHERE account_id=$1 ORDER BY created_at DESC LIMIT 50',[account.id])).rows});
@@ -689,6 +691,7 @@ async function proofAccountApi(req,res,url){
     if(req.method==='POST'&&m){await query('UPDATE ieum_proof_keys SET revoked_at=now() WHERE id=$1 AND account_id=$2 AND revoked_at IS NULL',[m[1],account.id]);return json(res,200,{ok:true});}
     if(req.method==='POST'&&tail==='/name'){const input=await readJson(req);await query('UPDATE ieum_proof_accounts SET display_name=$2,updated_at=now() WHERE id=$1',[account.id,String(input.displayName||'').trim().slice(0,40)]);return json(res,200,{ok:true});}
     if(req.method==='POST'&&tail==='/notarize')return json(res,200,await notarizeFor(account,await readJson(req,200_000)));
+    if(tail.startsWith('/quantum/'))return await quantumJobsApi(req,res,url,account,tail.slice('/quantum/'.length).split('/'));
     if(req.method==='POST'&&tail==='/orders'){
       if(!proofKeyAllowed(`order:${account.id}`,10))return json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도하세요.'});
       const input=await readJson(req);
@@ -708,6 +711,27 @@ async function proofAccountApi(req,res,url){
     if(req.method==='GET'&&b){const view=await batchView(query,b[1],account.id);return view?json(res,200,view):json(res,404,{error:'없는 묶음입니다.'});}
     return json(res,404,{error:'not found'});
   }catch(error){return json(res,error.status||(/올바르지|넣어|최대|빈 해시|본문/.test(error.message)?400:502),{error:error.message});}
+}
+// 양자 위험 일괄 확인(1.0.0.64): API 키·AAH 로그인 공통. parts = ['jobs', id?]
+async function quantumJobsApi(req,res,url,account,parts){
+  if(parts[0]!=='jobs')return json(res,404,{error:'not found'});
+  if(req.method==='POST'&&!parts[1]){
+    if(!proofKeyAllowed(`qj:${account.id}`,10))return json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도하세요.'});
+    const input=await readJson(req,400_000),job=await createJob(pool,account,input.addresses,input.label);
+    return json(res,201,{...job,status:'queued',check:`/api/proof/v1/quantum/jobs/${job.id}`});
+  }
+  if(req.method==='GET'&&!parts[1])return json(res,200,{items:await jobsOf(query,account.id)});
+  if(req.method==='GET'&&/^[0-9a-f-]{36}$/i.test(parts[1]||'')){
+    const view=await jobView(query,parts[1],account.id);if(!view)return json(res,404,{error:'없는 작업입니다.'});
+    if(url.searchParams.get('format')==='csv'){res.writeHead(200,{'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="quantum-${view.id.slice(0,8)}.csv"`,'cache-control':'no-store'});return res.end('\ufeff'+toCsv(view));}
+    return json(res,200,view);
+  }
+  return json(res,404,{error:'not found'});
+}
+let quantumBusy=false;
+async function runQuantumBulk(){
+  if(quantumBusy)return;quantumBusy=true;
+  try{await processJobs({query,check:a=>checkAddress(a,{cfg:quantumCfg}),perTick:Math.max(1,Number(process.env.IEUM_QUANTUM_BULK_PER_TICK||3))});}catch{}finally{quantumBusy=false;}
 }
 // 양자 위험 주소 확인(1.0.0.62). 주소는 기록하지 않고(DB·로그·URL 없음) 5분만 메모리에 캐시합니다. IP당 분당 20회.
 const quantumCfg=quantumConfig(),quantumCache=new Map();
@@ -1167,10 +1191,12 @@ async function handleRequest(req,res){
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   // 1.0.0.46은 19·28이 만든 테이블에 열을 더하므로 순서대로 적용합니다. 하나가 실패해도 다음 것을 시도합니다.
-  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
+  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
   setInterval(sweepProofBatches,5000).unref();
   setInterval(scanProofPayments,30_000).unref();
+  setInterval(runQuantumBulk,2000).unref();
+  setInterval(()=>purgeOldJobs(query).catch(()=>{}),3600_000).unref();
   // 토큰이 없으면 봇은 켜지지 않는다. 롱폴링이라 웹 경로를 따로 열지 않는다.
   createTelegramBot({cfg:telegramConfig(),snapshot,query}).start();
 }
