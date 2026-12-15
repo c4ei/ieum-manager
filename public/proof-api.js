@@ -18,8 +18,8 @@ async function plans(){
 
 async function account(){
   try{state=await api('/api/proof/account');}
-  catch(e){if(e.status===401){$('login').hidden=false;$('account').hidden=true;$('batch-card').hidden=true;$('login-link').href=`https://aah.name/auth/login?returnUrl=${encodeURIComponent(location.href)}`;return;}throw e;}
-  $('login').hidden=true;$('account').hidden=false;$('batch-card').hidden=false;
+  catch(e){if(e.status===401){$('login').hidden=false;$('account').hidden=true;$('batch-card').hidden=true;$('qbulk-card').hidden=true;$('login-link').href=`https://aah.name/auth/login?returnUrl=${encodeURIComponent(location.href)}`;return;}throw e;}
+  $('login').hidden=true;$('account').hidden=false;$('batch-card').hidden=false;$('qbulk-card').hidden=false;loadJobs();
   const u=state.usage,plan=state.account.plan;
   $('plan').replaceChildren(planName(plan),...(state.account.planUntil&&plan!=='free'?[' · ','기한',' '+new Date(state.account.planUntil).toLocaleDateString('ko-KR')]:[]));
   say('used',`${num(u.used)} / ${num(u.quota)}`);say('remaining',num(u.remaining));
@@ -153,3 +153,31 @@ function showResult(d){
 
 plans().catch(()=>{});account().catch(e=>say('key-msg',e.message));
 window.addEventListener('focus',()=>{if(!$('login').hidden)account().catch(()=>{});});
+
+// ---------- 양자 위험 일괄 확인(1.0.0.64) ----------
+const RISK={high:'높음',medium:'보통',low:'낮음',none:'걸린 돈 없음',unknown:'판단 불가'};
+const JOB={queued:'대기 중',running:'확인 중',done:'완료'};
+let jobTimer=null;
+const countAddr=()=>{const n=new Set($('qb-input').value.split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean)).size;say('qb-count',n?`${num(n)}개 주소`:'');};
+$('qb-input').oninput=countAddr;
+async function loadJobs(){
+  clearTimeout(jobTimer);
+  try{
+    const d=await api('/api/proof/account/quantum/jobs');
+    $('qb-jobs').replaceChildren(...(d.items.length?d.items.map(j=>{
+      const bar=el('div',{className:'qb-bar'},el('i'));bar.firstChild.style.width=`${j.total?Math.round(j.done/j.total*100):0}%`;
+      const sum=el('p',{className:'qb-sum muted'},...Object.entries(RISK).filter(([k])=>j.summary?.[k]).flatMap(([k,v])=>[el('b',{},v),`${num(j.summary[k])} `]));
+      return el('li',{},el('b',{},j.label||when(j.createdAt)),' ',el('span',{className:'muted'},JOB[j.status]||j.status,` · ${num(j.done)}/${num(j.total)}`),' ',
+        j.status==='done'?el('a',{href:`/api/proof/account/quantum/jobs/${j.id}?format=csv`},'CSV 받기'):null,bar,sum);
+    }):[el('li',{className:'muted'},'아직 일괄 확인한 작업이 없어요.')]));
+    if(d.items.some(j=>j.status!=='done'))jobTimer=setTimeout(loadJobs,5000);
+  }catch(e){say('qb-msg',e.message);}
+}
+$('qb-go').onclick=async()=>{
+  const addresses=$('qb-input').value;if(!addresses.trim())return;
+  $('qb-go').disabled=true;say('qb-msg','');
+  try{const d=await api('/api/proof/account/quantum/jobs',{method:'POST',body:JSON.stringify({addresses,label:$('qb-label').value.trim()})});
+    say('qb-msg',d.invalid?.length?`${num(d.total)}개를 확인해요. 형식이 맞지 않는 ${num(d.invalid.length)}개는 뺐어요.`:`${num(d.total)}개를 확인해요. 끝나면 CSV로 받을 수 있어요.`);
+    $('qb-input').value='';$('qb-label').value='';countAddr();await account();}
+  catch(e){say('qb-msg',e.message);}finally{$('qb-go').disabled=false;}
+};
