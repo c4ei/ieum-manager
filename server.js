@@ -15,7 +15,7 @@ import {createVoucherSecrets,isPayoutHash,formatVoucherAmount,parseVoucherAmount
 import {decryptVoucherSecret,encryptVoucherSecret} from './lib/voucher-archive.js';
 import {jwtAdmin,jwtUser} from './lib/admin-auth.js';
 import {ACCRUAL_DAILY_CAP_WEI,buildIncidentEvent,incidentConfirmation,kstDate} from './lib/accrual.js';
-import {createTrialMailer,createVerificationToken,emailDigest,normalizeEmail,validEmail,verificationDigest} from './lib/trial-email.js';
+import {createAlertMailer,createTrialMailer,createVerificationToken,emailDigest,normalizeEmail,validEmail,verificationDigest} from './lib/trial-email.js';
 import {buildNameTx,lookupName,nameIncome,namesContract,normalizeName,ownedNames,priceTable,reverseName} from './lib/names.js';
 import {buildEscrowTx,dealsOf,defaultArbiter,DURATION_DAYS,escrowContract,getDeal,pendingOf} from './lib/escrow.js';
 import {attestContract,attestationsByAttester,attestationsByHash,FILE_SCHEMA,getAttestation,HASH_PATTERN,notarizeTx,revokeTx} from './lib/attest.js';
@@ -32,6 +32,7 @@ import {MAX_KEYS,PLANS,accountByKey,batchView,confirmBatch,ensureAccount,newApiK
 import {MONTHS,assignPayment,createOrder,expireOrders,formatUsdt,ledgerOf,orderView,payConfig,payNetworks,payWithBalance,scanPolygon,scanTron} from './lib/proof-pay.js';
 import {checkAddress,quantumConfig,shareMeta} from './lib/quantum-check.js';
 import {createJob,jobView,jobsOf,processJobs,purgeOldJobs,toCsv} from './lib/quantum-bulk.js';
+import {createWatch,deleteWatch,deliverEvents,processWatches,purgeWatchEvents,testWatch,updateWatch,watchView,watchesOf,webhookPoster} from './lib/quantum-watch.js';
 import {createReleaseCache} from './lib/dev-releases.js';
 import {AAH_CHAIN_ID,checkClaim,claimMessage,deadlinePassed,loadSnapshot} from './lib/aah-migration.js';
 import {indexNowKey,injectVerification,verificationMeta} from './lib/seo-verify.js';
@@ -82,7 +83,7 @@ const turnstileSiteKey=process.env.IEUM_TURNSTILE_SITE_KEY||'';
 const faucetEnabled=process.env.IEUM_FAUCET_ENABLED==='1',faucetDailyMax=Math.max(0,Number.parseInt(process.env.IEUM_FAUCET_DAILY_MAX||'50',10)||0);
 const faucetWei=(()=>{try{const v=parseVoucherAmount(process.env.IEUM_FAUCET_AMOUNT||'0.0001');return v<=10n**19n?v:0n;}catch{return 0n;}})();
 const walletCaptcha=process.env.IEUM_WALLET_CAPTCHA==='1'&&Boolean(process.env.IEUM_TURNSTILE_SECRET);
-const trialMailer=createTrialMailer();
+const trialMailer=createTrialMailer(),alertMailer=createAlertMailer();
 const trialEmailVerificationMinutes=Math.min(Math.max(Number(process.env.IEUM_TRIAL_EMAIL_VERIFICATION_MINUTES)||1440,15),10080);
 let voucherPayout=Promise.resolve();
 // 출석 적립 1회 금액(wei). 0이면 출석 적립을 끕니다. 하루 0.3 IEUM 한도는 체인이 노드 적립과 함께 지킵니다.
@@ -714,6 +715,7 @@ async function proofAccountApi(req,res,url){
 }
 // 양자 위험 일괄 확인(1.0.0.64): API 키·AAH 로그인 공통. parts = ['jobs', id?]
 async function quantumJobsApi(req,res,url,account,parts){
+  if(parts[0]==='watches')return await quantumWatchApi(req,res,account,parts.slice(1));
   if(parts[0]!=='jobs')return json(res,404,{error:'not found'});
   if(req.method==='POST'&&!parts[1]){
     if(!proofKeyAllowed(`qj:${account.id}`,10))return json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도하세요.'});
@@ -727,6 +729,30 @@ async function quantumJobsApi(req,res,url,account,parts){
     return json(res,200,view);
   }
   return json(res,404,{error:'not found'});
+}
+// 양자 위험 주소 감시(1.0.0.65): parts = [id?, 'test'?]
+async function quantumWatchApi(req,res,account,parts){
+  const [id,action]=parts;
+  if(!id){
+    if(req.method==='GET')return json(res,200,{items:await watchesOf(query,account.id),email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account.owner||'')&&!!alertMailer,hours:watchHours});
+    if(req.method==='POST'){if(!proofKeyAllowed(`qw:${account.id}`,20))return json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도하세요.'});
+      const w=await createWatch(pool,account,await readJson(req));await audit({action:'quantum-watch-created',accountId:account.id,watchId:w.id});return json(res,201,w);}
+    return json(res,405,{error:'허용되지 않은 요청입니다.'});
+  }
+  if(!/^[0-9a-f-]{36}$/i.test(id))return json(res,400,{error:'감시 번호가 올바르지 않습니다.'});
+  if(action==='test'&&req.method==='POST'){const r=await testWatch(query,account,id);return r?json(res,202,r):json(res,404,{error:'없는 감시입니다.'});}
+  if(action)return json(res,404,{error:'not found'});
+  if(req.method==='GET'){const v=await watchView(query,id,account.id);return v?json(res,200,v):json(res,404,{error:'없는 감시입니다.'});}
+  if(req.method==='POST'||req.method==='PATCH'){const r=await updateWatch(pool,account,id,await readJson(req));return r?json(res,200,r):json(res,404,{error:'없는 감시입니다.'});}
+  if(req.method==='DELETE')return (await deleteWatch(query,account,id))?json(res,200,{ok:true}):json(res,404,{error:'없는 감시입니다.'});
+  return json(res,405,{error:'허용되지 않은 요청입니다.'});
+}
+const watchHours=Math.max(1,Number(process.env.IEUM_QUANTUM_WATCH_HOURS||6)),postWebhook=webhookPoster();
+let watchBusy=false;
+async function runQuantumWatch(){
+  if(watchBusy)return;watchBusy=true;
+  try{await processWatches({pool,check:a=>checkAddress(a,{cfg:quantumCfg}),perTick:Math.max(1,Number(process.env.IEUM_QUANTUM_WATCH_PER_TICK||2)),hours:watchHours});
+    await deliverEvents({query,mailer:alertMailer,post:postWebhook});}catch{}finally{watchBusy=false;}
 }
 let quantumBusy=false;
 async function runQuantumBulk(){
@@ -1191,12 +1217,14 @@ async function handleRequest(req,res){
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   // 1.0.0.46은 19·28이 만든 테이블에 열을 더하므로 순서대로 적용합니다. 하나가 실패해도 다음 것을 시도합니다.
-  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
+  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
   setInterval(sweepProofBatches,5000).unref();
   setInterval(scanProofPayments,30_000).unref();
   setInterval(runQuantumBulk,2000).unref();
   setInterval(()=>purgeOldJobs(query).catch(()=>{}),3600_000).unref();
+  setInterval(runQuantumWatch,10_000).unref();
+  setInterval(()=>purgeWatchEvents(query).catch(()=>{}),3600_000).unref();
   // 토큰이 없으면 봇은 켜지지 않는다. 롱폴링이라 웹 경로를 따로 열지 않는다.
   createTelegramBot({cfg:telegramConfig(),snapshot,query}).start();
 }

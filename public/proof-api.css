@@ -50,3 +50,10 @@ pre{overflow:auto;background:rgba(0,0,0,.3);padding:12px;border-radius:10px;font
 .qb-bar{height:6px;border-radius:3px;background:rgba(127,180,220,.2);overflow:hidden;margin:6px 0}.qb-bar i{display:block;height:100%;background:#6be0a0}
 .qb-sum b{margin-right:8px}
 #qbulk-card .field input{width:100%;box-sizing:border-box}
+.qw-secret{word-break:break-all;padding:10px;border-radius:10px;background:rgba(107,224,160,.1);border:1px solid rgba(107,224,160,.35)}
+#qwatch-card .field input{width:100%;box-sizing:border-box}
+.qw-item .qw-meta{display:block;font-size:.88em}
+.qw-item .qw-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.qw-item .qw-actions button{font-size:.85em;padding:4px 10px}
+.qw-addr{display:block;margin-top:2px;word-break:break-all;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em}
+.qw-doc code{overflow-wrap:anywhere;word-break:break-word}
