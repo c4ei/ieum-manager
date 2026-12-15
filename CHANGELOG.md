@@ -1,5 +1,13 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.60 - 2026-12-15
+
+- USDT 결제 Polygon 확인 고침: 148에서 기본 RPC(publicnode)에 연결되지 않아 Polygon 입금 확인이 실패하고 있었습니다(Tron은 정상).
+  - 기본 RPC를 `https://polygon.drpc.org,https://1rpc.io/matic`로 바꾸고, `IEUM_PAY_POLYGON_RPC`에 쉼표로 여러 개를 주면 앞에서부터 쓰고 실패하면 다음 것으로 넘어갑니다.
+  - 무료 RPC의 `eth_getLogs` 범위 제한(drpc 100, 1rpc 50블록)에 맞춰 한 번에 50블록씩, 30초마다 최대 8조각(400블록)까지 읽어 밀린 블록을 따라잡습니다. `IEUM_PAY_POLYGON_SPAN`·`IEUM_PAY_POLYGON_CHUNKS`로 조절합니다.
+  - 관리자 결제 상태에 남은 블록 수(`behind`)를 보여 줍니다.
+- IndexNow 기본 목록에 `/proof`·`/proof/api`를 더했습니다.
+
 ## 1.0.0.59 - 2026-12-14
 
 - 공증 API USDT 결제(Polygon·Tron): `/proof/api` 내 계정에서 요금제(스타터·비즈니스)·기간(1·3·6·12개월)·네트워크를 고르면 결제 주문을 만듭니다.

@@ -7,7 +7,7 @@ import 'dotenv/config';
 import {SITE} from '../lib/site-pages.js';
 import {indexNowKey} from '../lib/seo-verify.js';
 
-export const DEFAULT_PATHS=['/quantum','/en/quantum','/dev/quickstart','/dev','/','/start.html','/learn','/whitepaper.html'];
+export const DEFAULT_PATHS=['/quantum','/en/quantum','/dev/quickstart','/dev','/','/start.html','/learn','/whitepaper.html','/proof','/proof/api'];
 export const ENDPOINTS=['https://api.indexnow.org/indexnow','https://searchadvisor.naver.com/indexnow'];
 
 export function buildPayload(key,paths){
