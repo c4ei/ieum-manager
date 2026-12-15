@@ -1,5 +1,16 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.67 - 2026-12-15
+
+- 양자 위험 보고서 PDF(유료): 끝난 일괄 확인 작업 하나를 한국어·영어 PDF로 받습니다.
+  - 내용: 작업 정보, 위험도별 막대·위험에 놓인 잔액, 핵심 발견, 위험도별 권고, 주소별 표(위험도·잔액 순), 확인 방법, 결과 확인(지문·공증 QR), 안내.
+  - 가격: 주소 100개까지 5 USDT, 1,000개까지 15 USDT, 5,000개까지 39 USDT. 잔액이 충분하면 바로 잔액 결제, 아니면 Polygon·Tron USDT 주문(기존 결제·스캐너 그대로). 결제되면 같은 보고서의 다른 대기 주문은 닫습니다.
+  - 결과 지문 = 같은 작업 CSV 파일의 SHA-256. 처음 내려받을 때 IEUM 체인에 공증(시스템 계정, 고객 한도 차감 없음)하고 증명서 링크·QR을 싣습니다. 공증이 안 되면 다음 내려받기 때 다시 시도합니다.
+  - API: `POST /api/proof/v1/quantum/jobs/:id/report`(`network`: balance·polygon·tron), `GET …/report?lang=ko|en`(결제 전 402와 가격). 로그인 계정은 `/api/proof/account/quantum/jobs/:id/report`. `GET /api/proof/v1/plans`에 `reports` 가격표.
+  - 보고서를 결제한 작업은 7일 대신 90일 보관합니다. 잔액 내역에 "보고서 결제".
+- `/proof/api` 일괄 확인 목록에 "PDF 보고서 만들기 · 가격" 버튼과 결제 뒤 한국어·English 받기, API 사용법 안내. 새 문구 4개 언어 번역.
+- DB `migrate-1.0.0.67.sql`: 주문 `job_id`, 작업 `report_paid_at`, 장부 사유 `report`, `ieum_quantum_reports`. 의존성 `pdfkit` 추가(한글 글꼴은 기존 Noto Sans KR).
+
 ## 1.0.0.66 - 2026-12-15
 
 - 공개 `/rpc` 시뮬레이션 보호: `eth_call`·`eth_estimateGas`가 무한 루프 계약 등으로 노드 CPU와 상태 잠금을 오래 붙잡지 않게 합니다.

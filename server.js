@@ -30,9 +30,10 @@ import {createPayoutWallet} from './lib/payout-wallet.js';
 import {isPayoutRecipient,isPqAddress,normalizeRecipient,pqAccountFromSeed,pqEvmAlias,signPqEvm} from './lib/pq-payout.js';
 import {pqEvmGas,rpcCaller} from './lib/admin-chain.js';
 import {MAX_KEYS,PLANS,accountByKey,batchView,confirmBatch,ensureAccount,newApiKey,normalizeHashes,readApiKey,recordsByHash,refundBatch,reserveBatch,submitBatch,usageOf} from './lib/proof-service.js';
-import {MONTHS,assignPayment,createOrder,expireOrders,formatUsdt,ledgerOf,orderView,payConfig,payNetworks,payWithBalance,scanPolygon,scanTron} from './lib/proof-pay.js';
+import {MONTHS,assignPayment,createOrder,expireOrders,formatUsdt,ledgerOf,orderView,payConfig,payNetworks,payWithBalance,scanPolygon,scanTron,REPORT_TIERS,createReportOrder,reportPriceUnits} from './lib/proof-pay.js';
 import {checkAddress,quantumConfig,shareMeta} from './lib/quantum-check.js';
 import {createJob,jobView,jobsOf,processJobs,purgeOldJobs,toCsv} from './lib/quantum-bulk.js';
+import {buildReportPdf,fingerprintOf} from './lib/quantum-report.js';
 import {createWatch,deleteWatch,deliverEvents,processWatches,purgeWatchEvents,testWatch,updateWatch,watchView,watchesOf,webhookPoster} from './lib/quantum-watch.js';
 import {createReleaseCache} from './lib/dev-releases.js';
 import {AAH_CHAIN_ID,checkClaim,claimMessage,deadlinePassed,loadSnapshot} from './lib/aah-migration.js';
@@ -646,7 +647,7 @@ async function notarizeFor(account,body){
 async function proofV1Api(req,res,url){
   const [kind,arg='']=url.pathname.slice('/api/proof/v1/'.length).split('/');
   try{
-    if(kind==='plans'&&req.method==='GET')return json(res,200,{plans:PLANS,currency:'USDT',networks:payNetworks(payCfg),months:MONTHS,ready:proofReady(),wallet:proofWallet?.address||null,attester:proofWallet?pqEvmAlias(proofWallet.address):null});
+    if(kind==='plans'&&req.method==='GET')return json(res,200,{plans:PLANS,reports:REPORT_TIERS,currency:'USDT',networks:payNetworks(payCfg),months:MONTHS,ready:proofReady(),wallet:proofWallet?.address||null,attester:proofWallet?pqEvmAlias(proofWallet.address):null});
     if(kind==='verify'&&req.method==='GET'){if(!HASH_PATTERN.test(arg))return json(res,400,{error:'파일 해시(0x + 64자리)가 올바르지 않습니다.'});return json(res,200,{hash:arg.toLowerCase(),contract:attestContract()||null,records:await recordsByHash(query,arg)});}
     if(kind==='qr'&&req.method==='GET'){
       const hash=String(url.searchParams.get('hash')||''),batch=String(url.searchParams.get('batch')||'');
@@ -724,12 +725,49 @@ async function quantumJobsApi(req,res,url,account,parts){
     return json(res,201,{...job,status:'queued',check:`/api/proof/v1/quantum/jobs/${job.id}`});
   }
   if(req.method==='GET'&&!parts[1])return json(res,200,{items:await jobsOf(query,account.id)});
-  if(req.method==='GET'&&/^[0-9a-f-]{36}$/i.test(parts[1]||'')){
+  if(parts[2]==='report'&&/^[0-9a-f-]{36}$/i.test(parts[1]||''))return await quantumReportApi(req,res,url,account,parts[1]);
+  if(req.method==='GET'&&/^[0-9a-f-]{36}$/i.test(parts[1]||'')&&!parts[2]){
     const view=await jobView(query,parts[1],account.id);if(!view)return json(res,404,{error:'없는 작업입니다.'});
     if(url.searchParams.get('format')==='csv'){res.writeHead(200,{'content-type':'text/csv; charset=utf-8','content-disposition':`attachment; filename="quantum-${view.id.slice(0,8)}.csv"`,'cache-control':'no-store'});return res.end('\ufeff'+toCsv(view));}
     return json(res,200,view);
   }
   return json(res,404,{error:'not found'});
+}
+// 양자 위험 보고서 PDF(1.0.0.67): POST = 결제(잔액 또는 USDT 주문), GET = PDF(결제한 작업만, ?lang=ko|en)
+async function reportAccount(){
+  const acct=await ensureAccount(query,'system:quantum-reports','IEUM 양자 위험 보고서');
+  if(Number(acct.monthly_quota)<100000)await query('UPDATE ieum_proof_accounts SET monthly_quota=100000,display_name=$2 WHERE id=$1',[acct.id,'IEUM 양자 위험 보고서']);
+  return (await query('SELECT * FROM ieum_proof_accounts WHERE id=$1',[acct.id])).rows[0];
+}
+// 결과 지문을 한 번만 공증합니다. 공증이 아직 안 됐거나 실패했으면 다음 내려받기 때 다시 시도합니다.
+async function reportCert(jobId,fingerprint){
+  let row=(await query('SELECT * FROM ieum_quantum_reports WHERE job_id=$1',[jobId])).rows[0];
+  if(!row)row=(await query('INSERT INTO ieum_quantum_reports(job_id,fingerprint) VALUES($1,$2) ON CONFLICT(job_id) DO UPDATE SET fingerprint=EXCLUDED.fingerprint RETURNING *',[jobId,fingerprint])).rows[0];
+  if(!row.batch_id&&proofReady()){
+    try{const batch=await notarizeFor(await reportAccount(),{hashes:[row.fingerprint]});
+      await query('UPDATE ieum_quantum_reports SET batch_id=$2 WHERE job_id=$1',[jobId,batch.id]);row.batch_id=batch.id;}
+    catch(error){console.error(`보고서 지문 공증 실패: ${String(error.message).slice(0,160)}`);}
+  }
+  if(!row.batch_id)return {fingerprint:row.fingerprint,cert:null};
+  const batch=(await query('SELECT tx_hash,status FROM ieum_proof_batches WHERE id=$1',[row.batch_id])).rows[0];
+  return {fingerprint:row.fingerprint,cert:{url:`https://iem.aah.name/proof/cert?hash=${row.fingerprint}&batch=${row.batch_id}`,txHash:batch?.tx_hash||null}};
+}
+async function quantumReportApi(req,res,url,account,jobId){
+  if(req.method==='POST'){
+    if(!proofKeyAllowed(`qr:${account.id}`,10))return json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도하세요.'});
+    const input=await readJson(req);
+    const r=await createReportOrder(pool,account,{jobId,network:String(input.payWith||input.network||'')},payCfg);
+    if(r.order)await audit({action:'quantum-report-order',accountId:account.id,jobId,orderId:r.order.id,network:r.order.network,paid:r.paid});
+    return json(res,r.paid?200:201,{...r,download:r.paid?`/api/proof/v1/quantum/jobs/${jobId}/report?lang=ko`:null});
+  }
+  if(req.method!=='GET')return json(res,405,{error:'허용되지 않은 요청입니다.'});
+  const view=await jobView(query,jobId,account.id);if(!view)return json(res,404,{error:'없는 작업입니다.'});
+  if(!view.reportPaid)return json(res,402,{error:'보고서를 먼저 결제해 주세요.',price:formatUsdt(reportPriceUnits(view.total))});
+  const lang=url.searchParams.get('lang')==='en'?'en':'ko';
+  const {fingerprint,cert}=await reportCert(jobId,fingerprintOf('\ufeff'+toCsv(view)));
+  const pdf=await buildReportPdf({view,lang,fingerprint,cert});
+  res.writeHead(200,{'content-type':'application/pdf','content-disposition':`attachment; filename="quantum-report-${jobId.slice(0,8)}-${lang}.pdf"`,'cache-control':'no-store'});
+  return res.end(pdf);
 }
 // 양자 위험 주소 감시(1.0.0.65): parts = [id?, 'test'?]
 async function quantumWatchApi(req,res,account,parts){
@@ -1228,7 +1266,7 @@ async function handleRequest(req,res){
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   // 1.0.0.46은 19·28이 만든 테이블에 열을 더하므로 순서대로 적용합니다. 하나가 실패해도 다음 것을 시도합니다.
-  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
+  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
   setInterval(sweepProofBatches,5000).unref();
   setInterval(scanProofPayments,30_000).unref();
