@@ -1,4 +1,4 @@
-// 공증 API·요금제(1.0.0.58, USDT 결제 1.0.0.59): 요금제 표, 내 계정(AAH 로그인)·API 키, 웹에서 여러 파일 한 번에 공증.
+// 공증 API·요금제(1.0.0.58, USDT 결제 1.0.0.59, 지갑 바로 결제·충전 잔액 1.0.0.61): 요금제 표, 내 계정(AAH 로그인)·API 키, 웹에서 여러 파일 한 번에 공증.
 const $=id=>document.getElementById(id),say=(id,t)=>{$(id).textContent=t;};
 const num=n=>Number(n).toLocaleString('ko-KR');
 const when=iso=>iso?new Date(iso).toLocaleString('ko-KR'):'-';
@@ -35,24 +35,64 @@ async function account(){
 }
 const planName=p=>({free:'무료',starter:'스타터',business:'비즈니스',enterprise:'엔터프라이즈'}[p]||p);
 const NET={polygon:'Polygon (USDT)',tron:'Tron (USDT TRC-20)'};
+const ledgerName=r=>({deposit:'입금',plan:'요금제 결제',admin:'관리자 조정'}[r]||r);
+const PRICE={starter:19,business:99};
+function balanceButton(){const need=(PRICE[$('pay-plan').value]||0)*Number($('pay-months').value);$('pay-balance').hidden=!(Number(state?.account?.balance||0)>=need&&need>0);}
+$('pay-plan').onchange=$('pay-months').onchange=()=>state&&balanceButton();
+$('pay-balance').onclick=async()=>{
+  const plan=$('pay-plan').value,months=Number($('pay-months').value);
+  if(!confirm('잔액으로 이 요금제를 결제할까요?'))return;
+  try{await api('/api/proof/account/orders',{method:'POST',body:JSON.stringify({plan,months,payWith:'balance'})});say('pay-msg','잔액으로 결제했어요. 요금제가 켜졌어요.');await account();}
+  catch(e){say('pay-msg',e.message);}
+};
 const orderStatus=s=>({pending:'입금 기다리는 중',paid:'결제 완료',expired:'기한 지남',cancelled:'취소됨'}[s]||s);
 
 // ---------- USDT 결제 ----------
-let payTimer=null;
+let payTimer=null,shownQr='';
+// 지갑 바로 결제: 서버는 키가 없고, 고객 지갑이 USDT transfer(받는 주소, 금액)를 서명해 보냅니다.
+const pad64=h=>h.replace(/^0x/,'').toLowerCase().padStart(64,'0');
+async function payPolygon(o){
+  const eth=window.ethereum;if(!eth)throw new Error('MetaMask 같은 지갑이 필요해요. 휴대폰이면 MetaMask 앱에서 이 페이지를 열어 주세요.');
+  const [from]=await eth.request({method:'eth_requestAccounts'});
+  try{await eth.request({method:'wallet_switchEthereumChain',params:[{chainId:'0x89'}]});}
+  catch(e){if(e.code!==4902)throw e;await eth.request({method:'wallet_addEthereumChain',params:[{chainId:'0x89',chainName:'Polygon',nativeCurrency:{name:'POL',symbol:'POL',decimals:18},rpcUrls:['https://polygon.drpc.org'],blockExplorerUrls:['https://polygonscan.com']}]});}
+  const data='0xa9059cbb'+pad64(o.payTo)+pad64(BigInt(o.amountUnits).toString(16));
+  return eth.request({method:'eth_sendTransaction',params:[{from,to:o.token,data}]});
+}
+async function payTron(o){
+  if(window.tronLink?.request)await window.tronLink.request({method:'tron_requestAccounts'});
+  const tw=window.tronWeb;if(!tw?.defaultAddress?.base58)throw new Error('TronLink가 필요해요. TronLink 앱이나 확장에서 이 페이지를 열고 잠금을 풀어 주세요.');
+  const c=await tw.contract().at(o.token);return c.transfer(o.payTo,o.amountUnits).send({feeLimit:100_000_000});
+}
+$('po-wallet').onclick=async()=>{
+  const o=(state?.orders||[]).find(x=>x.status==='pending');if(!o)return;
+  $('po-wallet').disabled=true;say('po-wallet-msg','지갑에서 확인해 주세요…');
+  try{const tx=await(o.network==='tron'?payTron(o):payPolygon(o));say('po-wallet-msg',`보냈어요. 블록에서 확인되면(1~2분) 자동으로 요금제가 켜져요. 거래 ${String(tx).slice(0,14)}…`);}
+  catch(e){say('po-wallet-msg',e?.code===4001||/reject|cancel|denied/i.test(e?.message||e)?'지갑에서 취소했어요.':(e?.message||String(e)).slice(0,160));}
+  finally{$('po-wallet').disabled=false;}
+};
 function renderPay(){
   const nets=state.payments||[];$('pay-off').hidden=nets.length>0;$('pay-form').hidden=!nets.length;
+  say('balance',state.account.balance||'0');balanceButton();
+  $('ledger').replaceChildren(...(state.ledger?.length?state.ledger.map(l=>el('li',{},el('b',{},`${l.sign}${l.delta} USDT`),' ',
+    el('span',{className:'muted'},ledgerName(l.reason),' · ',`잔액 ${l.balance} USDT`,' · '+when(l.at)))):[el('li',{className:'muted'},'아직 잔액 내역이 없어요.')]));
   const sel=$('pay-network');if(sel.options.length!==nets.length)sel.replaceChildren(...nets.map(n=>el('option',{value:n},NET[n]||n)));
   const open=(state.orders||[]).find(o=>o.status==='pending');showOrder(open||null);
   $('orders').replaceChildren(...(state.orders||[]).filter(o=>o!==open&&o.status!=='cancelled').slice(0,5).map(o=>el('li',{},el('b',{},planName(o.plan)),' ',
-    el('span',{className:'muted'},`${o.months}개월`,` · ${o.amount} USDT · `,orderStatus(o.status),' · '+when(o.createdAt)),' ',
+    el('span',{className:'muted'},`${o.months}개월`,` · ${o.price||o.amount} USDT · `,o.network==='balance'?'잔액 결제':orderStatus(o.status),' · '+when(o.createdAt)),' ',
     o.txUrl?el('a',{href:o.txUrl,target:'_blank',rel:'noopener'},'거래 보기'):null)));
 }
 function showOrder(o){
   clearTimeout(payTimer);$('pay-order').hidden=!o;if(!o)return;
-  say('po-network',NET[o.network]||o.network);say('po-to',o.payTo);say('po-amount',o.amount);say('po-token',o.token);
+  say('po-network',NET[o.network]||o.network);say('po-to',o.payTo);say('po-amount',o.amount);say('po-token',o.token);say('po-price',o.price||o.amount);
+  if(shownQr!==o.id+o.amount){shownQr=o.id+o.amount;$('po-qr').src=`/api/proof/account/orders/${o.id}/qr?a=${o.amountUnits}`;}
+  say('po-qr-note',o.network==='tron'?'휴대폰 지갑 앱으로 찍으면 받는 주소가 들어가요. 금액은 위 보낼 금액을 넣어 주세요.':'휴대폰 지갑 앱으로 찍으면 결제 화면이 열려요.');
+  $('po-wallet').textContent=o.network==='tron'?'TronLink로 바로 결제':'MetaMask로 바로 결제';
+  const mobile=/Android|iPhone|iPad/i.test(navigator.userAgent);
+  $('po-app').hidden=!(o.network==='polygon'&&mobile&&!window.ethereum);$('po-app').href=`https://metamask.app.link/dapp/${location.host}${location.pathname}`;
   $('po-status').replaceChildren(orderStatus(o.status));say('po-expires',when(o.expiresAt));
   $('po-cancel').hidden=o.status!=='pending';
-  if(o.status==='pending')payTimer=setTimeout(async()=>{try{const d=await api(`/api/proof/account/orders/${o.id}`);if(d.order.status==='pending')showOrder(d.order);else{say('pay-msg',d.order.status==='paid'?'결제를 확인했어요. 요금제가 켜졌어요.':orderStatus(d.order.status));await account();}}catch{showOrder(o);}},15000);
+  if(o.status==='pending')payTimer=setTimeout(async()=>{try{const d=await api(`/api/proof/account/orders/${o.id}`);if(d.order.status==='pending'){state.orders=[d.order,...state.orders.filter(x=>x.id!==d.order.id)];if(d.order.amount!==o.amount)say('pay-msg','일부가 들어왔어요. 남은 금액을 다시 보내 주세요.');showOrder(d.order);}else{say('pay-msg',d.order.status==='paid'?'결제를 확인했어요. 요금제가 켜졌어요.':orderStatus(d.order.status));await account();}}catch{showOrder(o);}},15000);
 }
 $('pay-go').onclick=async()=>{
   $('pay-go').disabled=true;say('pay-msg','');
