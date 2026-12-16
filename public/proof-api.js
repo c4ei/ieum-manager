@@ -19,7 +19,7 @@ async function plans(){
 async function account(){
   try{state=await api('/api/proof/account');}
   catch(e){if(e.status===401){$('login').hidden=false;$('account').hidden=true;$('batch-card').hidden=true;$('qbulk-card').hidden=true;$('qwatch-card').hidden=true;$('login-link').href=`https://aah.name/auth/login?returnUrl=${encodeURIComponent(location.href)}`;return;}throw e;}
-  $('login').hidden=true;$('account').hidden=false;$('batch-card').hidden=false;$('qbulk-card').hidden=false;$('qwatch-card').hidden=false;loadJobs();loadWatches();
+  $('login').hidden=true;$('account').hidden=false;$('batch-card').hidden=false;$('qbulk-card').hidden=false;$('qwatch-card').hidden=false;loadJobs();loadWatches();window.ieumFunnel?.('login',true);
   const u=state.usage,plan=state.account.plan;
   $('plan').replaceChildren(planName(plan),...(state.account.planUntil&&plan!=='free'?[' · ','기한',' '+new Date(state.account.planUntil).toLocaleDateString('ko-KR')]:[]));
   say('used',`${num(u.used)} / ${num(u.quota)}`);say('remaining',num(u.remaining));
@@ -42,7 +42,7 @@ $('pay-plan').onchange=$('pay-months').onchange=()=>state&&balanceButton();
 $('pay-balance').onclick=async()=>{
   const plan=$('pay-plan').value,months=Number($('pay-months').value);
   if(!confirm('잔액으로 이 요금제를 결제할까요?'))return;
-  try{await api('/api/proof/account/orders',{method:'POST',body:JSON.stringify({plan,months,payWith:'balance'})});say('pay-msg','잔액으로 결제했어요. 요금제가 켜졌어요.');await account();}
+  try{await api('/api/proof/account/orders',{method:'POST',body:JSON.stringify({plan,months,payWith:'balance'})});window.ieumFunnel?.('order');say('pay-msg','잔액으로 결제했어요. 요금제가 켜졌어요.');await account();}
   catch(e){say('pay-msg',e.message);}
 };
 const orderStatus=s=>({pending:'입금 기다리는 중',paid:'결제 완료',expired:'기한 지남',cancelled:'취소됨'}[s]||s);
@@ -97,7 +97,7 @@ function showOrder(o){
 $('pay-go').onclick=async()=>{
   $('pay-go').disabled=true;say('pay-msg','');
   try{const d=await api('/api/proof/account/orders',{method:'POST',body:JSON.stringify({plan:$('pay-plan').value,months:Number($('pay-months').value),network:$('pay-network').value})});
-    state.orders=[d.order,...(state.orders||[]).filter(o=>o.status!=='pending')];renderPay();$('pay-order').scrollIntoView({behavior:'smooth',block:'center'});}
+    window.ieumFunnel?.('order');state.orders=[d.order,...(state.orders||[]).filter(o=>o.status!=='pending')];renderPay();$('pay-order').scrollIntoView({behavior:'smooth',block:'center'});}
   catch(e){say('pay-msg',e.message);}finally{$('pay-go').disabled=false;}
 };
 $('po-cancel').onclick=async()=>{const o=(state.orders||[]).find(x=>x.status==='pending');if(!o)return;try{await api(`/api/proof/account/orders/${o.id}/cancel`,{method:'POST',body:'{}'});await account();}catch(e){say('pay-msg',e.message);}};
@@ -185,6 +185,7 @@ async function buyReport(j){
   try{
     const network=$('pay-network')?.value||'polygon';
     const d=await api(`/api/proof/account/quantum/jobs/${j.id}/report`,{method:'POST',body:JSON.stringify({network})});
+    window.ieumFunnel?.('order');
     if(d.paid){say('qb-msg','결제했어요. 이제 PDF를 받을 수 있어요.');await account();return;}
     state.orders=[d.order,...(state.orders||[]).filter(o=>o.status!=='pending')];renderPay();
     say('qb-msg','아래 결제 칸의 금액을 보내면 보고서가 열려요. 잔액이 있으면 그만큼 빼고 보낼 금액을 정했어요.');
@@ -195,6 +196,7 @@ $('qb-go').onclick=async()=>{
   const addresses=$('qb-input').value;if(!addresses.trim())return;
   $('qb-go').disabled=true;say('qb-msg','');
   try{const d=await api('/api/proof/account/quantum/jobs',{method:'POST',body:JSON.stringify({addresses,label:$('qb-label').value.trim()})});
+    window.ieumFunnel?.('job');
     say('qb-msg',d.invalid?.length?`${num(d.total)}개를 확인해요. 형식이 맞지 않는 ${num(d.invalid.length)}개는 뺐어요.`:`${num(d.total)}개를 확인해요. 끝나면 CSV로 받을 수 있어요.`);
     $('qb-input').value='';$('qb-label').value='';countAddr();await account();}
   catch(e){say('qb-msg',e.message);}finally{$('qb-go').disabled=false;}
@@ -227,7 +229,7 @@ $('qw-go').onclick=async()=>{
   const address=$('qw-address').value.trim();if(!address)return;
   $('qw-go').disabled=true;say('qw-msg','');$('qw-secret').hidden=true;
   try{const d=await api(WAPI,{method:'POST',body:JSON.stringify({address,label:$('qw-label').value.trim(),webhook:$('qw-webhook').value.trim(),email:$('qw-email').checked})});
-    say('qw-msg','감시를 시작했어요. 첫 확인은 1분 안에 끝나요.');
+    window.ieumFunnel?.('watch');say('qw-msg','감시를 시작했어요. 첫 확인은 1분 안에 끝나요.');
     if(d.webhookSecret){$('qw-secret').hidden=false;$('qw-secret').replaceChildren(el('b',{},'웹훅 서명 키 (지금 한 번만 보여 줘요)'),el('br'),el('code',{},d.webhookSecret));}
     $('qw-address').value='';$('qw-label').value='';$('qw-webhook').value='';await loadWatches();await account();}
   catch(e){say('qw-msg',e.message);}finally{$('qw-go').disabled=false;}
