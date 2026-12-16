@@ -27,6 +27,16 @@ async function load(){
   say('c-contract',batchRes.contract||'-');say('c-root',root);
   $('c-path').replaceChildren(...path.map(p=>Object.assign(document.createElement('li'),{textContent:p})));
   $('cert-qr').src=`/api/proof/v1/qr?hash=${hash}${rec?.batch?`&batch=${rec.batch}`:''}`;
+  if(ok&&!item.revokedAt)showBadge();
+}
+// 배지(1.0.0.71): 철회되지 않고 확인된 증명서에서만 붙이는 코드를 보여 줍니다.
+function showBadge(){
+  const img=`${location.origin}/badge/${hash}.svg`,link=`${location.origin}/proof/cert?hash=${hash}&utm_source=badge`;
+  $('badge-img').src=img;$('badge-link').href=link;
+  $('badge-md').value=`[![IEUM notarized](${img})](${link})`;
+  $('badge-html').value=`<a href="${link}"><img src="${img}" alt="IEUM notarized" height="20"></a>`;
+  for(const k of ['md','html'])$(`badge-copy-${k}`).onclick=()=>navigator.clipboard?.writeText($(`badge-${k}`).value).then(()=>say('verify-msg','배지 코드를 복사했어요.'),()=>$(`badge-${k}`).select());
+  $('badge-box').hidden=false;
 }
 $('print').onclick=()=>window.print();
 $('copy').onclick=()=>navigator.clipboard?.writeText(location.href).then(()=>say('verify-msg','링크를 복사했어요.'),()=>say('verify-msg',location.href));

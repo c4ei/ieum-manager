@@ -32,6 +32,7 @@ import {pqEvmGas,rpcCaller} from './lib/admin-chain.js';
 import {MAX_KEYS,PLANS,accountByKey,batchView,confirmBatch,ensureAccount,newApiKey,normalizeHashes,readApiKey,recordsByHash,refundBatch,reserveBatch,submitBatch,usageOf} from './lib/proof-service.js';
 import {MONTHS,assignPayment,createOrder,expireOrders,formatUsdt,ledgerOf,orderView,payConfig,payNetworks,payWithBalance,scanPolygon,scanTron,REPORT_TIERS,createReportOrder,reportPriceUnits} from './lib/proof-pay.js';
 import {checkAddress,quantumConfig,shareMeta} from './lib/quantum-check.js';
+import {badgeSvg,badgeDate,badgeLang} from './lib/proof-badge.js';
 import {createJob,jobView,jobsOf,processJobs,purgeOldJobs,toCsv} from './lib/quantum-bulk.js';
 import {buildReportPdf,fingerprintOf} from './lib/quantum-report.js';
 import {funnelReport,goRedirect,normalizeEvent,purgeFunnel,recordEvent} from './lib/funnel.js';
@@ -646,6 +647,23 @@ async function notarizeFor(account,body){
   for(let i=0;i<10;i++){const row=(await query('SELECT * FROM ieum_proof_batches WHERE id=$1',[batch.id])).rows[0];if((await confirmBatch({query,call:proofCall(),contract:attestContract(),batch:row}))!=='sent')break;await new Promise(r=>setTimeout(r,1000));}
   return batchView(query,batch.id,account.id);
 }
+// 공증 배지(1.0.0.71): /badge/0x<해시>.svg. 결과를 10분 기억해 README 이미지 프록시가 자주 불러도 DB·체인을 덜 부른다.
+const badgeCache=new Map();
+async function badgeRoute(req,res,url){
+  const m=url.pathname.match(/^\/badge\/(0x[0-9a-fA-F]{64})\.svg$/);
+  if(!m||req.method!=='GET'){res.writeHead(404,{'content-type':'text/plain; charset=utf-8'});return res.end('not found');}
+  const hash=m[1].toLowerCase(),lang=badgeLang(url.searchParams.get('lang'));
+  let hit=badgeCache.get(hash);
+  if(!hit||hit.at<Date.now()-600_000){
+    const contract=attestContract();
+    let date=null;try{date=await badgeDate({query,hash,onChain:contract&&voucherRpcUrl?h=>cachedNames(`ph:${h}`,()=>attestationsByHash(voucherRpcUrl,contract,h)):null});}catch{date=hit?.date??null;}
+    hit={at:Date.now(),date};if(badgeCache.size>5000)badgeCache.clear();badgeCache.set(hash,hit);
+  }
+  // 다른 사이트에 이미지로 붙도록 이 응답만 교차 출처를 허용합니다(전역 기본값은 same-origin).
+  res.setHeader('cross-origin-resource-policy','cross-origin');
+  res.writeHead(200,{'content-type':'image/svg+xml; charset=utf-8','cache-control':`public, max-age=${hit.date?3600:600}`,'x-content-type-options':'nosniff'});
+  res.end(badgeSvg({date:hit.date,lang}));
+}
 async function proofV1Api(req,res,url){
   const [kind,arg='']=url.pathname.slice('/api/proof/v1/'.length).split('/');
   try{
@@ -1243,6 +1261,7 @@ async function handleRequest(req,res){
   if(url.pathname==='/api/funnel')return await funnelApi(req,res);
   if(url.pathname.startsWith('/go/')){const to=goRedirect(url.pathname);res.writeHead(to?302:404,to?{location:to,'cache-control':'no-store'}:{'content-type':'text/plain; charset=utf-8'});return res.end(to?'':'not found');}
   if(url.pathname==='/api/quantum/check')return await quantumApi(req,res,url);
+  if(url.pathname.startsWith('/badge/'))return await badgeRoute(req,res,url);
   if(url.pathname.startsWith('/api/proof/v1/'))return await proofV1Api(req,res,url);
   if(url.pathname==='/api/proof/account'||url.pathname.startsWith('/api/proof/account/'))return await proofAccountApi(req,res,url);
   if(url.pathname.startsWith('/api/proof/'))return await proofApi(req,res,url);
