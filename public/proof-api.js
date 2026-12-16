@@ -18,8 +18,8 @@ async function plans(){
 
 async function account(){
   try{state=await api('/api/proof/account');}
-  catch(e){if(e.status===401){$('login').hidden=false;$('account').hidden=true;$('batch-card').hidden=true;$('qbulk-card').hidden=true;$('qwatch-card').hidden=true;$('login-link').href=`https://aah.name/auth/login?returnUrl=${encodeURIComponent(location.href)}`;return;}throw e;}
-  $('login').hidden=true;$('account').hidden=false;$('batch-card').hidden=false;$('qbulk-card').hidden=false;$('qwatch-card').hidden=false;loadJobs();loadWatches();window.ieumFunnel?.('login',true);
+  catch(e){if(e.status===401){$('login').hidden=false;$('account').hidden=true;$('batch-card').hidden=true;$('qbulk-card').hidden=true;$('qwatch-card').hidden=true;$('login-link').href=`https://aah.name/auth/login?returnUrl=${encodeURIComponent(location.href)}`;$('qw-pending').hidden=!prefill();return;}throw e;}
+  $('login').hidden=true;$('account').hidden=false;$('batch-card').hidden=false;$('qbulk-card').hidden=false;$('qwatch-card').hidden=false;$('qw-pending').hidden=true;loadJobs();loadWatches();usePrefill();window.ieumFunnel?.('login',true);
   const u=state.usage,plan=state.account.plan;
   $('plan').replaceChildren(planName(plan),...(state.account.planUntil&&plan!=='free'?[' · ','기한',' '+new Date(state.account.planUntil).toLocaleDateString('ko-KR')]:[]));
   say('used',`${num(u.used)} / ${num(u.quota)}`);say('remaining',num(u.remaining));
@@ -205,6 +205,13 @@ $('qb-go').onclick=async()=>{
 // 양자 위험 주소 감시(1.0.0.65)
 const WSTATE={active:'감시 중',paused:'멈춤',quota:'한도 부족으로 멈춤'};
 const WAPI='/api/proof/account/quantum/watches';
+// 양자 위험 확인 결과에서 "이 주소 감시 시작"으로 넘어온 주소(같은 탭 sessionStorage). 채워만 두고 시작은 사용자가 누릅니다.
+function prefill(){try{return sessionStorage.getItem('ieum-qw-prefill')||'';}catch{return '';}}
+function usePrefill(){
+  const a=prefill();if(!a)return;try{sessionStorage.removeItem('ieum-qw-prefill');}catch{}
+  $('qw-address').value=a;say('qw-msg','양자 위험 확인에서 가져온 주소예요. "감시 시작"을 누르면 시작해요.');
+  $('qwatch-card').scrollIntoView({block:'start'});$('qw-go').focus({preventScroll:true});
+}
 async function loadWatches(){
   try{
     const d=await api(WAPI);

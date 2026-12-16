@@ -28,3 +28,8 @@
 .qc-share a,.qc-share button{padding:9px 14px;border-radius:10px;text-decoration:none;font:inherit;cursor:pointer}
 .qc-share-note{font-size:.85em;opacity:.75;margin:6px 0 0}
 .qc-share a{border:1px solid rgba(127,180,220,.35)}
+.qc-watch{margin-top:16px;padding:14px 16px;border:1px solid rgba(80,200,150,.45);border-radius:12px;background:rgba(31,143,95,.12)}
+.qc-watch h3{margin:0 0 6px;font-size:1.05em}
+.qc-watch p{margin:0 0 10px}
+.qc-watch .qc-watch-note{font-size:.85em;opacity:.75;margin:8px 0 0}
+.qc-watch button{padding:9px 14px;border-radius:10px;font:inherit;cursor:pointer}
