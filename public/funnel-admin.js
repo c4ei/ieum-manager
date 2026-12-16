@@ -22,7 +22,7 @@ async function load(){
     $('msg').textContent=`${d.since}부터 ${d.days}일`;
   }catch(e){$('msg').textContent=e.message;}
 }
-const links=[['쓰레드 → 확인기','threads'],['쓰레드 → 공증 API','threads/api'],['aah.name → 확인기','aah'],['aah.name → 공증 API','aah/api'],['영어권 → 확인기(영문)','threads-en/en-check']];
+const links=[['쓰레드 → 확인기','threads'],['쓰레드 → 공증 API','threads/api'],['aah.name → 확인기','aah'],['aah.name → 공증 API','aah/api'],['영어권 → 확인기(영문)','threads-en/en-check'],['일본어권 → 확인기(일문)','threads-ja/ja-check'],['중국어권 → 확인기(중문)','threads-zh/zh-check']];
 $('links').replaceChildren(...links.map(([label,path])=>{const url=`${location.origin}/go/${path}`;const code=el('code',{},url);
   return el('li',{},el('b',{},label),code,el('button',{type:'button',className:'ghost',textContent:'복사',onclick:()=>navigator.clipboard?.writeText(url).then(()=>{$('msg').textContent='링크를 복사했어요.';})}));}));
 $('admin-token').value=token;

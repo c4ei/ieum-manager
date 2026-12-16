@@ -1,8 +1,32 @@
-// 양자 위험 주소 확인(1.0.0.62, 결과 공유 1.0.0.63). 서버(/api/quantum/check)가 코드로 돌려준 결과를 페이지 언어(한국어·영어)로 보여 줍니다.
+// 양자 위험 주소 확인(1.0.0.62, 결과 공유 1.0.0.63). 서버(/api/quantum/check)가 코드로 돌려준 결과를 페이지 언어(한·영·일·중)로 보여 줍니다.
 (()=>{
 const $=id=>document.getElementById(id);
-const EN=location.pathname.startsWith('/en/');
-const T=EN?{
+const LANG=location.pathname.match(/^\/(en|ja|zh)\//)?.[1]||'ko',EN=LANG!=='ko';
+const TJ={
+  checking:'ブロックチェーンを確認しています…',invalid:'ビットコイン（1・3・bc1）またはイーサリアム（0x）のアドレスを入力してください。',fail:'今はブロックチェーン情報を取得できませんでした。しばらくしてからもう一度お試しください。',
+  risk:{high:'リスク高',medium:'リスク中',low:'リスク低',none:'危険な資金なし',unknown:'判断できません'},
+  title:{high:'公開鍵が露出していて、残高があります',medium:'公開鍵は露出していますが、今は残高がありません',low:'残高はありますが、公開鍵はまだ隠れています',none:'まだ使われていないアドレスです',unknown:'コントラクトウォレットです'},
+  summary:{high:'十分に大きな量子コンピュータが現れたら、最初に狙われうる状態です。',medium:'このアドレスで新しく資金を受け取らず、新しいアドレスを使ってください。',low:'このままが安全です。このアドレスから送金しない限り、公開鍵は隠れたままです。',none:'露出した公開鍵も、危険な資金もありません。',unknown:'コントラクトウォレットは所有者の鍵の設定によって変わるため、このツールでは判断できません。'},
+  chain:'チェーン',type:'アドレスの種類',exposed:'公開鍵の露出',balance:'残高',activity:'取引',yes:'はい',no:'いいえ',
+  types:{p2pkh:'P2PKH（レガシー、1…）',p2sh:'P2SH（スクリプト、3…）',p2wpkh:'P2WPKH（SegWit、bc1q…）',p2wsh:'P2WSH（SegWitスクリプト、bc1q…）',p2tr:'Taproot（bc1p…）',eoa:'通常アカウント（EOA）',contract:'コントラクト'},
+  btcAct:(r,s)=>`受取 ${r}回 · 送金 ${s}回`,ethAct:n=>`送信した取引 ${n}件`,
+  reasons:{'taproot-key':'Taprootアドレスはアドレス自体に公開鍵が含まれています。','spent-reveals-key':'このアドレスから送金したことがあるため、公開鍵がブロックチェーンに残っています。','sent-reveals-key':'このアカウントは取引を送信したことがあるため、署名から公開鍵を復元できます。','received-only':'まだ受け取りだけなので、公開鍵はハッシュの裏に隠れています。','unused':'まだ取引がありません。','reused':'このアドレスで何度も受け取っています（アドレスの再利用）。','contract':'鍵で動くアカウントではなく、スマートコントラクトです。','delegated':'コントラクトのコードに委任（EIP-7702）していますが、依然として鍵で動くアカウントです。'},
+  share:{text:{high:'私の暗号資産アドレスの量子リスクは「高い」でした。あなたのアドレスもチェック:',medium:'私の暗号資産アドレスの量子リスクは「中程度」でした。あなたのアドレスもチェック:',low:'私の暗号資産アドレスの量子リスクは「低い」でした。あなたのアドレスもチェック:',none:'暗号資産アドレスの量子リスクをチェックしました。あなたのアドレスもチェック:'},copied:'リンクをコピーしました。',copyFail:'コピーできませんでした。アドレスバーのリンクをコピーしてください。'},
+  advice:{high:['一度も送金していない新しいアドレスへ資金を移すことを検討してください。','ビットコインとイーサリアムの耐量子移行計画を引き続き見守ってください。'],medium:['このアドレスを受け取りに再利用しないでください。'],low:['このアドレスから送金するときは、残高をすべて新しいアドレスへ移しましょう。'],none:[],unknown:['コントラクトウォレットの所有者の鍵の安全性を確認してください。']},
+};
+const TZ={
+  checking:'正在查询区块链…',invalid:'请输入比特币（1、3、bc1）或以太坊（0x）地址。',fail:'暂时无法读取区块链数据，请稍后再试。',
+  risk:{high:'高风险',medium:'中风险',low:'低风险',none:'无风险资金',unknown:'无法判断'},
+  title:{high:'公钥已暴露，且地址有余额',medium:'公钥已暴露，但目前没有余额',low:'有余额，但公钥仍然隐藏',none:'这个地址还没有被使用',unknown:'这是一个合约钱包'},
+  summary:{high:'一旦出现足够大的量子计算机，这样的地址会是最先被攻击的目标之一。',medium:'不要再用这个地址收款，请改用新地址。',low:'保持现状即可：只要不从这个地址发送，公钥就会一直隐藏。',none:'没有暴露的公钥，也没有面临风险的资金。',unknown:'合约钱包取决于其所有者密钥的设置，本工具无法判断。'},
+  chain:'链',type:'地址类型',exposed:'公钥是否暴露',balance:'余额',activity:'交易',yes:'是',no:'否',
+  types:{p2pkh:'P2PKH（传统，1…）',p2sh:'P2SH（脚本，3…）',p2wpkh:'P2WPKH（隔离见证，bc1q…）',p2wsh:'P2WSH（隔离见证脚本，bc1q…）',p2tr:'Taproot（bc1p…）',eoa:'普通账户（EOA）',contract:'合约'},
+  btcAct:(r,s)=>`收到 ${r} 次 · 发送 ${s} 次`,ethAct:n=>`发出交易 ${n} 笔`,
+  reasons:{'taproot-key':'Taproot地址本身包含公钥。','spent-reveals-key':'这个地址发送过币，所以公钥已留在区块链上。','sent-reveals-key':'这个账户发出过交易，可以从签名中恢复公钥。','received-only':'目前只收过币，公钥仍藏在哈希后面。','unused':'还没有交易。','reused':'这个地址收过多次款（地址重复使用）。','contract':'这是智能合约，不是由密钥控制的账户。','delegated':'该账户委托给了合约代码（EIP-7702），但仍由其密钥控制。'},
+  share:{text:{high:'我的加密地址量子风险为“高”。也来检测你的地址:',medium:'我的加密地址量子风险为“中”。也来检测你的地址:',low:'我的加密地址量子风险为“低”。也来检测你的地址:',none:'我检测了我的加密地址的量子风险。也来检测你的地址:'},copied:'链接已复制。',copyFail:'无法复制，请复制地址栏中的链接。'},
+  advice:{high:['考虑把资金转到从未发送过的新地址。','持续关注比特币和以太坊的抗量子迁移计划。'],medium:['不要再用这个地址收款。'],low:['如果要从这个地址发送，最好把全部余额转到新地址。'],none:[],unknown:['请检查合约钱包所有者密钥的安全性。']},
+};
+const T=LANG==='ja'?TJ:LANG==='zh'?TZ:EN?{
   checking:'Checking the blockchain…',invalid:'Enter a Bitcoin (1, 3, bc1) or Ethereum (0x) address.',fail:'Could not read the blockchain right now. Please try again shortly.',
   risk:{high:'High risk',medium:'Medium risk',low:'Low risk',none:'No funds at risk',unknown:'Cannot judge'},
   title:{high:'The public key is exposed and the address holds funds',medium:'The public key is exposed, but there are no funds now',low:'Funds are here, and the public key is still hidden',none:'This address has not been used yet',unknown:'This is a contract wallet'},

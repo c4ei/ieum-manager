@@ -10,7 +10,9 @@ const browser=[...(navigator.languages||[]),navigator.language||''].map(l=>Strin
 const language=codes.includes(fromQuery)?fromQuery:codes.includes(store.get())?store.get():codes.includes(browser)?browser:'en';
 const locale=LANGS.find(l=>l[0]===language)[2];
 window.ieumLanguage=language;window.ieumLocale=locale;
-document.documentElement.lang=language;
+// /en·/ja·/zh 양자 안내는 언어가 정해진 페이지라 html lang 과 본문을 바꾸지 않습니다.
+const fixed=location.pathname.match(/^\/(en|ja|zh)\//)?.[1];
+if(!fixed)document.documentElement.lang=language;
 
 // 한국어 날짜 표기를 고른 언어로 바꿉니다(ko-KR을 직접 넘기는 코드가 많아서).
 if(language!=='ko')for(const name of ['toLocaleString','toLocaleDateString','toLocaleTimeString']){const original=Date.prototype[name];Date.prototype[name]=function(locales,options){return original.call(this,locales==='ko-KR'||locales==='ko'?locale:locales,options)}}
@@ -67,23 +69,24 @@ function translateHead(){
   if(HANGUL.test(document.title)){const next=translate(document.title);if(next!==document.title)document.title=next}
   document.querySelectorAll('meta[name="description"],meta[property="og:title"],meta[property="og:description"]').forEach(m=>{const v=m.getAttribute('content'),next=v&&translate(v);if(next&&next!==v)m.setAttribute('content',next)});
 }
+const qPath=l=>l==='ko'?'/quantum':`/${l==='ru'?'en':l}/quantum`;
 function switcher(){
   if(document.querySelector('.global-language'))return;
   const label=document.createElement('label');label.className='global-language';label.setAttribute('aria-label','Language');
   const select=document.createElement('select');select.setAttribute('data-no-i18n','');
   for(const [code,name] of LANGS){const option=document.createElement('option');option.value=code;option.textContent=name;select.append(option)}
-  select.value=language;
-  select.onchange=()=>{store.set(select.value);try{localStorage.removeItem('ieum-whitepaper-language')}catch{}const url=new URL(location.href);if(url.pathname==='/en/quantum'&&select.value==='ko')url.pathname='/quantum';if(url.pathname==='/en/quantum/check'&&select.value==='ko')url.pathname='/quantum/check';if(url.searchParams.has('lang'))url.searchParams.set('lang',select.value);location.href=url.toString()};
+  select.value=fixed||language;
+  select.onchange=()=>{store.set(select.value);try{localStorage.removeItem('ieum-whitepaper-language')}catch{}const url=new URL(location.href),q=url.pathname.match(/^\/(?:(?:en|ja|zh)\/)?quantum(\/check)?$/);if(q)url.pathname=qPath(select.value)+(q[1]||'');if(url.searchParams.has('lang'))url.searchParams.set('lang',select.value);location.href=url.toString()};
   label.append(select);document.body.append(label);
 }
 function brand(){const el=document.querySelector('.brand');if(!el||el.tagName==='A')return;el.tabIndex=0;el.setAttribute('role','link');el.onclick=()=>location.href='/';el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();location.href='/'}}}
 function mount(){
   if(!document.head.querySelector('link[href^="/i18n/i18n.css"]')){const css=document.createElement('link');css.rel='stylesheet';css.href='/i18n/i18n.css?v=10067';document.head.append(css)}
   brand();switcher();
-  if(language==='ko')return;
-  // 일본어·중국어·러시아어 양자 안내는 영어판으로 보냅니다(한국어·영어판만 있음).
-  if(location.pathname==='/quantum'){location.replace('/en/quantum');return}
-  if(location.pathname==='/quantum/check'){location.replace('/en/quantum/check'+location.search);return}
+  if(language==='ko'||fixed)return;
+  // 양자 안내·확인기는 언어별 페이지로 보냅니다(러시아어는 영어판).
+  if(location.pathname==='/quantum'){location.replace(qPath(language));return}
+  if(location.pathname==='/quantum/check'){location.replace(qPath(language)+'/check'+location.search);return}
   document.documentElement.classList.add('i18n-pending');
   const done=()=>document.documentElement.classList.remove('i18n-pending');
   const timer=setTimeout(done,2500);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
-import {PAGES,NOINDEX_FILES,crumbs,journey} from '../lib/site-pages.js';
+import {PAGES,NOINDEX_FILES,LANGS,crumbs,journey} from '../lib/site-pages.js';
 
 const read=f=>readFile(new URL(`../public/${f}`,import.meta.url),'utf8');
 
@@ -27,7 +27,7 @@ test('공개 페이지마다 제목·설명·canonical 이 하나씩, 제목은 
 test('상단 바: 현재 위치·이전·전체 메뉴, 본문 건너뛰기',async()=>{
   for(const p of PAGES.filter(x=>x.bar)){
     const s=await read(p.file);
-    assert.match(s,p.lang==='en'?/class="crumbs" aria-label="Breadcrumb"/:/class="crumbs" aria-label="현재 위치"/,p.file);
+    assert.ok(s.includes(`class="crumbs" aria-label="${LANGS[p.lang||'ko'].crumbs}"`),p.file);
     assert.match(s,/aria-current="page"/,p.file);
     assert.match(s,/data-back/,p.file);
     assert.match(s,/<main id="main"/,p.file);
