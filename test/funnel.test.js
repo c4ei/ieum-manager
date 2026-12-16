@@ -7,6 +7,9 @@ test('short links redirect to known pages with utm_source',()=>{
   assert.equal(goRedirect('/go/threads'),'/quantum/check?utm_source=threads');
   assert.equal(goRedirect('/go/AAH/api'),'/proof/api?utm_source=aah');
   assert.equal(goRedirect('/go/threads-en/en-check/'),'/en/quantum/check?utm_source=threads-en');
+  assert.equal(goRedirect('/go/aah/start'),'/start.html?utm_source=aah');
+  assert.equal(goRedirect('/go/aah/explorer'),'/explorer?utm_source=aah');
+  assert.equal(goRedirect('/go/threads-1216/whitepaper'),'/whitepaper.html?utm_source=threads-1216');
   for(const bad of ['/go/','/go/x/evil','/go/<script>','/go/a/b/c','/go/'+'a'.repeat(40)])assert.equal(goRedirect(bad),null,bad);
 });
 

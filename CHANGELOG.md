@@ -1,5 +1,10 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.70 - 2026-12-16
+
+- 짧은 링크 도착지 추가: `start`(시작 가이드 `/start.html`), `explorer`(`/explorer`), `whitepaper`(백서 `/whitepaper.html`). 예) `/go/aah/start`, `/go/threads-1216/whitepaper`.
+- 시작 가이드·탐색기·백서 페이지도 사용 흐름 신호를 보내 출처가 집계됩니다(페이지 이름 start·explorer·whitepaper).
+
 ## 1.0.0.69 - 2026-12-16
 
 - 검색 유입 페이지: 양자 위협 안내와 주소 양자 위험 확인기를 일본어·중국어로 추가했습니다(`/ja/quantum`, `/zh/quantum`, `/ja/quantum/check`, `/zh/quantum/check`).
