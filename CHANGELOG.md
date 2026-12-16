@@ -1,5 +1,13 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.71 - 2026-12-16
+
+- 공증 배지: `https://iem.aah.name/badge/0x<파일 해시>.svg` 가 "IEUM notarized ✓ 날짜" 배지를 돌려줍니다. 공증 기록이 없거나 철회됐으면 "not found"(회색).
+  - 날짜는 묶음 공증(DB) 확정 시각, 없으면 지갑으로 직접 한 체인 기록(철회 제외)에서 읽습니다. 결과는 10분 기억하고 이미지 캐시는 1시간(없음은 10분).
+  - `?lang=ko|ja|zh` 로 라벨 언어를 바꿉니다.
+- 공증 증명서 화면에 "웹사이트·README에 배지 붙이기"(미리보기, Markdown·HTML 코드 복사)를 추가했습니다. 배지 링크는 `utm_source=badge` 로 들어와 사용 흐름 통계에 출처 badge 로 잡힙니다.
+- 새 문구 번역(영·일·중·러), 사전 버전 10071.
+
 ## 1.0.0.70 - 2026-12-16
 
 - 짧은 링크 도착지 추가: `start`(시작 가이드 `/start.html`), `explorer`(`/explorer`), `whitepaper`(백서 `/whitepaper.html`). 예) `/go/aah/start`, `/go/threads-1216/whitepaper`.
