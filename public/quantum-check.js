@@ -57,7 +57,7 @@ function show(r){
     [T.activity,r.chain==='btc'?T.btcAct(r.received,r.spent):T.ethAct(r.sent)]];
   $('qc-dl').replaceChildren(...rows.flatMap(([k,v])=>[el('dt',k),el('dd',v)]));
   $('qc-advice').replaceChildren(...[...r.reasons.map(c=>T.reasons[c]).filter(Boolean),...T.advice[r.risk]].map(t=>el('li',t)));
-  shareSetup(r.risk);window.ieumFunnel?.('check');
+  shareSetup(r.risk);watchSetup(r.risk);window.ieumFunnel?.('check');
   $('qc-result').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 // 공유: 주소는 넣지 않고 위험도(r)만 링크에 담습니다. 판단 불가(계약)는 공유 버튼을 숨깁니다.
@@ -70,8 +70,14 @@ function shareSetup(risk){
   $('qc-copy').onclick=()=>navigator.clipboard?.writeText(`${text} ${url}`).then(()=>$('qc-share-msg').textContent=T.share.copied,()=>$('qc-share-msg').textContent=T.share.copyFail);
   $('qc-share-msg').textContent='';
 }
+// 감시 권유: 주소는 URL에 넣지 않고 이 탭의 sessionStorage로만 /proof/api에 넘깁니다(로그인 다녀와도 같은 탭이면 남음).
+let lastAddress='';
+function watchSetup(risk){
+  const box=$('qc-watch');box.hidden=risk==='unknown';
+  $('qc-watch-go').onclick=()=>{try{sessionStorage.setItem('ieum-qw-prefill',lastAddress);}catch{}location.href='/proof/api#qwatch-card';};
+}
 async function check(address){
-  address=address.trim();if(!address)return;
+  address=address.trim();if(!address)return;lastAddress=address;
   $('qc-go').disabled=true;$('qc-msg').textContent=T.checking;$('qc-result').hidden=true;
   try{
     // 주소가 서버·프록시 접속 기록(URL)에 남지 않도록 POST 본문으로 보냅니다.
