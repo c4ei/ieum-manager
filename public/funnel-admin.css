@@ -1,0 +1,6 @@
+.fa-row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-top:10px}
+.fa-steps .fa-step{display:grid;grid-template-columns:120px 1fr 150px;gap:10px;align-items:center;margin:6px 0}
+.fa-bar{height:12px;border-radius:6px;background:rgba(127,180,220,.15);overflow:hidden}.fa-bar i{display:block;height:100%;background:#6be0a0;width:0}
+.fa-scroll{overflow-x:auto}.fa-table{width:100%;border-collapse:collapse;font-size:.92em}.fa-table th,.fa-table td{padding:6px 8px;border-bottom:1px solid rgba(127,180,220,.15);text-align:right;white-space:nowrap}.fa-table th:first-child,.fa-table td:first-child{text-align:left}
+.fa-links{list-style:none;padding:0}.fa-links li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0}.fa-links code{word-break:break-all}
+@media (max-width:600px){.fa-steps .fa-step{grid-template-columns:90px 1fr 110px}}

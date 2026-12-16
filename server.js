@@ -34,6 +34,7 @@ import {MONTHS,assignPayment,createOrder,expireOrders,formatUsdt,ledgerOf,orderV
 import {checkAddress,quantumConfig,shareMeta} from './lib/quantum-check.js';
 import {createJob,jobView,jobsOf,processJobs,purgeOldJobs,toCsv} from './lib/quantum-bulk.js';
 import {buildReportPdf,fingerprintOf} from './lib/quantum-report.js';
+import {funnelReport,goRedirect,normalizeEvent,purgeFunnel,recordEvent} from './lib/funnel.js';
 import {createWatch,deleteWatch,deliverEvents,processWatches,purgeWatchEvents,testWatch,updateWatch,watchView,watchesOf,webhookPoster} from './lib/quantum-watch.js';
 import {createReleaseCache} from './lib/dev-releases.js';
 import {AAH_CHAIN_ID,checkClaim,claimMessage,deadlinePassed,loadSnapshot} from './lib/aah-migration.js';
@@ -190,6 +191,7 @@ async function adminApi(req,res,url){
       await audit({action:'proof-payment-assigned',ip,network:input.network,txHash:input.txHash,accountId:input.accountId,result:r.status});return json(res,200,r);}
     catch(error){return json(res,error.status||500,{error:error.message});}
   }
+  if(req.method==='GET'&&url.pathname==='/api/admin/funnel')return json(res,200,await funnelReport(query,url.searchParams.get('days')));
   if(req.method==='GET'&&url.pathname==='/api/admin/proof/payments'){
     const orders=(await query('SELECT o.*,a.owner FROM ieum_proof_orders o JOIN ieum_proof_accounts a ON a.id=o.account_id ORDER BY o.created_at DESC LIMIT 100')).rows.map(r=>({...orderView(r),owner:r.owner}));
     const payments=(await query('SELECT network,tx_hash,log_index,from_address,amount_units,order_id,account_id,note,seen_at FROM ieum_proof_payments ORDER BY seen_at DESC LIMIT 100')).rows;
@@ -733,6 +735,21 @@ async function quantumJobsApi(req,res,url,account,parts){
   }
   return json(res,404,{error:'not found'});
 }
+// 사용 흐름 측정(1.0.0.68): 브라우저가 단계마다 보내는 신호. IP는 횟수 제한에만 쓰고 저장하지 않습니다.
+const funnelBuckets=new Map();
+async function funnelApi(req,res){
+  if(req.method!=='POST'){res.writeHead(405);return res.end();}
+  const ip=requestIp(req),now=Date.now(),b=funnelBuckets.get(ip)||{at:now,n:0};if(now-b.at>60_000){b.at=now;b.n=0;}b.n++;funnelBuckets.set(ip,b);if(funnelBuckets.size>20_000)funnelBuckets.clear();
+  if(b.n>60){res.writeHead(429);return res.end();}
+  let input;try{input=await readJson(req,1024);}catch{res.writeHead(400);return res.end();}
+  const ev=normalizeEvent(input);if(!ev){res.writeHead(400);return res.end();}
+  try{
+    if(ev.event==='login'){const user=aahUser(req),owner=String(user?.email||user?.username||user?.sub||'');
+      if(owner)await query('UPDATE ieum_proof_accounts SET source=$2 WHERE owner=$1 AND source IS NULL',[owner,ev.source]);}
+    await recordEvent(query,{event:ev.event,source:ev.source,page:ev.page,vid:ev.vid});
+  }catch{}
+  res.writeHead(204,{'cache-control':'no-store'});return res.end();
+}
 // 양자 위험 보고서 PDF(1.0.0.67): POST = 결제(잔액 또는 USDT 주문), GET = PDF(결제한 작업만, ?lang=ko|en)
 async function reportAccount(){
   const acct=await ensureAccount(query,'system:quantum-reports','IEUM 양자 위험 보고서');
@@ -1223,6 +1240,8 @@ async function handleRequest(req,res){
   if(url.pathname.startsWith('/api/guilds')){try{return await guildApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
   if(url.pathname.startsWith('/api/aah-migration')){try{return await aahMigrationApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
   if(url.pathname.startsWith('/api/names/'))return await namesApi(req,res,url);
+  if(url.pathname==='/api/funnel')return await funnelApi(req,res);
+  if(url.pathname.startsWith('/go/')){const to=goRedirect(url.pathname);res.writeHead(to?302:404,to?{location:to,'cache-control':'no-store'}:{'content-type':'text/plain; charset=utf-8'});return res.end(to?'':'not found');}
   if(url.pathname==='/api/quantum/check')return await quantumApi(req,res,url);
   if(url.pathname.startsWith('/api/proof/v1/'))return await proofV1Api(req,res,url);
   if(url.pathname==='/api/proof/account'||url.pathname.startsWith('/api/proof/account/'))return await proofAccountApi(req,res,url);
@@ -1258,20 +1277,21 @@ async function handleRequest(req,res){
   }
   const pathname = new URL(req.url, 'http://localhost').pathname;
   const detailRoutes=new Set(['/nodes','/validators','/accounts','/transactions','/explorer']);const entityRoute=/^\/(?:tx|address|block)\/[^/]+$/;const adminRoutes=/^\/admin(?:\/dashboard|\/rpc|\/waf|\/blocked|\/audit|\/peers|\/rewards)?$/;
-  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/aah'?'aah-migration.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/join'?'join.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/dev'?'dev.html':pathname==='/dev/quickstart'?'quickstart.html':pathname==='/quantum'?'quantum.html':pathname==='/en/quantum'?'en-quantum.html':pathname==='/quantum/check'?'quantum-check.html':pathname==='/en/quantum/check'?'en-quantum-check.html':pathname==='/proof/api'?'proof-api.html':pathname==='/proof/cert'?'proof-cert.html':pathname==='/proof'||/^\/proof\/0x[0-9a-fA-F]{64}$/.test(pathname)?'proof.html':pathname==='/escrow'||/^\/escrow\/[1-9]\d{0,9}$/.test(pathname)?'escrow.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
+  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/admin/funnel'?'funnel-admin.html':pathname==='/aah'?'aah-migration.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/join'?'join.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/dev'?'dev.html':pathname==='/dev/quickstart'?'quickstart.html':pathname==='/quantum'?'quantum.html':pathname==='/en/quantum'?'en-quantum.html':pathname==='/quantum/check'?'quantum-check.html':pathname==='/en/quantum/check'?'en-quantum-check.html':pathname==='/proof/api'?'proof-api.html':pathname==='/proof/cert'?'proof-cert.html':pathname==='/proof'||/^\/proof\/0x[0-9a-fA-F]{64}$/.test(pathname)?'proof.html':pathname==='/escrow'||/^\/escrow\/[1-9]\d{0,9}$/.test(pathname)?'escrow.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
   const safe=normalize(requested).replace(/^(\.\.(\/|\\|$))+/,''); const path=join(root,'public',safe);
-  try{let body=await readFile(path);const contentType=mime[extname(path)]||'application/octet-stream';if(contentType.startsWith('text/html')&&/^\/trial\/[A-F0-9]{12}$/.test(pathname)){const campaign=(await query('SELECT * FROM ieum_trial_campaigns WHERE public_id=$1',[pathname.slice(-12)])).rows[0];let html=body.toString('utf8'),metadata=campaign?trialMetadata(campaign):'<meta name="robots" content="noindex,nofollow">';html=html.replace('</head>',`${metadata}</head>`);if(campaign)html=html.replace('<title>IEUM 첫 체험</title>',`<title>${escapeMeta(campaign.name)} · ${escapeMeta(formatVoucherAmount(campaign.reward_wei))} IEUM 첫 체험</title>`);body=Buffer.from(html);}if(seoMeta&&contentType.startsWith('text/html')&&!pathname.startsWith('/admin'))body=Buffer.from(injectVerification(body.toString('utf8'),seoMeta));if((pathname==='/quantum/check'||pathname==='/en/quantum/check')&&url.searchParams.get('r'))body=Buffer.from(shareMeta(body.toString('utf8'),pathname.startsWith('/en/')?'en':'ko',url.searchParams.get('r')));if(contentType.startsWith('text/html')&&pathname.startsWith('/admin/')){let html=body.toString('utf8');if(!html.includes('/admin-nav.css'))html=html.replace('</head>','<link rel="stylesheet" href="/admin-nav.css?v=10014"></head>');if(!html.includes('/admin-nav.js'))html=html.replace('</body>','<script src="/admin-nav.js?v=10014"></script></body>');body=Buffer.from(html);}res.writeHead(200,{'content-type':contentType,'cache-control':'public, max-age=300'});res.end(body);}
+  try{let body=await readFile(path);const contentType=mime[extname(path)]||'application/octet-stream';if(contentType.startsWith('text/html')&&/^\/trial\/[A-F0-9]{12}$/.test(pathname)){const campaign=(await query('SELECT * FROM ieum_trial_campaigns WHERE public_id=$1',[pathname.slice(-12)])).rows[0];let html=body.toString('utf8'),metadata=campaign?trialMetadata(campaign):'<meta name="robots" content="noindex,nofollow">';html=html.replace('</head>',`${metadata}</head>`);if(campaign)html=html.replace('<title>IEUM 첫 체험</title>',`<title>${escapeMeta(campaign.name)} · ${escapeMeta(formatVoucherAmount(campaign.reward_wei))} IEUM 첫 체험</title>`);body=Buffer.from(html);}if(seoMeta&&contentType.startsWith('text/html')&&!pathname.startsWith('/admin'))body=Buffer.from(injectVerification(body.toString('utf8'),seoMeta));if((pathname==='/quantum/check'||pathname==='/en/quantum/check')&&url.searchParams.get('r'))body=Buffer.from(shareMeta(body.toString('utf8'),pathname.startsWith('/en/')?'en':'ko',url.searchParams.get('r')));if(contentType.startsWith('text/html')&&pathname.startsWith('/admin/')){let html=body.toString('utf8');if(!html.includes('/admin-nav.css'))html=html.replace('</head>','<link rel="stylesheet" href="/admin-nav.css?v=10014"></head>');if(!html.includes('/admin-nav.js'))html=html.replace('</body>','<script src="/admin-nav.js?v=10068"></script></body>');body=Buffer.from(html);}res.writeHead(200,{'content-type':contentType,'cache-control':'public, max-age=300'});res.end(body);}
   catch{res.writeHead(404);res.end('Not found');}
 }
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   // 1.0.0.46은 19·28이 만든 테이블에 열을 더하므로 순서대로 적용합니다. 하나가 실패해도 다음 것을 시도합니다.
-  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
+  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
   setInterval(sweepProofBatches,5000).unref();
   setInterval(scanProofPayments,30_000).unref();
   setInterval(runQuantumBulk,2000).unref();
   setInterval(()=>purgeOldJobs(query).catch(()=>{}),3600_000).unref();
+  setInterval(()=>purgeFunnel(query).catch(()=>{}),3600_000).unref();
   setInterval(runQuantumWatch,10_000).unref();
   setInterval(()=>purgeWatchEvents(query).catch(()=>{}),3600_000).unref();
   // 토큰이 없으면 봇은 켜지지 않는다. 롱폴링이라 웹 경로를 따로 열지 않는다.

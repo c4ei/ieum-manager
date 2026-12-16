@@ -33,7 +33,7 @@ function show(r){
     [T.activity,r.chain==='btc'?T.btcAct(r.received,r.spent):T.ethAct(r.sent)]];
   $('qc-dl').replaceChildren(...rows.flatMap(([k,v])=>[el('dt',k),el('dd',v)]));
   $('qc-advice').replaceChildren(...[...r.reasons.map(c=>T.reasons[c]).filter(Boolean),...T.advice[r.risk]].map(t=>el('li',t)));
-  shareSetup(r.risk);
+  shareSetup(r.risk);window.ieumFunnel?.('check');
   $('qc-result').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 // 공유: 주소는 넣지 않고 위험도(r)만 링크에 담습니다. 판단 불가(계약)는 공유 버튼을 숨깁니다.
