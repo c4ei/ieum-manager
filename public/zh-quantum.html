@@ -1,0 +1,129 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- seo:start -->
+<title>比特币量子计算机威胁（Q日）与抗量子区块链 IEUM Chain</title>
+<meta name="description" content="量子计算机为什么威胁比特币签名（ECDSA）、Q日预测与BIP-360，以及从第一天起就用ML-DSA（FIPS 204）签名的抗量子区块链IEUM Chain，附日期与出处。">
+<link rel="canonical" href="https://iem.aah.name/zh/quantum">
+<link rel="alternate" hreflang="ko" href="https://iem.aah.name/quantum"><link rel="alternate" hreflang="en" href="https://iem.aah.name/en/quantum"><link rel="alternate" hreflang="ja" href="https://iem.aah.name/ja/quantum"><link rel="alternate" hreflang="zh" href="https://iem.aah.name/zh/quantum"><link rel="alternate" hreflang="x-default" href="https://iem.aah.name/quantum">
+<meta name="theme-color" content="#06131d">
+<meta property="og:type" content="article"><meta property="og:site_name" content="IEUM Chain"><meta property="og:locale" content="zh_CN"><meta property="og:locale:alternate" content="ko_KR"><meta property="og:locale:alternate" content="en_US"><meta property="og:locale:alternate" content="ja_JP">
+<meta property="og:title" content="比特币量子计算机威胁（Q日）与抗量子区块链 IEUM Chain"><meta property="og:description" content="量子计算机为什么威胁比特币签名（ECDSA）、Q日预测与BIP-360，以及从第一天起就用ML-DSA（FIPS 204）签名的抗量子区块链IEUM Chain，附日期与出处。"><meta property="og:url" content="https://iem.aah.name/zh/quantum">
+<meta property="og:image" content="https://iem.aah.name/og-quantum.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"首页","item":"https://iem.aah.name/"},{"@type":"ListItem","position":2,"name":"比特币量子威胁","item":"https://iem.aah.name/zh/quantum"}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"比特币量子计算机威胁（Q日）与抗量子区块链 IEUM Chain","description":"量子计算机为什么威胁比特币签名（ECDSA）、Q日与BIP-360，以及用ML-DSA（FIPS 204）签名的IEUM Chain。","inLanguage":"zh","url":"https://iem.aah.name/zh/quantum","mainEntityOfPage":"https://iem.aah.name/zh/quantum","datePublished":"2026-12-08","dateModified":"2026-12-08","image":"https://iem.aah.name/og-quantum.png","author":{"@type":"Organization","name":"C4EI","url":"https://github.com/c4ei"},"publisher":{"@type":"Organization","name":"C4EI","url":"https://github.com/c4ei"},"about":[{"@type":"Thing","name":"比特币量子计算机威胁（Q日）"},{"@type":"Thing","name":"ML-DSA (FIPS 204)"},{"@type":"Thing","name":"抗量子区块链"}],"citation":["https://csrc.nist.gov/pubs/fips/204/final","https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki","https://bitcoinmagazine.com/news/bitcoin-advances-toward-quantum-resistance","https://research.google/blog/safeguarding-cryptocurrency-by-disclosing-quantum-vulnerabilities-responsibly/","https://www.fxstreet.com/cryptocurrencies/news/the-estimates-keep-falling-why-bitcoins-quantum-countdown-is-accelerating-202610221331","https://www.securities.io/bitcoin-selloff-quantum-risk/"]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"zh","mainEntity":[{"@type":"Question","name":"量子计算机真的能破解比特币吗？","acceptedAnswer":{"@type":"Answer","text":"目前现有的量子计算机都做不到。不过在2026年3月，Google Quantum AI估计破解比特币签名（secp256k1椭圆曲线）所需的物理量子比特少于50万个，比以前的估计少了约20倍。至于这样的机器何时出现，专家意见不一。"}},{"@type":"Question","name":"哪些比特币地址最先面临风险？","acceptedAnswer":{"@type":"Answer","text":"公钥已经在链上可见的地址：早期的P2PK输出、已经发送过币的重复使用地址，以及Taproot地址。量子计算机可能从暴露的公钥推算出私钥。"}},{"@type":"Question","name":"IEUM Chain使用什么密码技术？","acceptedAnswer":{"@type":"Answer","text":"账户交易用ML-DSA-44（NIST FIPS 204）签名，验证者区块用ML-DSA-65签名。节点之间的通信使用X25519与ML-KEM-768结合的混合密钥交换。"}},{"@type":"Question","name":"现有的0x（MetaMask）地址会怎样？","acceptedAnswer":{"@type":"Answer","text":"根据0x退役政策，旧签名不能再向其他0x地址转账，只能把余额转到抗量子的ieum1地址。ieum1地址可以在IEUM Wallet中创建。"}},{"@type":"Question","name":"可以在自己的电脑上运行IEUM节点吗？","acceptedAnswer":{"@type":"Answer","text":"可以。用Rust从源码构建ieum-chain（cargo build --release --locked），或下载发布版本。仓库README包含Ubuntu和Windows的步骤，RPC默认只在你自己的电脑（127.0.0.1:8989）上监听。"}},{"@type":"Question","name":"没有API密钥可以使用RPC吗？","acceptedAnswer":{"@type":"Answer","text":"公共网关 https://irpc.aah.name 无需密钥即可每5秒使用5个权重。需要更多时请申请API密钥，并放在X-API-Key请求头中发送。"}},{"@type":"Question","name":"IEUM Chain绝对安全吗？","acceptedAnswer":{"@type":"Answer","text":"没有任何系统能保证绝对安全。IEUM Chain使用标准化的抗量子密码，并公开源码和剩余的迁移事项，任何人都可以查验。"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"IEUM Chain","codeRepository":"https://github.com/c4ei/ieum-chain","programmingLanguage":"Rust","license":"https://github.com/c4ei/ieum-chain/blob/main/LICENSE","description":"Quantum-resistant blockchain node (ML-DSA, ML-KEM hybrid) for IEUM Chain, chainId 21004."}</script>
+<!-- seo:end -->
+<link rel="stylesheet" href="/quantum.css?v=10063"><link rel="stylesheet" href="/site-bar.css?v=10032"></head>
+<body>
+<!-- site-bar:start -->
+<a class="skip-link" href="#main">跳到正文</a>
+<header class="site-bar"><div class="site-bar-in">
+<a class="site-logo" href="/" aria-label="IEUM 首页"><i>∞</i><b>IEUM</b></a>
+<a class="site-back" href="/" data-back>← 返回</a>
+<nav class="crumbs" aria-label="面包屑导航"><ol><li><a href="/">首页</a></li><li><span>抗量子</span></li><li><a href="/zh/quantum" aria-current="page">比特币量子威胁</a></li></ol></nav>
+<a class="site-lang" href="/en/quantum" hreflang="en" lang="en">English</a>
+</div></header>
+<!-- site-bar:end -->
+<main id="main" class="q-main">
+<p class="q-eyebrow">BITCOIN QUANTUM THREAT · POST-QUANTUM BLOCKCHAIN</p>
+<h1>比特币量子计算机威胁（Q日）与抗量子区块链 IEUM Chain</h1>
+<p class="q-lead">量子计算机如何威胁比特币、比特币如何应对、IEUM Chain有何不同，我们附上日期和出处整理如下。 <small>撰写与核对 <time datetime="2026-12-08">2026-12-08</time></small></p>
+<p class="q-cta-check"><a class="primary" href="/zh/quantum/check">检测你的比特币、以太坊地址的量子风险 →</a></p>
+
+<section class="q-summary" aria-labelledby="q-sum"><h2 id="q-sum" class="q-sum-h">三句话总结</h2>
+<ol>
+<li><b>风险是什么</b>: 比特币签名（secp256k1曲线上的ECDSA和Schnorr）可能被足够大的量子计算机破解，它能从公钥推算出私钥。公钥已经暴露的地址最先面临风险。</li>
+<li><b>什么时候</b>: 目前的量子计算机做不到。但在2026年3月，Google Quantum AI把所需物理量子比特的估计降到不足50万个，约为以前的二十分之一，"准备时间正在缩短"的警告也不断出现。</li>
+<li><b>IEUM有何不同</b>: IEUM Chain从一开始就用NIST抗量子标准ML-DSA（FIPS 204）为交易签名，账户地址使用 <code>ieum1…</code>。</li>
+</ol></section>
+
+<h2 id="why">为什么量子计算机威胁比特币的ECDSA签名</h2>
+<p>比特币钱包用私钥为交易签名，网络用公钥验证签名。传统计算机无法在可行的时间内从公钥反推出私钥。但运行Shor算法的大型量子计算机可以快速解决椭圆曲线问题，<b>从公钥恢复出私钥。</b></p>
+<p>因此，公钥已经在链上的地址最先面临风险:</p>
+<ul>
+<li>直接保存公钥的早期比特币P2PK输出</li>
+<li>已经发送过币、公钥因此暴露的重复使用地址</li>
+<li>密钥路径会暴露公钥的Taproot（P2TR）地址</li>
+</ul>
+<p>即使是只保存公钥哈希的地址，在花费时也会暴露公钥。Google的研究人员也讨论了针对这一短暂窗口的攻击。</p>
+
+<h2 id="qday">Q日预测与比特币的应对（BIP-360）</h2>
+<p><b>Q日</b>是指量子计算机真正能够破解当今公钥密码的那一天。没有人知道它何时到来，专家看法也不一致。</p>
+<ul>
+<li><time datetime="2026-02-11">2026年2月</time>: 提出抗量子输出类型（P2MR，最初名为P2QRH）的比特币<b>BIP-360</b>被合并进官方BIP仓库。合并并不代表采用或激活。它仍是草案，社区共识仍在形成中。</li>
+<li><time datetime="2026-03-31">2026年3月</time>: Google Quantum AI估计，破解比特币使用的256位椭圆曲线密码可能只需<b>不到50万个物理量子比特</b>，约为此前最佳估计的二十分之一。Google把2029年定为自身抗量子迁移的目标。</li>
+<li><time datetime="2026-10">2026年10月至12月</time>: 持续有报道称资源估计不断下降、准备时间越来越短。12月初一则密码学警告引发市场波动后，也有业内人士认为威胁并非迫在眉睫。</li>
+</ul>
+<p>比特币通过去中心化共识来改变，因此就新的地址类型达成一致并让用户转移币，可能需要数年。许多人认为这是比特币应对量子威胁中最难的部分。</p>
+
+<h2 id="ieum">IEUM Chain的做法: 从第一天起使用ML-DSA签名</h2>
+<ul>
+<li><b>账户交易</b>: NIST FIPS 204（2024年标准化）的<b>ML-DSA-44</b>。它基于格密码，目前没有已知的量子攻击。</li>
+<li><b>验证者区块签名</b>: ML-DSA-65</li>
+<li><b>节点之间的通信</b>: 结合X25519与ML-KEM-768的混合密钥交换，用来抵御"先收集、后解密"攻击</li>
+<li><b>地址</b>: <code>ieum1…</code>（bech32m，64个字符）。链ID为 <code>21004</code>。</li>
+<li><b>0x退役政策</b>: 旧的0x（MetaMask式）签名不能再向其他0x地址转账，只能把余额转到 <code>ieum1</code> 地址。</li>
+</ul>
+<p>以上内容都可以在公开源码中核实: <a href="https://github.com/c4ei/ieum-chain" rel="noopener">GitHub上的ieum-chain</a></p>
+
+<h2 id="compare">对比: 比特币、以太坊与IEUM Chain</h2>
+<div class="q-scroll"><table class="q-table">
+<thead><tr><th>项目</th><th>比特币</th><th>以太坊</th><th>IEUM Chain</th></tr></thead>
+<tbody>
+<tr><th scope="row">交易签名</th><td>ECDSA · Schnorr（secp256k1）</td><td>ECDSA（secp256k1）</td><td><b>ML-DSA-44</b>（FIPS 204）</td></tr>
+<tr><th scope="row">量子准备情况</th><td>BIP-360草案，无激活日期</td><td>研究与讨论中，无确定迁移日期</td><td><b>已上线</b>（账户、验证者、节点通信）</td></tr>
+<tr><th scope="row">用户是否需要迁移</th><td>需要，待新地址类型达成共识后</td><td>视方案而定，可能需要</td><td>只有0x账户需迁移到ieum1</td></tr>
+</tbody></table></div>
+<p><small>截至2026-12-08。比特币和以太坊的情况请查看下方出处及各项目的官方资料。</small></p>
+
+<h2 id="start">现在可以做什么</h2>
+<div class="q-actions">
+<a class="q-btn primary" href="https://github.com/c4ei/ieum-wallet/releases/tag/wallet-light-latest" rel="noopener">创建ieum1钱包<small>下载IEUM Wallet</small></a>
+<a class="q-btn" href="/explorer">打开浏览器<small>区块、交易、地址</small></a>
+<a class="q-btn" href="https://github.com/c4ei/ieum-chain" rel="noopener">GitHub源码<small>Rust，公开仓库</small></a>
+<a class="q-btn" href="#run">在电脑上运行节点<small>Ubuntu · Windows</small></a>
+<a class="q-btn" href="#rpc">用RPC开发<small>curl示例</small></a>
+</div>
+
+<h2 id="run">在自己的电脑上运行IEUM节点</h2>
+<p>摘自<a href="https://github.com/c4ei/ieum-chain#readme" rel="noopener">ieum-chain README</a>。在Ubuntu上，先安装一次构建工具和Rust:</p>
+<div class="q-code"><pre><code>sudo apt update
+sudo apt install -y build-essential pkg-config libssl-dev curl git
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+source "$HOME/.cargo/env"</code></pre></div>
+<p>然后在源码目录中构建并运行:</p>
+<div class="q-code"><pre><code>git clone https://github.com/c4ei/ieum-chain.git
+cd ieum-chain
+cargo build --release --locked
+./target/release/ieum-chain</code></pre></div>
+<p>P2P使用 <code>UDP 7001</code>。RPC默认监听 <code>127.0.0.1:8989</code>，所以只有你自己的电脑可以访问。Windows步骤见README和<a href="/dev/quickstart#run" hreflang="ko">开发者快速入门</a>（韩语）。</p>
+
+<h2 id="rpc">用RPC开发</h2>
+<p>公共网关 <code>https://irpc.aah.name</code> 无需密钥即可每5秒使用5个权重。需要更多时请<a href="https://irpca.aah.name/api-key/apply" rel="noopener">申请API密钥</a>，并放在 <code>X-API-Key</code> 请求头中发送。</p>
+<div class="q-code"><pre><code>curl -s https://irpc.aah.name \
+  -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}'</code></pre></div>
+<p class="q-related">其他语言: <a href="/en/quantum" hreflang="en" lang="en">English</a> · <a href="/quantum" hreflang="ko" lang="ko">한국어</a> · <a href="/ja/quantum" hreflang="ja" lang="ja">日本語</a></p>
+
+<h2 id="faq">常见问题</h2>
+<!-- q-faq:start -->
+<details class="q-faq"><summary>量子计算机真的能破解比特币吗？</summary><p>目前现有的量子计算机都做不到。不过在2026年3月，Google Quantum AI估计破解比特币签名（secp256k1椭圆曲线）所需的物理量子比特少于50万个，比以前的估计少了约20倍。至于这样的机器何时出现，专家意见不一。</p></details>
+<details class="q-faq"><summary>哪些比特币地址最先面临风险？</summary><p>公钥已经在链上可见的地址：早期的P2PK输出、已经发送过币的重复使用地址，以及Taproot地址。量子计算机可能从暴露的公钥推算出私钥。</p></details>
+<details class="q-faq"><summary>IEUM Chain使用什么密码技术？</summary><p>账户交易用ML-DSA-44（NIST FIPS 204）签名，验证者区块用ML-DSA-65签名。节点之间的通信使用X25519与ML-KEM-768结合的混合密钥交换。</p></details>
+<details class="q-faq"><summary>现有的0x（MetaMask）地址会怎样？</summary><p>根据0x退役政策，旧签名不能再向其他0x地址转账，只能把余额转到抗量子的ieum1地址。ieum1地址可以在IEUM Wallet中创建。</p></details>
+<details class="q-faq"><summary>可以在自己的电脑上运行IEUM节点吗？</summary><p>可以。用Rust从源码构建ieum-chain（cargo build --release --locked），或下载发布版本。仓库README包含Ubuntu和Windows的步骤，RPC默认只在你自己的电脑（127.0.0.1:8989）上监听。</p></details>
+<details class="q-faq"><summary>没有API密钥可以使用RPC吗？</summary><p>公共网关 https://irpc.aah.name 无需密钥即可每5秒使用5个权重。需要更多时请申请API密钥，并放在X-API-Key请求头中发送。</p></details>
+<details class="q-faq"><summary>IEUM Chain绝对安全吗？</summary><p>没有任何系统能保证绝对安全。IEUM Chain使用标准化的抗量子密码，并公开源码和剩余的迁移事项，任何人都可以查验。</p></details>
+<!-- q-faq:end -->
+
+<p class="q-note"><b>不构成投资建议</b>: 本页面是技术信息，不是买卖建议。加密资产波动很大，可能造成亏损。任何密码技术都无法保证绝对安全。请自行承担决策责任。</p>
+
+<h2 id="sources">出处</h2>
+<!-- q-sources:start -->
+<ol class="q-sources"><li><time datetime="2024-08-13">2024-08-13</time> <a href="https://csrc.nist.gov/pubs/fips/204/final" rel="noopener noreferrer" target="_blank">NIST FIPS 204 · Module-Lattice-Based Digital Signature Standard (ML-DSA)</a></li><li><time datetime="2026-02-11">2026-02-11</time> <a href="https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki" rel="noopener noreferrer" target="_blank">Bitcoin BIP-360 (P2MR, Draft) · bitcoin/bips</a></li><li><time datetime="2026-02-12">2026-02-12</time> <a href="https://bitcoinmagazine.com/news/bitcoin-advances-toward-quantum-resistance" rel="noopener noreferrer" target="_blank">Bitcoin Magazine · BIP 360 merged into the BIP repository</a></li><li><time datetime="2026-03-31">2026-03-31</time> <a href="https://research.google/blog/safeguarding-cryptocurrency-by-disclosing-quantum-vulnerabilities-responsibly/" rel="noopener noreferrer" target="_blank">Google Research · Safeguarding cryptocurrency by disclosing quantum vulnerabilities responsibly</a></li><li><time datetime="2026-10-22">2026-10-22</time> <a href="https://www.fxstreet.com/cryptocurrencies/news/the-estimates-keep-falling-why-bitcoins-quantum-countdown-is-accelerating-202610221331" rel="noopener noreferrer" target="_blank">FXStreet · The estimates keep falling: why Bitcoin’s quantum countdown is accelerating</a></li><li><time datetime="2026-12-04">2026-12-04</time> <a href="https://www.securities.io/bitcoin-selloff-quantum-risk/" rel="noopener noreferrer" target="_blank">Securities.io · Bitcoin sell-off and quantum risk warnings</a></li></ol>
+<!-- q-sources:end -->
+</main>
+<footer class="q-footer"><nav aria-label="相关链接"><a href="https://github.com/c4ei/ieum-chain" rel="noopener">GitHub · 链</a><a href="https://github.com/c4ei/ieum-wallet" rel="noopener">GitHub · 钱包</a><a href="https://github.com/c4ei/ieum-manager" rel="noopener">GitHub · 管理器</a><a href="/explorer">浏览器</a><a href="https://irpca.aah.name/api-key/apply" rel="noopener">申请RPC API密钥</a><a href="/whitepaper.html">白皮书</a></nav></footer>
+<script src="/quantum.js?v=10069" defer></script>
+<script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10069"></script><script src="/funnel.js?v=10069" defer></script></body></html>

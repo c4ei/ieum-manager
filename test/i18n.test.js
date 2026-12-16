@@ -27,7 +27,10 @@ test('다국어: 공개 페이지는 모두 i18n.js를 싣고, 언어 다섯 개
   assert.ok(await readFile(pub('i18n/i18n.css'),'utf8'));
 });
 
-test('다국어: 백서는 한국어가 아니면 영어판, 양자 안내는 ja·zh·ru에서 영어판으로',async()=>{
+test('다국어: 백서는 한국어가 아니면 영어판, 양자 안내는 ja·zh는 언어별 페이지, ru는 영어판으로',async()=>{
   assert.match(await readFile(pub('whitepaper.js'),'utf8'),/site==='ko'\?'ko':'en'/);
-  assert.match(await readFile(pub('i18n.js'),'utf8'),/location\.pathname==='\/quantum'\)\{location\.replace\('\/en\/quantum'\)/);
+  const src=await readFile(pub('i18n.js'),'utf8');
+  assert.match(src,/location\.pathname==='\/quantum'\)\{location\.replace\(qPath\(language\)\)/);
+  const qPath=eval(src.match(/const qPath=([^;]+);/)[1]);
+  assert.deepEqual(['ko','en','ja','zh','ru'].map(qPath),['/quantum','/en/quantum','/ja/quantum','/zh/quantum','/en/quantum']);
 });
