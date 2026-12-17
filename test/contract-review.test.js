@@ -64,3 +64,7 @@ test('관리자 화면은 AAH 로그인 안내를 보여 준다(1.0.0.75)',async
   assert.ok(nav.includes("fetch('/api/session'")&&nav.includes('https://aah.name/auth/login?returnUrl='));
   for(const f of ['admin','funnel-admin','reviews-admin','vouchers-admin'])assert.match(await readFile(new URL(`../public/${f}.html`,import.meta.url),'utf8'),/admin-nav\.js\?v=10075/);
 });
+
+test('공증 화면·증명서에 존재 증명 안내가 있다(1.0.0.77)',async()=>{
+  for(const f of ['proof','proof-api','proof-cert'])assert.match(await readFile(new URL(`../public/${f}.html`,import.meta.url),'utf8'),/공증인법에 따른 공증\(공증인의 인증·공정증서\)을 대신하지/);
+});
