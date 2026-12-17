@@ -1,6 +1,8 @@
-// 계약 서명(1.0.0.79): 받은 파일 지문 확인 → 서명란(손글씨·도장) → 동의. 종이 문서처럼 보여 준다.
-import {$,say,el,when,sha256File,api} from './contract-common.js?v=10079';
-import {signPad} from './sign-pad.js?v=10079';
+// 계약 서명(1.0.0.79, 서명 자리 미리보기 1.0.0.82): 받은 파일 지문 확인 → 서명란(손글씨·도장) → 동의. 종이 문서처럼 보여 준다.
+import {$,say,el,when,sha256File,api} from './contract-common.js?v=10082';
+import {signPad} from './sign-pad.js?v=10082';
+import {openDoc,docKind} from './doc-view.js?v=10082';
+import {previewFields} from './field-editor.js?v=10082';
 const token=location.pathname.split('/').pop();let view=null,hash='',pad=null;
 const today=()=>new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'});
 function step(n){document.querySelectorAll('#sg-steps li').forEach(li=>{const s=Number(li.dataset.s);li.className=s<n?'done':s===n?'on':'';});}
@@ -34,7 +36,10 @@ function ready(){
 async function pick(f){
   hash='';ready();if(!f)return;$('sg-check').className='sg-check';say('sg-check','확인 중…');
   try{hash=await sha256File(f);const ok=hash===view.docHash;$('sg-check').className=`sg-check ${ok?'ok':'bad'}`;
-    say('sg-check',ok?`✓ 받은 계약서와 같은 파일이에요 (${f.name}).`:'✕ 계약서와 다른 파일이에요. 받은 파일을 그대로 골라 주세요.');}
+    say('sg-check',ok?`✓ 받은 계약서와 같은 파일이에요 (${f.name}).`:'✕ 계약서와 다른 파일이에요. 받은 파일을 그대로 골라 주세요.');
+    // 정해 둔 서명 자리가 있으면 그 쪽을 보여 준다.
+    $('sg-preview').replaceChildren();
+    if(ok&&view.fields?.some(x=>x.signer===view.me.idx)&&docKind(f))openDoc(f).then(doc=>previewFields($('sg-preview'),{doc,fields:view.fields,mine:view.me.idx})).catch(()=>{});}
   catch(e){$('sg-check').className='sg-check bad';say('sg-check',e.message);}ready();
 }
 $('sg-file').onchange=()=>pick($('sg-file').files[0]);

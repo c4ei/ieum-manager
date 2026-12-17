@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {mailAttachment,MAX_ATTACH_BYTES,completedMail,signatureImage,MAX_SIGN_IMAGE,buildManifest,manifestHash,maskEmail,tokenHash,vaultItems,inviteMail,CONTRACT_UNITS,CREATE_UNITS} from '../lib/contracts.js';
+import {signFields,MAX_FIELDS,mailAttachment,MAX_ATTACH_BYTES,completedMail,signatureImage,MAX_SIGN_IMAGE,buildManifest,manifestHash,maskEmail,tokenHash,vaultItems,inviteMail,CONTRACT_UNITS,CREATE_UNITS} from '../lib/contracts.js';
 import {goRedirect} from '../lib/funnel.js';
 
 test('서명 기록(manifest)은 순서·형식이 고정되고 이메일은 가린다',()=>{
@@ -61,4 +61,17 @@ test('메일 첨부는 지문이 같을 때만, 메일은 누를 수 있는 버�
   const n=inviteMail({contract:{title:'x'},signer:{name:'a',email:'t@example.com'},token:'T'.repeat(43),origin:'https://iem.aah.name',creatorName:'b'});
   assert.equal(n.attachments,undefined);
   assert.match(completedMail({contract:{title:'x',public_id:'p'.repeat(16)},to:'t@example.com',origin:'https://iem.aah.name'}).html,/contract\/p{16}/);
+});
+
+test('서명 위치는 비율 자리만 받고 서명 기록에 함께 남는다',()=>{
+  assert.deepEqual(signFields(null,1),[]);
+  const f=signFields([{signer:1,page:1,x:.5,y:.8,w:.3,h:.1},{signer:0,page:0,x:.123456,y:.1,w:.2,h:.05}],1);
+  assert.deepEqual(f.map(x=>[x.signer,x.page,x.x]),[[0,0,.1235],[1,1,.5]]);
+  assert.throws(()=>signFields([{signer:2,page:0,x:0,y:0,w:.2,h:.05}],1),/사람/);
+  assert.throws(()=>signFields([{signer:0,page:-1,x:0,y:0,w:.2,h:.05}],1),/쪽/);
+  assert.throws(()=>signFields([{signer:0,page:0,x:.9,y:0,w:.2,h:.05}],1),/밖/);
+  assert.throws(()=>signFields(Array(MAX_FIELDS+1).fill({signer:0,page:0,x:0,y:0,w:.2,h:.05}),1),/까지/);
+  const c={public_id:'abcdefghijklmnop',title:'월세',doc_name:'a.pdf',doc_hash:'0x'+'1'.repeat(64),fields:f};
+  const m=buildManifest(c,[{idx:0,is_creator:true,name:'김집주',email:'ll@example.com',signed_at:'2026-12-17T05:01:00Z'}],'2026-12-17T05:01:00Z');
+  assert.equal(m.type,'ieum.contract.v2');assert.deepEqual(m.fields,f);
 });

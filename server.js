@@ -1050,7 +1050,9 @@ async function contractPublicApi(req,res,url){
       return json(res,200,r);
     }
     m=url.pathname.match(/^\/api\/contract\/([A-Za-z0-9_-]{16})$/);
-    if(m&&req.method==='GET'){const v=await publicContract(query,m[1]);return v?json(res,200,v):json(res,404,{error:'없는 계약이에요.'});}
+    if(m&&req.method==='GET'){const v=await publicContract(query,m[1]);if(!v)return json(res,404,{error:'없는 계약이에요.'});
+      // 완료 PDF의 서명 확인서에 넣을 증명서 QR(PNG data URL)
+      const certUrl=`${PUBLIC_ORIGIN}/contract/${v.publicId}`;return json(res,200,{...v,certUrl,qr:await QRCode.toDataURL(certUrl,{margin:1,width:240,errorCorrectionLevel:'M'})});}
     m=url.pathname.match(/^\/api\/vault\/([A-Za-z0-9_-]{16})$/);
     if(m&&req.method==='GET'){const v=await publicFolder(query,m[1]);return v?json(res,200,v):json(res,404,{error:'없는 보관함이에요.'});}
     return json(res,404,{error:'not found'});
@@ -1461,7 +1463,7 @@ async function handleRequest(req,res){
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   // 1.0.0.46은 19·28이 만든 테이블에 열을 더하므로 순서대로 적용합니다. 하나가 실패해도 다음 것을 시도합니다.
-  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74','1.0.0.78','1.0.0.79']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
+  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74','1.0.0.78','1.0.0.79','1.0.0.82']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
   setInterval(sweepProofBatches,5000).unref();
   setInterval(scanProofPayments,30_000).unref();

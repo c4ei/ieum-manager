@@ -1,5 +1,5 @@
 // 증거 보관함 증명서(1.0.0.78): 기록한 파일의 지문·시각·체인 기록, 가진 파일이 기록된 것인지 확인.
-import {$,say,el,when,api,sha256File} from './contract-common.js?v=10079';
+import {$,say,el,when,api,sha256File} from './contract-common.js?v=10082';
 const id=location.pathname.split('/').pop();let hashes=new Map();
 api(`/api/vault/${id}`).then(v=>{
   $('vc-box').hidden=false;say('vc-name',v.name);say('vc-meta',`파일 ${v.items.length}개 · 만든 날 ${when(v.createdAt)}`);
