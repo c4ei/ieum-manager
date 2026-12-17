@@ -9,7 +9,7 @@
 <meta property="og:image" content="https://iem.aah.name/og-ieum.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <!-- seo:end -->
-<link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10019"><link rel="stylesheet" href="/names.css?v=10024"><link rel="stylesheet" href="/proof.css?v=10034"><link rel="stylesheet" href="/site-bar.css?v=10032"><link rel="stylesheet" href="/proof-api.css?v=10074"><link rel="stylesheet" href="/contracts.css?v=10078"></head><body>
+<link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10019"><link rel="stylesheet" href="/names.css?v=10024"><link rel="stylesheet" href="/proof.css?v=10034"><link rel="stylesheet" href="/site-bar.css?v=10032"><link rel="stylesheet" href="/proof-api.css?v=10074"><link rel="stylesheet" href="/contracts.css?v=10079"></head><body>
 <!-- site-bar:start -->
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
 <header class="site-bar"><div class="site-bar-in">
@@ -21,21 +21,46 @@
 </div></header>
 <!-- site-bar:end -->
 <main id="main" class="claim sign-page">
-<p class="muted">IEUM CONTRACT SIGN</p><h1>계약서 서명</h1>
 <p id="sg-msg" class="notice" hidden></p>
-<section class="card" id="sg-box" hidden>
-<h2 id="sg-title"></h2>
-<p><span id="sg-from"></span>님이 서명을 요청했어요. 서명할 사람: <b id="sg-me"></b></p>
-<dl class="cert-grid"><dt>계약서 파일</dt><dd id="sg-doc"></dd><dt>계약서 지문 (SHA-256)</dt><dd><code id="sg-hash"></code></dd><dt>서명자</dt><dd id="sg-signers"></dd></dl>
-<div id="sg-form">
-<label class="field">받은 계약서 파일 고르기 (서버로 보내지 않아요)<input id="sg-file" type="file"></label>
-<p id="sg-check" class="muted"></p>
-<label class="field">서명할 이름<input id="sg-name" maxlength="60"></label>
-<label class="check"><input id="sg-agree" type="checkbox"> <span>위 계약서 파일의 내용을 읽었고 이 내용에 동의하며, 이 동의(이름·시각)가 전자적으로 기록되고 이음체인에 남는 것에 동의해요.</span></label>
-<div class="row gap wrap"><button id="sg-go" type="button" class="primary" disabled>동의하고 서명</button></div>
-</div>
-<p id="sg-done" class="muted"></p>
+<article class="sg-paper" id="sg-box" hidden>
+<header class="sg-head">
+<p class="sg-kicker">IEUM · 전자 계약 서명</p>
+<h1 id="sg-title"></h1>
+<p class="sg-sub"><b id="sg-from"></b>님이 <b id="sg-me"></b>님께 서명을 요청했습니다.</p>
+<ol class="sg-steps" id="sg-steps"><li data-s="1"><i>1</i>계약서 확인</li><li data-s="2"><i>2</i>서명</li><li data-s="3"><i>3</i>완료</li></ol>
+</header>
+<section class="sg-sec">
+<h2><span>Ⅰ</span>계약서</h2>
+<dl class="sg-dl"><dt>계약서 파일</dt><dd id="sg-doc"></dd><dt>계약서 지문</dt><dd><code id="sg-hash"></code></dd><dt>서명할 분</dt><dd><ul id="sg-signers" class="sg-people"></ul></dd></dl>
 </section>
-<p class="notice legal-note">이음 계약·증거 보관은 <b>블록체인 존재 증명(타임스탬프)</b>이에요. 언제 어떤 파일에 누가 동의했는지 증거로 쓸 수 있지만, 공증인법에 따른 공증(공증인의 인증·공정증서)을 대신하지는 않아요.</p>
+<div id="sg-form">
+<section class="sg-sec">
+<h2><span>Ⅱ</span>받은 파일과 같은지 확인</h2>
+<label class="sg-drop" id="sg-drop"><input id="sg-file" type="file"><b>받은 계약서 파일을 고르거나 여기에 놓아 주세요</b><small>파일은 이 기기 안에서만 확인하고 서버로 보내지 않아요.</small></label>
+<p id="sg-check" class="sg-check"></p>
+</section>
+<section class="sg-sec">
+<h2><span>Ⅲ</span>서명</h2>
+<p class="sg-oath">본인은 위 계약서의 내용을 읽고 이해하였으며, 이에 동의하여 아래와 같이 서명합니다.</p>
+<p class="sg-date" id="sg-date"></p>
+<div class="sg-signline"><label>서명자 성명<input id="sg-name" maxlength="60" autocomplete="name"></label></div>
+<div id="sg-pad"></div>
+<label class="sg-agree"><input id="sg-agree" type="checkbox"> <span>위 계약서 내용에 동의하며, 이 서명(이름·시각·서명 그림)이 전자적으로 기록되고 이음체인에 남는 것에 동의합니다.</span></label>
+<button id="sg-go" type="button" class="sg-btn" disabled>동의하고 서명합니다</button>
+<p id="sg-why" class="sg-why"></p>
+</section>
+</div>
+<section class="sg-done" id="sg-done" hidden>
+<div class="sg-done-mark">✓</div>
+<h2 id="sg-done-title">서명이 완료되었습니다</h2>
+<div class="sg-done-sig" id="sg-done-sig"></div>
+<p id="sg-done-text"></p>
+<p id="sg-done-link"></p>
+</section>
+<footer class="sg-foot">
+<p class="legal-note">이음 계약·증거 보관은 <b>블록체인 존재 증명(타임스탬프)</b>이에요. 언제 어떤 파일에 누가 동의했는지 증거로 쓸 수 있지만, 공증인법에 따른 공증(공증인의 인증·공정증서)을 대신하지는 않아요.</p>
+<p class="sg-no">문서 번호 <code id="sg-no"></code></p>
+</footer>
+</article>
 </main>
-<script type="module" src="/sign.js?v=10078"></script><script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10077"></script><script src="/funnel.js?v=10078" defer></script></body></html>
+<script type="module" src="/sign.js?v=10079"></script><script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10077"></script><script src="/funnel.js?v=10078" defer></script></body></html>

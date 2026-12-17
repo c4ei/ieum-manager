@@ -1,23 +1,54 @@
-// 계약 서명(1.0.0.78): 메일 링크의 토큰으로 들어와, 받은 파일 지문이 같은지 확인한 뒤 동의.
-import {$,say,el,when,sha256File,api} from './contract-common.js?v=10078';
-const token=location.pathname.split('/').pop();let view=null,hash='';
-function show(v){
-  view=v;$('sg-box').hidden=false;say('sg-title',v.title);say('sg-from',v.signers.find(s=>s.creator)?.name||'');say('sg-me',`${v.me.name} (${v.me.email})`);
-  say('sg-doc',v.docName||'-');say('sg-hash',v.docHash);
-  $('sg-signers').replaceChildren(el('ul',{className:'plain'},...v.signers.map(s=>el('li',{},s.name,' — ',s.signedAt?`서명 ${when(s.signedAt)}`:'서명 전'))));
-  if(!$('sg-name').value)$('sg-name').value=v.me.name;
-  const done=v.me.signedAt||v.status!=='open';$('sg-form').hidden=done;
-  $('sg-done').replaceChildren(...(v.me.signedAt?[`서명했어요 (${when(v.me.signedAt)}). `]:v.status==='cancelled'?['취소된 계약이에요.']:[]),
-    ...(v.status==='completed'?['모두 서명했어요. ',el('a',{href:`/contract/${v.publicId}`},'증명서 보기')]:v.me.signedAt?['다른 분들이 모두 서명하면 메일로 알려 드려요.']:[]));
+// 계약 서명(1.0.0.79): 받은 파일 지문 확인 → 서명란(손글씨·도장) → 동의. 종이 문서처럼 보여 준다.
+import {$,say,el,when,sha256File,api} from './contract-common.js?v=10079';
+import {signPad} from './sign-pad.js?v=10079';
+const token=location.pathname.split('/').pop();let view=null,hash='',pad=null;
+const today=()=>new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'});
+function step(n){document.querySelectorAll('#sg-steps li').forEach(li=>{const s=Number(li.dataset.s);li.className=s<n?'done':s===n?'on':'';});}
+function people(v){
+  $('sg-signers').replaceChildren(...v.signers.map(s=>el('li',{className:s.signedAt?'signed':''},el('b',{},s.name),s.creator?el('small',{},' 요청한 분'):null,
+    el('span',{},s.signedAt?`서명 ${when(s.signedAt)}`:'서명 전'))));
 }
-const ready=()=>{$('sg-go').disabled=!(hash&&hash===view?.docHash&&$('sg-agree').checked);};
-$('sg-file').onchange=async()=>{hash='';ready();const f=$('sg-file').files[0];if(!f)return;say('sg-check','확인 중…');
-  try{hash=await sha256File(f);say('sg-check',hash===view.docHash?'받은 계약서와 같은 파일이에요.':'계약서와 다른 파일이에요. 받은 파일을 그대로 골라 주세요.');}catch(e){say('sg-check',e.message);}ready();};
+function finished(v){
+  $('sg-form').hidden=true;$('sg-done').hidden=false;step(3);
+  $('sg-done-sig').replaceChildren(...(v.me.signature?[el('img',{src:v.me.signature,alt:'내 서명'})]:[]));
+  if(v.status==='cancelled'){say('sg-done-title','취소된 계약이에요');say('sg-done-text','요청한 분이 이 계약을 취소했어요.');$('sg-done').classList.add('off');return;}
+  say('sg-done-title',v.status==='completed'?'모든 서명이 완료되었습니다':'서명이 완료되었습니다');
+  say('sg-done-text',v.status==='completed'?'서명 기록을 이음체인에 남기고 있어요. 증명서 링크를 메일로도 보내 드려요.':
+    `${when(v.me.signedAt)}에 서명했어요. 다른 분들이 모두 서명하면 메일로 알려 드려요.`);
+  $('sg-done-link').replaceChildren(...(v.status==='completed'?[el('a',{className:'sg-btn',href:`/contract/${v.publicId}`},'계약 서명 증명서 보기')]:[]));
+}
+function show(v){
+  view=v;$('sg-box').hidden=false;say('sg-title',v.title);say('sg-from',v.signers.find(s=>s.creator)?.name||'');say('sg-me',v.me.name);
+  say('sg-doc',v.docName||'-');say('sg-hash',v.docHash);say('sg-no',v.publicId);say('sg-date',today());people(v);
+  if(!$('sg-name').value)$('sg-name').value=v.me.name;
+  if(v.me.signedAt||v.status!=='open')return finished(v);
+  step(hash===v.docHash?2:1);
+  if(!pad)pad=signPad($('sg-pad'),{nameOf:()=>$('sg-name').value,onChange:ready});
+}
+function ready(){
+  const same=Boolean(hash&&hash===view?.docHash),signed=Boolean(pad?.ready()),agreed=$('sg-agree').checked;
+  $('sg-go').disabled=!(same&&signed&&agreed);
+  say('sg-why',!same?'먼저 받은 계약서 파일을 골라 같은 파일인지 확인해 주세요.':!signed?'서명란에 서명하거나 도장을 찍어 주세요.':!agreed?'동의에 표시해 주세요.':'');
+  if(view?.status==='open'&&!view.me.signedAt)step(same?2:1);
+}
+async function pick(f){
+  hash='';ready();if(!f)return;$('sg-check').className='sg-check';say('sg-check','확인 중…');
+  try{hash=await sha256File(f);const ok=hash===view.docHash;$('sg-check').className=`sg-check ${ok?'ok':'bad'}`;
+    say('sg-check',ok?`✓ 받은 계약서와 같은 파일이에요 (${f.name}).`:'✕ 계약서와 다른 파일이에요. 받은 파일을 그대로 골라 주세요.');}
+  catch(e){$('sg-check').className='sg-check bad';say('sg-check',e.message);}ready();
+}
+$('sg-file').onchange=()=>pick($('sg-file').files[0]);
+const drop=$('sg-drop');
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over');});
+drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');pick(e.dataTransfer.files[0]);});
 $('sg-agree').onchange=ready;
+$('sg-name').oninput=()=>{pad?.refresh();ready();};
 $('sg-go').onclick=async()=>{
-  $('sg-go').disabled=true;
-  try{const r=await api(`/api/contract-sign/${token}`,{method:'POST',body:JSON.stringify({docHash:hash,name:$('sg-name').value,agree:true})});
-    show(await api(`/api/contract-sign/${token}`));if(r.completed)say('sg-done','모두 서명했어요. 이음체인에 기록하는 중이에요. 증명서 링크를 메일로 보내 드려요.');}
-  catch(e){say('sg-check',e.message);ready();}
+  const sig=pad?.value();if(!sig)return ready();
+  $('sg-go').disabled=true;say('sg-go','서명을 기록하는 중…');
+  try{await api(`/api/contract-sign/${token}`,{method:'POST',body:JSON.stringify({docHash:hash,name:$('sg-name').value,agree:true,...sig})});
+    show(await api(`/api/contract-sign/${token}`));}
+  catch(e){say('sg-why',e.message);say('sg-go','동의하고 서명합니다');ready();}
 };
 api(`/api/contract-sign/${token}`).then(show).catch(e=>{$('sg-msg').hidden=false;say('sg-msg',e.message);});

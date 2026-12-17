@@ -1020,7 +1020,7 @@ async function contractAccountApi(req,res,account,tail){
       if(m[2]==='remind'){const {contract,tokens}=await reissueTokens(query,account.id,m[1]);
         const creator=(await query('SELECT coalesce(signed_name,name) n FROM ieum_contract_signers WHERE contract_id=$1 AND is_creator',[m[1]])).rows[0]?.n||'';
         await sendMails(tokens.map(t=>inviteMail({contract,signer:t,token:t.token,origin:PUBLIC_ORIGIN,creatorName:creator})));return json(res,200,{sent:tokens.length});}
-      const input=await readJson(req);const r=await signAsCreator(pool,account.id,m[1],{...input,ip:requestIp(req),ua:req.headers['user-agent']});
+      const input=await readJson(req,120_000);const r=await signAsCreator(pool,account.id,m[1],{...input,ip:requestIp(req),ua:req.headers['user-agent']});
       await audit({action:'contract-signed',contractId:m[1],creator:true});if(r.completed)completeContract(r.contractId).catch(()=>{});
       return json(res,200,r);
     }
@@ -1043,7 +1043,7 @@ async function contractPublicApi(req,res,url){
     if(m&&req.method==='GET'){const v=await signView(query,m[1]);return v?json(res,200,v):json(res,404,{error:'없거나 만료된 서명 링크예요. 보낸 사람에게 다시 요청해 주세요.'});}
     if(m&&req.method==='POST'){
       if(!proofKeyAllowed(`sign:${requestIp(req)}`,10))return json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도하세요.'});
-      const input=await readJson(req);const r=await signByToken(pool,m[1],{...input,ip:requestIp(req),ua:req.headers['user-agent']});
+      const input=await readJson(req,120_000);const r=await signByToken(pool,m[1],{...input,ip:requestIp(req),ua:req.headers['user-agent']});
       await audit({action:'contract-signed',contractId:r.contractId});if(r.completed)completeContract(r.contractId).catch(()=>{});
       return json(res,200,r);
     }
@@ -1459,7 +1459,7 @@ async function handleRequest(req,res){
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   // 1.0.0.46은 19·28이 만든 테이블에 열을 더하므로 순서대로 적용합니다. 하나가 실패해도 다음 것을 시도합니다.
-  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74','1.0.0.78']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
+  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74','1.0.0.78','1.0.0.79']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
   setInterval(sweepProofBatches,5000).unref();
   setInterval(scanProofPayments,30_000).unref();
