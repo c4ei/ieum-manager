@@ -1,0 +1,12 @@
+// 예제 2. 템플릿으로 표준 토큰과 NFT 만들기
+contract MemeCoin {
+  use Token(name: "밈코인", symbol: "MEME", supply: 1000000)
+}
+
+contract HealthBadge {
+  use Nft(name: "건강 배지", symbol: "BADGE")
+
+  public award(to: address, badge: text) only owner {
+    mint(to, badge)
+  }
+}

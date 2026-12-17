@@ -1,0 +1,25 @@
+// 예제 3. 에스크로 (물품 대금 맡아두기)
+contract Escrow {
+  buyer: address
+  seller: address
+  price: number
+  paid: bool
+
+  init(seller_: address, price_: number) {
+    buyer = sender
+    seller = seller_
+    price = price_
+  }
+
+  public deposit() payable {
+    require(sender == buyer, "구매자만 입금")
+    require(value == price, "금액이 다름")
+    paid = true
+  }
+
+  public confirm() {
+    require(sender == buyer and paid, "확인할 수 없음")
+    paid = false
+    pay(seller, price)
+  }
+}
