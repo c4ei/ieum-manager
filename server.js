@@ -30,7 +30,7 @@ import {createPayoutWallet} from './lib/payout-wallet.js';
 import {isPayoutRecipient,isPqAddress,normalizeRecipient,pqAccountFromSeed,pqEvmAlias,signPqEvm} from './lib/pq-payout.js';
 import {pqEvmGas,rpcCaller} from './lib/admin-chain.js';
 import {MAX_KEYS,PLANS,accountByKey,batchView,confirmBatch,ensureAccount,newApiKey,normalizeHashes,readApiKey,recordsByHash,refundBatch,reserveBatch,submitBatch,usageOf} from './lib/proof-service.js';
-import {MONTHS,assignPayment,createOrder,expireOrders,formatUsdt,ledgerOf,orderView,payConfig,payNetworks,payWithBalance,scanPolygon,scanTron,REPORT_TIERS,createReportOrder,reportPriceUnits} from './lib/proof-pay.js';
+import {MONTHS,assignPayment,createOrder,expireOrders,formatUsdt,ledgerOf,orderView,payConfig,payNetworks,payWithBalance,scanPolygon,scanTron,REPORT_TIERS,createReportOrder,reportPriceUnits,createReviewOrder} from './lib/proof-pay.js';
 import {checkAddress,quantumConfig,shareMeta} from './lib/quantum-check.js';
 import {badgeSvg,badgeDate,badgeLang} from './lib/proof-badge.js';
 import {createJob,jobView,jobsOf,processJobs,purgeOldJobs,toCsv} from './lib/quantum-bulk.js';
@@ -41,6 +41,8 @@ import {createReleaseCache} from './lib/dev-releases.js';
 import {AAH_CHAIN_ID,checkClaim,claimMessage,deadlinePassed,loadSnapshot} from './lib/aah-migration.js';
 import {indexNowKey,injectVerification,verificationMeta} from './lib/seo-verify.js';
 import {FOUNDATION_ADDRESS,circulatingWei} from './lib/supply.js';
+import {adminReviews,assess,createReview,decideReview,listReviews,writeAdvice} from './lib/contract-review.js';
+import {parse as ieumParse} from './public/vendor/ieum-script.js';
 const namesCache=new Map();async function cachedNames(key,load){const hit=namesCache.get(key);if(hit&&hit.at>Date.now()-15000)return hit.value;const value=await load();if(namesCache.size>2000)namesCache.clear();namesCache.set(key,{at:Date.now(),value});return value;}
 
 const root = new URL('.', import.meta.url).pathname;
@@ -193,6 +195,12 @@ async function adminApi(req,res,url){
     catch(error){return json(res,error.status||500,{error:error.message});}
   }
   if(req.method==='GET'&&url.pathname==='/api/admin/funnel')return json(res,200,await funnelReport(query,url.searchParams.get('days')));
+  if(req.method==='GET'&&url.pathname==='/api/admin/contract-reviews')return json(res,200,{reviews:await adminReviews(query)});
+  {const m=url.pathname.match(/^\/api\/admin\/contract-reviews\/([0-9a-f-]{36})(\/advice)?$/i);
+    if(req.method==='POST'&&m){const input=await readJson(req,20_000);
+      try{const r=m[2]?await writeAdvice(query,m[1],input.text):await decideReview(query,m[1],{action:input.action,reason:input.reason});
+        await audit({action:m[2]?'contract-advice-written':`contract-review-${input.action}`,ip,reviewId:m[1]});return json(res,200,{review:r});}
+      catch(error){return json(res,error.status||500,{error:error.message});}}}
   if(req.method==='GET'&&url.pathname==='/api/admin/proof/payments'){
     const orders=(await query('SELECT o.*,a.owner FROM ieum_proof_orders o JOIN ieum_proof_accounts a ON a.id=o.account_id ORDER BY o.created_at DESC LIMIT 100')).rows.map(r=>({...orderView(r),owner:r.owner}));
     const payments=(await query('SELECT network,tx_hash,log_index,from_address,amount_units,order_id,account_id,note,seen_at FROM ieum_proof_payments ORDER BY seen_at DESC LIMIT 100')).rows;
@@ -715,6 +723,7 @@ async function proofAccountApi(req,res,url){
     if(req.method==='POST'&&tail==='/name'){const input=await readJson(req);await query('UPDATE ieum_proof_accounts SET display_name=$2,updated_at=now() WHERE id=$1',[account.id,String(input.displayName||'').trim().slice(0,40)]);return json(res,200,{ok:true});}
     if(req.method==='POST'&&tail==='/notarize')return json(res,200,await notarizeFor(account,await readJson(req,200_000)));
     if(tail.startsWith('/quantum/'))return await quantumJobsApi(req,res,url,account,tail.slice('/quantum/'.length).split('/'));
+    if(tail==='/reviews'||tail.startsWith('/reviews/'))return await reviewAccountApi(req,res,account,tail);
     if(req.method==='POST'&&tail==='/orders'){
       if(!proofKeyAllowed(`order:${account.id}`,10))return json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도하세요.'});
       const input=await readJson(req);
@@ -972,6 +981,64 @@ async function walletApi(req,res,url){
 }
 
 const simGuard=createSimGuard();
+// ---- 계약 배포 검토(1.0.0.74) ----
+// 판정은 노드 시뮬레이션(eth_call·eth_estimateGas)을 쓰므로 시뮬레이션 보호 장치(동시 개수·IP 한도)를 같이 쓴다.
+let trustedSources=null;
+async function templateSources(){
+  if(trustedSources)return trustedSources;const set=new Set();
+  for(const n of ['IeumToken.sol','IeumBadge.sol','GameItems.sol','Escrow.sol','MatchEscrow.sol','ScriptPiggy.ieum','ScriptCoin.ieum','ScriptTemplates.ieum','ScriptEscrow.ieum'])
+    try{set.add((await readFile(join(root,'contracts/templates',n),'utf8')).replace(/\r\n/g,'\n').trim());}catch{}
+  return trustedSources=set;
+}
+async function guardedAssess(input,ip){
+  if(!simGuard.allowIp(ip))throw Object.assign(new Error('검사 요청이 너무 많습니다. 잠시 후 다시 시도하세요.'),{status:429});
+  const release=await simGuard.acquire();if(!release)throw Object.assign(new Error('검사 요청이 몰려 있습니다. 잠시 후 다시 시도하세요.'),{status:429});
+  try{return await assess({call:proofCall(),query,parse:ieumParse,trusted:await templateSources(),...input});}finally{release();}
+}
+async function reviewAssessApi(req,res,url){
+  if(req.method!=='POST')return json(res,405,{error:'POST만 받습니다.'});
+  try{
+    const input=await readJson(req,600_000),check=url.pathname.endsWith('/check');
+    const from=/^0x[0-9a-f]{40}$/i.test(String(input.from||''))?String(input.from):isPqAddress(String(input.from||''))?pqEvmAlias(String(input.from)):undefined;
+    const r=await guardedAssess({data:input.data,from,...(check?{}:{source:String(input.source||'').slice(0,200_000),lang:input.lang==='ieum'?'ieum':'solidity'})},requestIp(req));
+    return json(res,200,r);
+  }catch(error){return json(res,error.status||400,{error:error.message});}
+}
+async function reviewAccountApi(req,res,account,tail){
+  try{
+    if(req.method==='GET'&&tail==='/reviews')return json(res,200,{reviews:await listReviews(query,account.id)});
+    if(req.method==='POST'&&tail==='/reviews'){
+      if(!proofKeyAllowed(`review:${account.id}`,10))return json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도하세요.'});
+      const input=await readJson(req,600_000);const lang=input.lang==='ieum'?'ieum':'solidity';
+      const from=isPqAddress(String(input.from||''))?pqEvmAlias(String(input.from)):/^0x[0-9a-f]{40}$/i.test(String(input.from||''))?String(input.from):undefined;
+      const v=await guardedAssess({data:input.deployData||input.bytecode,from,source:String(input.source||'').slice(0,200_000),lang},requestIp(req));
+      if(v.verdict==='ok')return json(res,400,{error:v.approved?'이미 승인된 코드예요. 바로 배포할 수 있어요.':'검토가 필요 없는 계약이에요. 바로 배포할 수 있어요.'});
+      if(v.verdict==='fail')return json(res,400,{error:`검토로도 배포할 수 없어요: ${v.reasons.map(r=>r.title).join(', ')}`,reasons:v.reasons});
+      const review=await createReview(query,account,{bytecode:input.bytecode,source:input.source,lang,name:input.name,deployer:from,reasons:v.reasons});
+      await audit({action:'contract-review-requested',accountId:account.id,reviewId:review.id,codeHash:review.codeHash});
+      return json(res,201,{review});
+    }
+    const m=tail.match(/^\/reviews\/([0-9a-f-]{36})\/pay$/i);
+    if(req.method==='POST'&&m){
+      if(!proofKeyAllowed(`order:${account.id}`,10))return json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도하세요.'});
+      const input=await readJson(req);
+      const r=await createReviewOrder(pool,account,{reviewId:m[1],kind:input.kind==='advice'?'advice':'review',network:String(input.payWith||input.network||'')},payCfg);
+      await audit({action:'contract-review-order',accountId:account.id,reviewId:m[1],kind:input.kind,orderId:r.order?.id,paid:r.paid});
+      return json(res,r.paid?200:201,r);
+    }
+    return json(res,404,{error:'not found'});
+  }catch(error){return json(res,error.status||400,{error:error.message,...(error.reasons?{reasons:error.reasons}:{})});}
+}
+// /rpc로 들어온 ieum1 계약 배포(PqEvm, to 비어 있음)는 판정이 ok일 때만 노드로 보낸다.
+async function deployGate(params,ip){
+  const tx=Array.isArray(params)?params[0]:null;
+  if(!tx||tx.action?.type!=='pq_evm'||String(tx.to||'')!=='')return null;
+  let v;try{v=await guardedAssess({data:tx.action.data,from:isPqAddress(String(tx.from||''))?pqEvmAlias(String(tx.from)):undefined},ip);}
+  catch(error){return error.status===429?error.message:'계약 검사를 하지 못했어요. 잠시 후 다시 시도하세요.';}
+  if(v.verdict==='ok')return null;
+  return v.verdict==='fail'?`배포할 수 없는 계약이에요: ${v.reasons.map(r=>r.title).join(', ')}`:`검토가 필요한 계약이에요(${v.reasons.map(r=>r.title).join(', ')}). 개발 놀이터 https://iem.aah.name/dev 에서 검토를 요청해 주세요.`;
+}
+
 async function publicRpc(req,res){
   const cors={'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type'};
   if(req.method==='OPTIONS'){res.writeHead(204,cors);return res.end();}
@@ -994,6 +1061,7 @@ async function publicRpc(req,res){
       finally{release();}
     }
     if(['eth_sendRawTransaction','ieum_sendSignedTransaction'].includes(item.method)){const gate=await dailyGate(requestIp(req),'rpc-send');if(!gate.allowed)return {jsonrpc:'2.0',id,error:{code:-32005,message:`오늘 이 네트워크에서 보낼 수 있는 거래 수(${gate.limit}건)를 넘었어요.`}};}
+    if(item.method==='ieum_sendSignedTransaction'){const blocked=await deployGate(item.params,requestIp(req));if(blocked)return {jsonrpc:'2.0',id,error:{code:-32003,message:blocked}};}
     try{return {jsonrpc:'2.0',id,result:(await rpc(voucherRpcUrl,item.method,Array.isArray(item.params)?item.params:[],15000)).result};}
     catch(error){return {jsonrpc:'2.0',id,error:{code:-32000,message:String(error.message||error).slice(0,300)}};}}));
   return send(200,Array.isArray(body)?out:out[0]);
@@ -1261,6 +1329,7 @@ async function handleRequest(req,res){
   if(url.pathname==='/api/funnel')return await funnelApi(req,res);
   if(url.pathname.startsWith('/go/')){const to=goRedirect(url.pathname);res.writeHead(to?302:404,to?{location:to,'cache-control':'no-store'}:{'content-type':'text/plain; charset=utf-8'});return res.end(to?'':'not found');}
   if(url.pathname==='/api/quantum/check')return await quantumApi(req,res,url);
+  if(url.pathname==='/api/contract-review/assess'||url.pathname==='/api/contract-review/check')return await reviewAssessApi(req,res,url);
   if(url.pathname.startsWith('/badge/'))return await badgeRoute(req,res,url);
   if(url.pathname.startsWith('/api/proof/v1/'))return await proofV1Api(req,res,url);
   if(url.pathname==='/api/proof/account'||url.pathname.startsWith('/api/proof/account/'))return await proofAccountApi(req,res,url);
@@ -1296,7 +1365,7 @@ async function handleRequest(req,res){
   }
   const pathname = new URL(req.url, 'http://localhost').pathname;
   const detailRoutes=new Set(['/nodes','/validators','/accounts','/transactions','/explorer']);const entityRoute=/^\/(?:tx|address|block)\/[^/]+$/;const adminRoutes=/^\/admin(?:\/dashboard|\/rpc|\/waf|\/blocked|\/audit|\/peers|\/rewards)?$/;
-  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/admin/funnel'?'funnel-admin.html':pathname==='/aah'?'aah-migration.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/join'?'join.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/dev'?'dev.html':pathname==='/dev/quickstart'?'quickstart.html':pathname==='/quantum'?'quantum.html':pathname==='/en/quantum'?'en-quantum.html':pathname==='/ja/quantum'?'ja-quantum.html':pathname==='/zh/quantum'?'zh-quantum.html':pathname==='/ja/quantum/check'?'ja-quantum-check.html':pathname==='/zh/quantum/check'?'zh-quantum-check.html':pathname==='/quantum/check'?'quantum-check.html':pathname==='/en/quantum/check'?'en-quantum-check.html':pathname==='/proof/api'?'proof-api.html':pathname==='/proof/cert'?'proof-cert.html':pathname==='/proof'||/^\/proof\/0x[0-9a-fA-F]{64}$/.test(pathname)?'proof.html':pathname==='/escrow'||/^\/escrow\/[1-9]\d{0,9}$/.test(pathname)?'escrow.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
+  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/admin/funnel'?'funnel-admin.html':pathname==='/admin/reviews'?'reviews-admin.html':pathname==='/aah'?'aah-migration.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/join'?'join.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/dev'?'dev.html':pathname==='/dev/quickstart'?'quickstart.html':pathname==='/quantum'?'quantum.html':pathname==='/en/quantum'?'en-quantum.html':pathname==='/ja/quantum'?'ja-quantum.html':pathname==='/zh/quantum'?'zh-quantum.html':pathname==='/ja/quantum/check'?'ja-quantum-check.html':pathname==='/zh/quantum/check'?'zh-quantum-check.html':pathname==='/quantum/check'?'quantum-check.html':pathname==='/en/quantum/check'?'en-quantum-check.html':pathname==='/proof/api'?'proof-api.html':pathname==='/proof/cert'?'proof-cert.html':pathname==='/proof'||/^\/proof\/0x[0-9a-fA-F]{64}$/.test(pathname)?'proof.html':pathname==='/escrow'||/^\/escrow\/[1-9]\d{0,9}$/.test(pathname)?'escrow.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
   const safe=normalize(requested).replace(/^(\.\.(\/|\\|$))+/,''); const path=join(root,'public',safe);
   try{let body=await readFile(path);const contentType=mime[extname(path)]||'application/octet-stream';if(contentType.startsWith('text/html')&&/^\/trial\/[A-F0-9]{12}$/.test(pathname)){const campaign=(await query('SELECT * FROM ieum_trial_campaigns WHERE public_id=$1',[pathname.slice(-12)])).rows[0];let html=body.toString('utf8'),metadata=campaign?trialMetadata(campaign):'<meta name="robots" content="noindex,nofollow">';html=html.replace('</head>',`${metadata}</head>`);if(campaign)html=html.replace('<title>IEUM 첫 체험</title>',`<title>${escapeMeta(campaign.name)} · ${escapeMeta(formatVoucherAmount(campaign.reward_wei))} IEUM 첫 체험</title>`);body=Buffer.from(html);}if(seoMeta&&contentType.startsWith('text/html')&&!pathname.startsWith('/admin'))body=Buffer.from(injectVerification(body.toString('utf8'),seoMeta));if(/^\/(?:(en|ja|zh)\/)?quantum\/check$/.test(pathname)&&url.searchParams.get('r'))body=Buffer.from(shareMeta(body.toString('utf8'),pathname.match(/^\/(en|ja|zh)\//)?.[1]||'ko',url.searchParams.get('r')));if(contentType.startsWith('text/html')&&pathname.startsWith('/admin/')){let html=body.toString('utf8');if(!html.includes('/admin-nav.css'))html=html.replace('</head>','<link rel="stylesheet" href="/admin-nav.css?v=10014"></head>');if(!html.includes('/admin-nav.js'))html=html.replace('</body>','<script src="/admin-nav.js?v=10068"></script></body>');body=Buffer.from(html);}res.writeHead(200,{'content-type':contentType,'cache-control':'public, max-age=300'});res.end(body);}
   catch{res.writeHead(404);res.end('Not found');}
@@ -1304,7 +1373,7 @@ async function handleRequest(req,res){
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   // 1.0.0.46은 19·28이 만든 테이블에 열을 더하므로 순서대로 적용합니다. 하나가 실패해도 다음 것을 시도합니다.
-  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
+  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
   setInterval(sweepProofBatches,5000).unref();
   setInterval(scanProofPayments,30_000).unref();

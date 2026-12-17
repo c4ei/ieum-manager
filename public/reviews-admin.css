@@ -1,0 +1,10 @@
+.rv-list{display:grid;gap:12px}
+.rv-item{border:1px solid rgba(127,180,220,.25);border-radius:12px;padding:12px}
+.rv-item h3{margin:0 0 6px;font-size:1.05em}
+.rv-item .rv-meta{font-size:.88em;opacity:.8;word-break:break-all}
+.rv-item ul{margin:6px 0 6px 18px}
+.rv-item pre{max-height:320px;overflow:auto;white-space:pre-wrap;font-size:.85em;background:rgba(0,0,0,.25);padding:8px;border-radius:8px}
+.rv-item textarea{width:100%;min-height:90px;box-sizing:border-box}
+.rv-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.rv-tag{display:inline-block;padding:2px 8px;border-radius:8px;font-size:.85em;background:rgba(127,180,220,.18);margin-left:6px}
+.rv-tag.wait{background:rgba(240,190,80,.25)}.rv-tag.ok{background:rgba(107,224,160,.25)}.rv-tag.no{background:rgba(240,110,110,.25)}

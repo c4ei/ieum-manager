@@ -39,7 +39,7 @@ test('report routes, payment branch, retention and docs are wired',async()=>{
   const server=await readFile(new URL('../server.js',import.meta.url),'utf8');
   for(const s of ["'1.0.0.67'","quantumReportApi","parts[2]==='report'","createReportOrder(pool,account","fingerprintOf('\\ufeff'+toCsv(view))","'content-type':'application/pdf'","json(res,402"])assert.ok(server.includes(s),s);
   const pay=await readFile(new URL('../lib/proof-pay.js',import.meta.url),'utf8');
-  assert.ok(pay.includes("UPDATE ieum_quantum_jobs SET report_paid_at"));assert.ok(pay.includes("WHERE job_id=$1 AND status='pending' AND id<>$2"));assert.ok(pay.includes("report?'report':'plan'"));
+  assert.ok(pay.includes("UPDATE ieum_quantum_jobs SET report_paid_at"));assert.ok(pay.includes("WHERE job_id=$1 AND status='pending' AND id<>$2"));assert.ok(pay.includes("report?'report':item?order.plan:'plan'"));
   const bulk=await readFile(new URL('../lib/quantum-bulk.js',import.meta.url),'utf8');assert.ok(bulk.includes('report_paid_at IS NULL OR'));
   const sql=await readFile(new URL('../db/migrate-1.0.0.67.sql',import.meta.url),'utf8');
   for(const t of ['job_id uuid','report_paid_at','ieum_quantum_reports',"'report'"])assert.ok(sql.includes(t),t);
