@@ -26,3 +26,8 @@ details summary{cursor:pointer}
 #tools table{table-layout:fixed}
 #tools table.prices td{white-space:normal;overflow-wrap:anywhere}
 #tools th{width:30%}
+.review-box{margin-top:12px;padding:12px 14px;border-radius:12px;border:1px solid rgba(127,180,220,.3)}
+.review-box.ok{border-color:rgba(107,224,160,.5);background:rgba(31,143,95,.1)}
+.review-box.review{border-color:rgba(240,190,80,.55);background:rgba(240,190,80,.08)}
+.review-box.fail{border-color:rgba(240,110,110,.55);background:rgba(240,110,110,.08)}
+.review-box ul{margin:8px 0 10px 18px}.review-box li{margin:5px 0}

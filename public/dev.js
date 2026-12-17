@@ -108,7 +108,7 @@ function selectContract(){
   const big=c.runtime>24576;
   say('sizes',`배포 코드 ${((c.bytecode.length-2)/2).toLocaleString()} B · 실행 코드 ${c.runtime.toLocaleString()} B${big?' (24KB 한도 초과: 배포가 거절될 수 있어요)':''}`);
   $('abi').textContent=JSON.stringify(c.abi,null,1);
-  renderCtor(c.abi);say('deploy-msg','');
+  renderCtor(c.abi);say('deploy-msg','');$('review-box').hidden=true;
 }
 function download(){
   const c=compiled[current];if(!c)return;
@@ -250,9 +250,39 @@ async function deployData(){
   const args=ctor?.inputs?.length?await readArgs(ctor.inputs,'ctor'):[];
   return {iface,data:ethers.concat([c.bytecode,iface.encodeDeploy(args)]),value:ctor?.stateMutability==='payable'?readValue('ctor'):0n};
 }
+// ---------- 배포 전 자동 검사(1.0.0.74) ----------
+// 서버가 시뮬레이션 가스·실행 코드 크기·위험 명령·소스 규칙으로 판정한다. 걸리면 배포 대신 유료 검토를 신청한다.
+const langOf=()=>$('file').value.endsWith('.ieum')?'ieum':'solidity';
+async function riskCheck(data){
+  const r=await fetch('/api/contract-review/assess',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({data,from:pq?.address||undefined,source:$('code').value,lang:langOf()})});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'자동 검사를 하지 못했어요.');
+  renderRisk(d,data);return d;
+}
+function renderRisk(v,data){
+  const box=$('review-box');box.hidden=false;box.className=`review-box ${v.verdict}`;
+  if(v.verdict==='ok'){box.replaceChildren(el('p',{},v.approved?'검토에서 승인된 코드예요. 배포할 수 있어요.':'자동 검사 통과: 바로 배포할 수 있어요.'));return;}
+  const list=el('ul',{},...v.reasons.map(x=>el('li',{},el('b',{},x.title),el('br'),x.why,el('br'),el('span',{className:'muted'},'고치는 방법: ',x.fix))));
+  if(v.verdict==='fail'){box.replaceChildren(el('p',{},el('b',{},'배포할 수 없어요.'),' 아래 문제를 고친 뒤 다시 컴파일해 주세요.'),list);return;}
+  const msg=el('p',{className:'muted'});
+  const btn=el('button',{type:'button',className:'primary',textContent:'검토 요청 (19 USDT)'});
+  btn.onclick=async()=>{
+    btn.disabled=true;msg.textContent='신청 중…';
+    try{
+      const c=compiled[current];
+      const r=await fetch('/api/proof/account/reviews',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},
+        body:JSON.stringify({bytecode:c.bytecode,deployData:data,source:$('code').value,lang:langOf(),name:current,from:pq?.address||undefined})});
+      const d=await r.json().catch(()=>({}));
+      if(r.status===401){msg.replaceChildren('AAH 로그인 후 다시 눌러 주세요. ',el('a',{href:`https://aah.name/auth/login?returnUrl=${encodeURIComponent(location.href)}`,target:'_blank',rel:'noopener'},'AAH 로그인 (새 창)'));return;}
+      if(!r.ok)throw new Error(d.error||'신청하지 못했어요.');
+      msg.replaceChildren('신청했어요. ',el('a',{href:'/proof/api#review-card'},'검토 결제·진행 보기'),'에서 결제하면 검토가 시작돼요.');
+    }catch(e){msg.textContent=e.message;}finally{btn.disabled=false;}
+  };
+  box.replaceChildren(el('p',{},el('b',{},'검토가 필요한 계약이에요.'),' 아래 이유로 바로 배포할 수 없어요. 고쳐서 다시 컴파일하거나, 검토를 받아 승인되면 배포할 수 있어요.'),list,btn,msg);
+}
 async function simulate(){
   try{
-    const {iface,data,value}=await deployData();const from=sender()||ethers.ZeroAddress;
+    const {iface,data,value}=await deployData();
+    const v=await riskCheck(data);if(v.verdict!=='ok')return say('deploy-msg','자동 검사에 걸렸어요. 아래 내용을 확인해 주세요.');const from=sender()||ethers.ZeroAddress;
     const [gas,q]=await Promise.all([estimate({from,data,value},iface),provider.send('ieum_feeQuote',[{address:from}]).catch(()=>({}))]);
     const rate=BigInt(q.baseFeePerByte||GWEI),gasPrice=rate>GWEI?rate:GWEI;
     const bytes=PQ.quoteFee(q,PQ.ML_DSA44_SIGNATURE_HEX,BigInt(ethers.dataLength(data)*2));
@@ -263,6 +293,7 @@ async function deploy(){
   $('deploy').disabled=true;
   try{
     const {iface,data,value}=await deployData();
+    const v=await riskCheck(data);if(v.verdict!=='ok'){say('deploy-msg','자동 검사에 걸렸어요. 아래 내용을 확인해 주세요.');return;}
     const {hash,receipt}=await signAndSend({data,value},'deploy-msg',iface);
     if(receipt?.status==='0x1'&&receipt.contractAddress){
       const address=ethers.getAddress(receipt.contractAddress);

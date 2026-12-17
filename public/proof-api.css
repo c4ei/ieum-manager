@@ -66,3 +66,5 @@ pre{overflow:auto;background:rgba(0,0,0,.3);padding:12px;border-radius:10px;font
 .cert-badge textarea{display:block;width:100%;margin-top:4px;font:12px/1.4 ui-monospace,monospace;resize:vertical}
 .cert-badge img{display:block}
 .qw-pending{color:#6be0a0}
+.rv-item ul{margin:6px 0 8px 18px}.rv-item li{margin:4px 0}
+.rv-advice{white-space:pre-wrap;font-size:.92em;background:rgba(0,0,0,.2);padding:10px;border-radius:10px}

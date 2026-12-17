@@ -18,8 +18,8 @@ async function plans(){
 
 async function account(){
   try{state=await api('/api/proof/account');}
-  catch(e){if(e.status===401){$('login').hidden=false;$('account').hidden=true;$('batch-card').hidden=true;$('qbulk-card').hidden=true;$('qwatch-card').hidden=true;$('login-link').href=`https://aah.name/auth/login?returnUrl=${encodeURIComponent(location.href)}`;$('qw-pending').hidden=!prefill();return;}throw e;}
-  $('login').hidden=true;$('account').hidden=false;$('batch-card').hidden=false;$('qbulk-card').hidden=false;$('qwatch-card').hidden=false;$('qw-pending').hidden=true;loadJobs();loadWatches();usePrefill();window.ieumFunnel?.('login',true);
+  catch(e){if(e.status===401){$('login').hidden=false;$('account').hidden=true;$('batch-card').hidden=true;$('qbulk-card').hidden=true;$('qwatch-card').hidden=true;$('review-card').hidden=true;$('login-link').href=`https://aah.name/auth/login?returnUrl=${encodeURIComponent(location.href)}`;$('qw-pending').hidden=!prefill();return;}throw e;}
+  $('login').hidden=true;$('account').hidden=false;$('batch-card').hidden=false;$('qbulk-card').hidden=false;$('qwatch-card').hidden=false;$('review-card').hidden=false;$('qw-pending').hidden=true;loadJobs();loadWatches();loadReviews();usePrefill();window.ieumFunnel?.('login',true);
   const u=state.usage,plan=state.account.plan;
   $('plan').replaceChildren(planName(plan),...(state.account.planUntil&&plan!=='free'?[' · ','기한',' '+new Date(state.account.planUntil).toLocaleDateString('ko-KR')]:[]));
   say('used',`${num(u.used)} / ${num(u.quota)}`);say('remaining',num(u.remaining));
@@ -33,9 +33,9 @@ async function account(){
   renderPay();
   plans().catch(()=>{});
 }
-const planName=p=>({free:'무료',starter:'스타터',business:'비즈니스',enterprise:'엔터프라이즈',qreport:'양자 위험 보고서'}[p]||p);
+const planName=p=>({free:'무료',starter:'스타터',business:'비즈니스',enterprise:'엔터프라이즈',qreport:'양자 위험 보고서',creview:'계약 배포 검토',cadvice:'검토 사유·해결안'}[p]||p);
 const NET={polygon:'Polygon (USDT)',tron:'Tron (USDT TRC-20)'};
-const ledgerName=r=>({deposit:'입금',plan:'요금제 결제',admin:'관리자 조정',report:'보고서 결제'}[r]||r);
+const ledgerName=r=>({deposit:'입금',plan:'요금제 결제',admin:'관리자 조정',report:'보고서 결제',creview:'계약 검토 결제',cadvice:'해결안 결제'}[r]||r);
 const PRICE={starter:19,business:99};
 function balanceButton(){const need=(PRICE[$('pay-plan').value]||0)*Number($('pay-months').value);$('pay-balance').hidden=!(Number(state?.account?.balance||0)>=need&&need>0);}
 $('pay-plan').onchange=$('pay-months').onchange=()=>state&&balanceButton();
@@ -79,7 +79,7 @@ function renderPay(){
   const sel=$('pay-network');if(sel.options.length!==nets.length)sel.replaceChildren(...nets.map(n=>el('option',{value:n},NET[n]||n)));
   const open=(state.orders||[]).find(o=>o.status==='pending');showOrder(open||null);
   $('orders').replaceChildren(...(state.orders||[]).filter(o=>o!==open&&o.status!=='cancelled').slice(0,5).map(o=>el('li',{},el('b',{},planName(o.plan)),' ',
-    el('span',{className:'muted'},o.plan==='qreport'?'PDF':`${o.months}개월`,` · ${o.price||o.amount} USDT · `,o.network==='balance'?'잔액 결제':orderStatus(o.status),' · '+when(o.createdAt)),' ',
+    el('span',{className:'muted'},o.plan==='qreport'?'PDF':['creview','cadvice'].includes(o.plan)?'1건':`${o.months}개월`,` · ${o.price||o.amount} USDT · `,o.network==='balance'?'잔액 결제':orderStatus(o.status),' · '+when(o.createdAt)),' ',
     o.txUrl?el('a',{href:o.txUrl,target:'_blank',rel:'noopener'},'거래 보기'):null)));
 }
 function showOrder(o){
@@ -241,3 +241,23 @@ $('qw-go').onclick=async()=>{
     $('qw-address').value='';$('qw-label').value='';$('qw-webhook').value='';await loadWatches();await account();}
   catch(e){say('qw-msg',e.message);}finally{$('qw-go').disabled=false;}
 };
+
+// ---- 계약 배포 검토(1.0.0.74) ----
+const RV_STATUS={unpaid:'결제 전',waiting:'검토 중',approved:'승인됨',rejected:'반려됨'};
+async function loadReviews(){
+  try{
+    const d=await api('/api/proof/account/reviews');
+    const pay=async(r,kind)=>{say('rv-msg','');try{const res=await api(`/api/proof/account/reviews/${r.id}/pay`,{method:'POST',body:JSON.stringify({kind,network:$('rv-network').value})});
+      window.ieumFunnel?.('order');say('rv-msg',res.paid?'결제했어요.':'결제 주문을 만들었어요. 위 "내 공증 계정"의 결제 안내대로 보내 주세요.');await account();await loadReviews();
+      if(!res.paid)$('pay-order')?.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){say('rv-msg',e.message);}};
+    $('rv-list').replaceChildren(...(d.reviews.length?d.reviews.map(r=>el('li',{className:'rv-item'},
+      el('b',{},r.name||'계약'),' ',el('span',{className:'muted'},RV_STATUS[r.status]||r.status,' · '+when(r.createdAt)),
+      el('ul',{},...r.reasons.map(x=>el('li',{},el('b',{},x.title),el('br'),x.why,el('br'),el('span',{className:'muted'},'고치는 방법: ',x.fix)))),
+      r.status==='unpaid'?el('button',{type:'button',className:'primary',onclick:()=>pay(r,'review')},`검토 결제 (${r.priceUsdt} USDT)`):null,
+      r.status==='approved'?el('p',{},'승인됐어요. ',el('a',{href:'/dev'},'개발 놀이터'),'에서 같은 코드를 배포하세요.'):null,
+      r.status==='rejected'?el('p',{},el('b',{},'반려 사유: '),r.rejectReason||''):null,
+      r.status==='rejected'&&(!r.adviceStatus||r.adviceStatus==='unpaid')?el('button',{type:'button',className:'ghost',onclick:()=>pay(r,'advice')},`쉬운 사유·해결안 받기 (${r.advicePriceUsdt} USDT)`):null,
+      r.adviceStatus==='waiting'?el('p',{className:'muted'},'해결안을 쓰고 있어요. 끝나면 여기에 보여 드려요.'):null,
+      r.adviceText?el('details',{open:true},el('summary',{},'사유와 해결안'),el('pre',{className:'rv-advice'},r.adviceText)):null)):[el('li',{className:'muted'},'검토 신청이 없어요. 개발 놀이터에서 자동 검사에 걸리면 여기서 결제·확인해요.')]));
+  }catch(e){say('rv-msg',e.message);}
+}
