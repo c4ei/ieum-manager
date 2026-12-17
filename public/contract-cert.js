@@ -1,11 +1,13 @@
-// 계약 서명 증명서(1.0.0.78): 공개 링크(추측할 수 없는 번호)로 서명 기록과 체인 기록을 보여 주고, 가진 파일과 지문을 비교.
-import {$,say,el,when,sha256File,api} from './contract-common.js?v=10078';
+// 계약 서명 증명서(1.0.0.78, 서명란 1.0.0.79): 공개 링크(추측할 수 없는 번호)로 서명 기록과 체인 기록을 보여 주고, 가진 파일과 지문을 비교.
+import {$,say,el,when,sha256File,api} from './contract-common.js?v=10079';
 const id=location.pathname.split('/').pop();let doc='';
 const STATE={open:'서명 받는 중',completed:'모두 서명 완료',cancelled:'취소됨'};
 api(`/api/contract/${id}`).then(c=>{
   doc=c.docHash;$('cc-box').hidden=false;say('cc-state',STATE[c.status]||c.status);$('cc-state').className=`badge ${c.status}`;
   say('cc-title',c.title);say('cc-doc',c.docName||'-');say('cc-hash',c.docHash);say('cc-done',when(c.completedAt));say('cc-manifest',c.manifestHash||'-');
-  $('cc-signers').replaceChildren(...c.signers.map(s=>el('li',{},el('b',{},s.name),` ${s.email||''} — `,s.signedAt?`서명 ${when(s.signedAt)}`:'서명 전')));
+  $('cc-signers').replaceChildren(...c.signers.map(s=>el('div',{className:'sg-sig'},
+    el('div',{className:'im'},s.signature?el('img',{src:s.signature,alt:`${s.name} 서명`,className:s.mark==='seal'?'seal':''}):el('em',{},s.signedAt?'(서명 그림 없음)':'서명 전')),
+    el('b',{},s.name),el('small',{},`${s.creator?'요청한 분':'서명한 분'} · ${s.email||''}`),el('small',{},s.signedAt?`${when(s.signedAt)} 서명`:'아직 서명하지 않았어요'))));
   const chain=c.chain;$('cc-chain').replaceChildren(...(!chain?['기록 준비 중']:[chain.status==='confirmed'?'기록 완료 ':'기록 중 ',
     chain.txHash?el('a',{href:`/tx/${chain.txHash}`},'거래 보기'):null,' · ',el('a',{href:`/proof/cert?hash=${c.docHash}${c.batchId?`&batch=${c.batchId}`:''}`},'계약서 공증 증명서'),
     c.manifestHash?[' · ',el('a',{href:`/proof/cert?hash=${c.manifestHash}${c.batchId?`&batch=${c.batchId}`:''}`},'서명 기록 공증 증명서')]:null].flat().filter(x=>x!=null)));

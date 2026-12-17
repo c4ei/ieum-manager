@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {buildManifest,manifestHash,maskEmail,tokenHash,vaultItems,inviteMail,CONTRACT_UNITS,CREATE_UNITS} from '../lib/contracts.js';
+import {signatureImage,MAX_SIGN_IMAGE,buildManifest,manifestHash,maskEmail,tokenHash,vaultItems,inviteMail,CONTRACT_UNITS,CREATE_UNITS} from '../lib/contracts.js';
 import {goRedirect} from '../lib/funnel.js';
 
 test('서명 기록(manifest)은 순서·형식이 고정되고 이메일은 가린다',()=>{
@@ -31,4 +31,18 @@ test('계약·보관함 라우트와 페이지가 연결되어 있다',async()=>
   for(const f of ['sign','contract-cert','vault-cert'])assert.match(await readFile(new URL(`../public/${f}.html`,import.meta.url),'utf8'),/noindex,nofollow/);
   for(const f of ['contracts','vault','sign','contract-cert','vault-cert'])assert.match(await readFile(new URL(`../public/${f}.html`,import.meta.url),'utf8'),/공증인법에 따른 공증/);
   const js=await readFile(new URL('../public/contract-common.js',import.meta.url),'utf8');assert.ok(js.includes("crypto.subtle.digest('SHA-256'"));
+});
+
+test('서명 그림은 작은 PNG만 받고 지문을 서명 기록에 남긴다',()=>{
+  const png=Buffer.concat([Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]),Buffer.alloc(80,7)]);
+  const url='data:image/png;base64,'+png.toString('base64');
+  const s=signatureImage(url,'seal');assert.equal(s.kind,'seal');assert.match(s.sha,/^0x[0-9a-f]{64}$/);
+  assert.equal(signatureImage(url,'x').kind,'draw');
+  assert.throws(()=>signatureImage('',''),/서명란/);
+  assert.throws(()=>signatureImage('data:image/svg+xml;base64,PHN2Zz4=',''),/올바르지/);
+  assert.throws(()=>signatureImage('data:image/png;base64,'+Buffer.alloc(80,1).toString('base64'),''),/올바르지/);
+  assert.throws(()=>signatureImage('data:image/png;base64,'+'A'.repeat(MAX_SIGN_IMAGE),''),/올바르지/);
+  const c={public_id:'abcdefghijklmnop',title:'월세',doc_name:'a.pdf',doc_hash:'0x'+'1'.repeat(64)};
+  const m=buildManifest(c,[{idx:0,is_creator:true,name:'김집주',email:'ll@example.com',signed_at:'2026-12-17T05:01:00Z',sign_image:url,sign_kind:'draw'}],'2026-12-17T05:01:00Z');
+  assert.equal(m.type,'ieum.contract.v2');assert.equal(m.signers[0].signature,s.sha);assert.equal(m.signers[0].mark,'draw');
 });
