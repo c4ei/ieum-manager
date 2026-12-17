@@ -44,6 +44,7 @@ import {FOUNDATION_ADDRESS,circulatingWei} from './lib/supply.js';
 import {adminReviews,assess,createReview,decideReview,listReviews,writeAdvice} from './lib/contract-review.js';
 import {parse as ieumParse} from './public/vendor/ieum-script.js';
 import {shareCardSvg} from './lib/share-card.js';
+import {addVaultItems,cancelContract,completedMail,createContract,createFolder,inviteMail,listContracts,listFolders,publicContract,publicFolder,reissueTokens,signAsCreator,signByToken,signView,vaultItems} from './lib/contracts.js';
 const namesCache=new Map();async function cachedNames(key,load){const hit=namesCache.get(key);if(hit&&hit.at>Date.now()-15000)return hit.value;const value=await load();if(namesCache.size>2000)namesCache.clear();namesCache.set(key,{at:Date.now(),value});return value;}
 
 const root = new URL('.', import.meta.url).pathname;
@@ -725,6 +726,7 @@ async function proofAccountApi(req,res,url){
     if(req.method==='POST'&&tail==='/notarize')return json(res,200,await notarizeFor(account,await readJson(req,200_000)));
     if(tail.startsWith('/quantum/'))return await quantumJobsApi(req,res,url,account,tail.slice('/quantum/'.length).split('/'));
     if(tail==='/reviews'||tail.startsWith('/reviews/'))return await reviewAccountApi(req,res,account,tail);
+    if(tail==='/contracts'||tail.startsWith('/contracts/')||tail==='/vault'||tail.startsWith('/vault/'))return await contractAccountApi(req,res,account,tail);
     if(req.method==='POST'&&tail==='/orders'){
       if(!proofKeyAllowed(`order:${account.id}`,10))return json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도하세요.'});
       const input=await readJson(req);
@@ -982,6 +984,77 @@ async function walletApi(req,res,url){
 }
 
 const simGuard=createSimGuard();
+// ---- 계약·증거 보관(1.0.0.78) ----
+// 파일은 받지 않는다. 서명 링크는 메일로만 보내며 만든 사람에게도 보여 주지 않는다(다른 사람이 대신 서명하지 못하게).
+const PUBLIC_ORIGIN=process.env.IEUM_PUBLIC_ORIGIN||'https://iem.aah.name';
+const contractMailer=alertMailer||(process.env.IEUM_CONTRACT_MAIL_DEV==='1'?{sendMail:async m=>console.log(`[dev-mail] ${m.to} ${m.subject}\n${m.text}`)}:null);
+async function sendMails(list){for(const m of list){try{await contractMailer?.sendMail(m);}catch(error){console.error('계약 메일 실패',error.message);}}}
+// 모두 서명하면: 계약서 지문과 서명 기록 지문을 한 묶음으로 공증하고(2건), 모두에게 완료 메일을 보낸다.
+async function completeContract(contractId){
+  const c=(await query('SELECT * FROM ieum_contracts WHERE id=$1',[contractId])).rows[0];if(!c||c.status!=='completed'||c.batch_id)return;
+  const account=(await query('SELECT * FROM ieum_proof_accounts WHERE id=$1',[c.account_id])).rows[0];
+  try{
+    const client=await pool.connect();let batch;
+    try{batch=await reserveBatch(client,account,[{hash:c.doc_hash,label:`계약서: ${c.title}`.slice(0,120)},{hash:c.manifest_hash,label:`서명 기록: ${c.title}`.slice(0,120)}]);}finally{client.release();}
+    await query('UPDATE ieum_contracts SET batch_id=$2 WHERE id=$1',[c.id,batch.id]);
+    if(proofReady())await submitBatch({pool,call:proofCall(),wallet:proofWallet,contract:attestContract(),batchId:batch.id,pqEvmGas,signPqEvm,pqEvmAlias}).catch(e=>console.error('계약 공증 전송 실패',e.message));
+  }catch(error){console.error('계약 공증 실패',error.message);}
+  const signers=(await query('SELECT email FROM ieum_contract_signers WHERE contract_id=$1',[c.id])).rows;
+  await sendMails(signers.filter(s=>s.email).map(s=>completedMail({contract:c,to:s.email,origin:PUBLIC_ORIGIN})));
+}
+async function contractAccountApi(req,res,account,tail){
+  try{
+    if(req.method==='GET'&&tail==='/contracts')return json(res,200,{contracts:await listContracts(query,account.id)});
+    if(req.method==='POST'&&tail==='/contracts'){
+      if(!proofKeyAllowed(`contract:${account.id}`,10))return json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도하세요.'});
+      if(!contractMailer)return json(res,503,{error:'지금은 서명 요청 메일을 보낼 수 없어요. 잠시 후 다시 시도해 주세요.'});
+      const input=await readJson(req,20_000),{contract,tokens}=await createContract(pool,account,input);
+      const creator=contract.signers.find(s=>s.creator)?.name||'';
+      await sendMails(tokens.map(t=>inviteMail({contract:{...contract,doc_name:contract.docName},signer:t,token:t.token,origin:PUBLIC_ORIGIN,creatorName:creator})));
+      await audit({action:'contract-created',accountId:account.id,contractId:contract.id,signers:tokens.length});
+      return json(res,201,{contract});
+    }
+    let m=tail.match(/^\/contracts\/([0-9a-f-]{36})\/(sign|cancel|remind)$/i);
+    if(req.method==='POST'&&m){
+      if(m[2]==='cancel'){await cancelContract(query,account.id,m[1]);await audit({action:'contract-cancelled',accountId:account.id,contractId:m[1]});return json(res,200,{ok:true});}
+      if(m[2]==='remind'){const {contract,tokens}=await reissueTokens(query,account.id,m[1]);
+        const creator=(await query('SELECT coalesce(signed_name,name) n FROM ieum_contract_signers WHERE contract_id=$1 AND is_creator',[m[1]])).rows[0]?.n||'';
+        await sendMails(tokens.map(t=>inviteMail({contract,signer:t,token:t.token,origin:PUBLIC_ORIGIN,creatorName:creator})));return json(res,200,{sent:tokens.length});}
+      const input=await readJson(req);const r=await signAsCreator(pool,account.id,m[1],{...input,ip:requestIp(req),ua:req.headers['user-agent']});
+      await audit({action:'contract-signed',contractId:m[1],creator:true});if(r.completed)completeContract(r.contractId).catch(()=>{});
+      return json(res,200,r);
+    }
+    if(req.method==='GET'&&tail==='/vault')return json(res,200,{folders:await listFolders(query,account.id)});
+    if(req.method==='POST'&&tail==='/vault'){const input=await readJson(req);return json(res,201,{folder:await createFolder(query,account.id,input.name)});}
+    m=tail.match(/^\/vault\/([0-9a-f-]{36})\/items$/i);
+    if(req.method==='POST'&&m){
+      const folder=(await query('SELECT id FROM ieum_vault_folders WHERE id=$1 AND account_id=$2',[m[1],account.id])).rows[0];if(!folder)return json(res,404,{error:'없는 보관함이에요.'});
+      const items=vaultItems((await readJson(req,200_000)).items);
+      const batch=await notarizeFor(account,{hashes:items.map(i=>({hash:i.hash,label:i.label}))});
+      await addVaultItems(query,folder.id,items,batch.id);
+      return json(res,201,{batch});
+    }
+    return json(res,404,{error:'not found'});
+  }catch(error){return json(res,error.status||400,{error:error.message});}
+}
+async function contractPublicApi(req,res,url){
+  try{
+    let m=url.pathname.match(/^\/api\/contract-sign\/([A-Za-z0-9_-]{43})$/);
+    if(m&&req.method==='GET'){const v=await signView(query,m[1]);return v?json(res,200,v):json(res,404,{error:'없거나 만료된 서명 링크예요. 보낸 사람에게 다시 요청해 주세요.'});}
+    if(m&&req.method==='POST'){
+      if(!proofKeyAllowed(`sign:${requestIp(req)}`,10))return json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도하세요.'});
+      const input=await readJson(req);const r=await signByToken(pool,m[1],{...input,ip:requestIp(req),ua:req.headers['user-agent']});
+      await audit({action:'contract-signed',contractId:r.contractId});if(r.completed)completeContract(r.contractId).catch(()=>{});
+      return json(res,200,r);
+    }
+    m=url.pathname.match(/^\/api\/contract\/([A-Za-z0-9_-]{16})$/);
+    if(m&&req.method==='GET'){const v=await publicContract(query,m[1]);return v?json(res,200,v):json(res,404,{error:'없는 계약이에요.'});}
+    m=url.pathname.match(/^\/api\/vault\/([A-Za-z0-9_-]{16})$/);
+    if(m&&req.method==='GET'){const v=await publicFolder(query,m[1]);return v?json(res,200,v):json(res,404,{error:'없는 보관함이에요.'});}
+    return json(res,404,{error:'not found'});
+  }catch(error){return json(res,error.status||400,{error:error.message});}
+}
+
 // ---- 계약 배포 검토(1.0.0.74) ----
 // 판정은 노드 시뮬레이션(eth_call·eth_estimateGas)을 쓰므로 시뮬레이션 보호 장치(동시 개수·IP 한도)를 같이 쓴다.
 let trustedSources=null;
@@ -1341,6 +1414,7 @@ async function handleRequest(req,res){
   if(url.pathname.startsWith('/go/')){const to=goRedirect(url.pathname,url.searchParams);res.writeHead(to?302:404,to?{location:to,'cache-control':'no-store'}:{'content-type':'text/plain; charset=utf-8'});return res.end(to?'':'not found');}
   if(url.pathname==='/api/quantum/check')return await quantumApi(req,res,url);
   if(url.pathname==='/api/contract-review/assess'||url.pathname==='/api/contract-review/check')return await reviewAssessApi(req,res,url);
+  if(url.pathname.startsWith('/api/contract-sign/')||url.pathname.startsWith('/api/contract/')||url.pathname.startsWith('/api/vault/'))return await contractPublicApi(req,res,url);
   if(url.pathname.startsWith('/badge/'))return await badgeRoute(req,res,url);
   if(url.pathname.startsWith('/og/quantum-'))return await shareCardRoute(req,res,url);
   if(url.pathname.startsWith('/api/proof/v1/'))return await proofV1Api(req,res,url);
@@ -1377,7 +1451,7 @@ async function handleRequest(req,res){
   }
   const pathname = new URL(req.url, 'http://localhost').pathname;
   const detailRoutes=new Set(['/nodes','/validators','/accounts','/transactions','/explorer']);const entityRoute=/^\/(?:tx|address|block)\/[^/]+$/;const adminRoutes=/^\/admin(?:\/dashboard|\/rpc|\/waf|\/blocked|\/audit|\/peers|\/rewards)?$/;
-  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/admin/funnel'?'funnel-admin.html':pathname==='/admin/reviews'?'reviews-admin.html':pathname==='/aah'?'aah-migration.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/join'?'join.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/dev'?'dev.html':pathname==='/dev/quickstart'?'quickstart.html':pathname==='/quantum'?'quantum.html':pathname==='/en/quantum'?'en-quantum.html':pathname==='/ja/quantum'?'ja-quantum.html':pathname==='/zh/quantum'?'zh-quantum.html':pathname==='/ja/quantum/check'?'ja-quantum-check.html':pathname==='/zh/quantum/check'?'zh-quantum-check.html':pathname==='/quantum/check'?'quantum-check.html':pathname==='/en/quantum/check'?'en-quantum-check.html':pathname==='/proof/api'?'proof-api.html':pathname==='/proof/cert'?'proof-cert.html':pathname==='/proof'||/^\/proof\/0x[0-9a-fA-F]{64}$/.test(pathname)?'proof.html':pathname==='/escrow'||/^\/escrow\/[1-9]\d{0,9}$/.test(pathname)?'escrow.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
+  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/admin/funnel'?'funnel-admin.html':pathname==='/admin/reviews'?'reviews-admin.html':pathname==='/aah'?'aah-migration.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/join'?'join.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/dev'?'dev.html':pathname==='/dev/quickstart'?'quickstart.html':pathname==='/quantum'?'quantum.html':pathname==='/en/quantum'?'en-quantum.html':pathname==='/ja/quantum'?'ja-quantum.html':pathname==='/zh/quantum'?'zh-quantum.html':pathname==='/ja/quantum/check'?'ja-quantum-check.html':pathname==='/zh/quantum/check'?'zh-quantum-check.html':pathname==='/quantum/check'?'quantum-check.html':pathname==='/en/quantum/check'?'en-quantum-check.html':pathname==='/proof/api'?'proof-api.html':pathname==='/proof/cert'?'proof-cert.html':pathname==='/contracts'?'contracts.html':/^\/sign\/[A-Za-z0-9_-]{43}$/.test(pathname)?'sign.html':/^\/contract\/[A-Za-z0-9_-]{16}$/.test(pathname)?'contract-cert.html':pathname==='/vault'?'vault.html':/^\/vault\/[A-Za-z0-9_-]{16}$/.test(pathname)?'vault-cert.html':pathname==='/proof'||/^\/proof\/0x[0-9a-fA-F]{64}$/.test(pathname)?'proof.html':pathname==='/escrow'||/^\/escrow\/[1-9]\d{0,9}$/.test(pathname)?'escrow.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
   const safe=normalize(requested).replace(/^(\.\.(\/|\\|$))+/,''); const path=join(root,'public',safe);
   try{let body=await readFile(path);const contentType=mime[extname(path)]||'application/octet-stream';if(contentType.startsWith('text/html')&&/^\/trial\/[A-F0-9]{12}$/.test(pathname)){const campaign=(await query('SELECT * FROM ieum_trial_campaigns WHERE public_id=$1',[pathname.slice(-12)])).rows[0];let html=body.toString('utf8'),metadata=campaign?trialMetadata(campaign):'<meta name="robots" content="noindex,nofollow">';html=html.replace('</head>',`${metadata}</head>`);if(campaign)html=html.replace('<title>IEUM 첫 체험</title>',`<title>${escapeMeta(campaign.name)} · ${escapeMeta(formatVoucherAmount(campaign.reward_wei))} IEUM 첫 체험</title>`);body=Buffer.from(html);}if(seoMeta&&contentType.startsWith('text/html')&&!pathname.startsWith('/admin'))body=Buffer.from(injectVerification(body.toString('utf8'),seoMeta));if(/^\/(?:(en|ja|zh)\/)?quantum\/check$/.test(pathname)&&url.searchParams.get('r'))body=Buffer.from(shareMeta(body.toString('utf8'),pathname.match(/^\/(en|ja|zh)\//)?.[1]||'ko',url.searchParams.get('r')));if(contentType.startsWith('text/html')&&pathname.startsWith('/admin/')){let html=body.toString('utf8');if(!html.includes('/admin-nav.css'))html=html.replace('</head>','<link rel="stylesheet" href="/admin-nav.css?v=10014"></head>');if(!html.includes('/admin-nav.js'))html=html.replace('</body>','<script src="/admin-nav.js?v=10068"></script></body>');body=Buffer.from(html);}res.writeHead(200,{'content-type':contentType,'cache-control':'public, max-age=300'});res.end(body);}
   catch{res.writeHead(404);res.end('Not found');}
@@ -1385,7 +1459,7 @@ async function handleRequest(req,res){
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   // 1.0.0.46은 19·28이 만든 테이블에 열을 더하므로 순서대로 적용합니다. 하나가 실패해도 다음 것을 시도합니다.
-  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
+  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74','1.0.0.78']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
   setInterval(sweepProofBatches,5000).unref();
   setInterval(scanProofPayments,30_000).unref();
