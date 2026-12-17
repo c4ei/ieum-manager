@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {signatureImage,MAX_SIGN_IMAGE,buildManifest,manifestHash,maskEmail,tokenHash,vaultItems,inviteMail,CONTRACT_UNITS,CREATE_UNITS} from '../lib/contracts.js';
+import {mailAttachment,MAX_ATTACH_BYTES,completedMail,signatureImage,MAX_SIGN_IMAGE,buildManifest,manifestHash,maskEmail,tokenHash,vaultItems,inviteMail,CONTRACT_UNITS,CREATE_UNITS} from '../lib/contracts.js';
 import {goRedirect} from '../lib/funnel.js';
 
 test('서명 기록(manifest)은 순서·형식이 고정되고 이메일은 가린다',()=>{
@@ -45,4 +45,20 @@ test('서명 그림은 작은 PNG만 받고 지문을 서명 기록에 남긴다
   const c={public_id:'abcdefghijklmnop',title:'월세',doc_name:'a.pdf',doc_hash:'0x'+'1'.repeat(64)};
   const m=buildManifest(c,[{idx:0,is_creator:true,name:'김집주',email:'ll@example.com',signed_at:'2026-12-17T05:01:00Z',sign_image:url,sign_kind:'draw'}],'2026-12-17T05:01:00Z');
   assert.equal(m.type,'ieum.contract.v2');assert.equal(m.signers[0].signature,s.sha);assert.equal(m.signers[0].mark,'draw');
+});
+
+test('메일 첨부는 지문이 같을 때만, 메일은 누를 수 있는 버튼과 함께',async()=>{
+  const {createHash}=await import('node:crypto');
+  const body=Buffer.from('계약서 내용'),hash='0x'+createHash('sha256').update(body).digest('hex');
+  const a=mailAttachment({name:'a/b.txt',data:body.toString('base64')},hash);
+  assert.equal(a.filename,'a_b.txt');assert.deepEqual(a.content,body);
+  assert.equal(mailAttachment(null,hash),null);
+  assert.throws(()=>mailAttachment({name:'x',data:body.toString('base64')},'0x'+'0'.repeat(64)),/지문과 달라요/);
+  assert.throws(()=>mailAttachment({name:'x',data:'@@'},hash),/읽지 못했어요/);
+  assert.equal(MAX_ATTACH_BYTES,10*1024*1024);
+  const m=inviteMail({contract:{title:'월세 <계약>',doc_name:'a.txt'},signer:{name:'이세입',email:'t@example.com'},token:'T'.repeat(43),origin:'https://iem.aah.name',creatorName:'김집주',attachment:a});
+  assert.equal(m.attachments.length,1);assert.match(m.html,/href="https:\/\/iem\.aah\.name\/sign\/T{43}"/);assert.match(m.html,/월세 &lt;계약&gt;/);assert.match(m.text,/첨부된 계약서/);
+  const n=inviteMail({contract:{title:'x'},signer:{name:'a',email:'t@example.com'},token:'T'.repeat(43),origin:'https://iem.aah.name',creatorName:'b'});
+  assert.equal(n.attachments,undefined);
+  assert.match(completedMail({contract:{title:'x',public_id:'p'.repeat(16)},to:'t@example.com',origin:'https://iem.aah.name'}).html,/contract\/p{16}/);
 });

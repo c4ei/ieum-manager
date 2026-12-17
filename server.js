@@ -44,7 +44,7 @@ import {FOUNDATION_ADDRESS,circulatingWei} from './lib/supply.js';
 import {adminReviews,assess,createReview,decideReview,listReviews,writeAdvice} from './lib/contract-review.js';
 import {parse as ieumParse} from './public/vendor/ieum-script.js';
 import {shareCardSvg} from './lib/share-card.js';
-import {addVaultItems,cancelContract,completedMail,createContract,createFolder,inviteMail,listContracts,listFolders,publicContract,publicFolder,reissueTokens,signAsCreator,signByToken,signView,vaultItems} from './lib/contracts.js';
+import {addVaultItems,cancelContract,mailAttachment,completedMail,createContract,createFolder,inviteMail,listContracts,listFolders,publicContract,publicFolder,reissueTokens,signAsCreator,signByToken,signView,vaultItems} from './lib/contracts.js';
 const namesCache=new Map();async function cachedNames(key,load){const hit=namesCache.get(key);if(hit&&hit.at>Date.now()-15000)return hit.value;const value=await load();if(namesCache.size>2000)namesCache.clear();namesCache.set(key,{at:Date.now(),value});return value;}
 
 const root = new URL('.', import.meta.url).pathname;
@@ -987,7 +987,7 @@ const simGuard=createSimGuard();
 // ---- 계약·증거 보관(1.0.0.78) ----
 // 파일은 받지 않는다. 서명 링크는 메일로만 보내며 만든 사람에게도 보여 주지 않는다(다른 사람이 대신 서명하지 못하게).
 const PUBLIC_ORIGIN=process.env.IEUM_PUBLIC_ORIGIN||'https://iem.aah.name';
-const contractMailer=alertMailer||(process.env.IEUM_CONTRACT_MAIL_DEV==='1'?{sendMail:async m=>console.log(`[dev-mail] ${m.to} ${m.subject}\n${m.text}`)}:null);
+const contractMailer=alertMailer||(process.env.IEUM_CONTRACT_MAIL_DEV==='1'?{sendMail:async m=>{console.log(`[dev-mail] ${m.to} ${m.subject} attach=${(m.attachments||[]).map(a=>`${a.filename}:${a.content.length}`).join(',')||'-'}\n${m.text}`);if(m.html)await writeFile('/tmp/ieum-dev-mail.html',m.html).catch(()=>{});}}:null);
 async function sendMails(list){for(const m of list){try{await contractMailer?.sendMail(m);}catch(error){console.error('계약 메일 실패',error.message);}}}
 // 모두 서명하면: 계약서 지문과 서명 기록 지문을 한 묶음으로 공증하고(2건), 모두에게 완료 메일을 보낸다.
 async function completeContract(contractId){
@@ -1008,18 +1008,20 @@ async function contractAccountApi(req,res,account,tail){
     if(req.method==='POST'&&tail==='/contracts'){
       if(!proofKeyAllowed(`contract:${account.id}`,10))return json(res,429,{error:'요청이 너무 많습니다. 잠시 후 다시 시도하세요.'});
       if(!contractMailer)return json(res,503,{error:'지금은 서명 요청 메일을 보낼 수 없어요. 잠시 후 다시 시도해 주세요.'});
-      const input=await readJson(req,20_000),{contract,tokens}=await createContract(pool,account,input);
+      const input=await readJson(req,15_000_000),attachment=mailAttachment(input.attachment,input.docHash),{contract,tokens}=await createContract(pool,account,input);
       const creator=contract.signers.find(s=>s.creator)?.name||'';
-      await sendMails(tokens.map(t=>inviteMail({contract:{...contract,doc_name:contract.docName},signer:t,token:t.token,origin:PUBLIC_ORIGIN,creatorName:creator})));
+      await sendMails(tokens.map(t=>inviteMail({contract:{...contract,doc_name:contract.docName},signer:t,token:t.token,origin:PUBLIC_ORIGIN,creatorName:creator,attachment})));
       await audit({action:'contract-created',accountId:account.id,contractId:contract.id,signers:tokens.length});
       return json(res,201,{contract});
     }
     let m=tail.match(/^\/contracts\/([0-9a-f-]{36})\/(sign|cancel|remind)$/i);
     if(req.method==='POST'&&m){
       if(m[2]==='cancel'){await cancelContract(query,account.id,m[1]);await audit({action:'contract-cancelled',accountId:account.id,contractId:m[1]});return json(res,200,{ok:true});}
-      if(m[2]==='remind'){const {contract,tokens}=await reissueTokens(query,account.id,m[1]);
+      if(m[2]==='remind'){const input=await readJson(req,15_000_000);
+        const doc=(await query('SELECT doc_hash FROM ieum_contracts WHERE id=$1 AND account_id=$2',[m[1],account.id])).rows[0];
+        const attachment=doc?mailAttachment(input.attachment,doc.doc_hash):null,{contract,tokens}=await reissueTokens(query,account.id,m[1]);
         const creator=(await query('SELECT coalesce(signed_name,name) n FROM ieum_contract_signers WHERE contract_id=$1 AND is_creator',[m[1]])).rows[0]?.n||'';
-        await sendMails(tokens.map(t=>inviteMail({contract,signer:t,token:t.token,origin:PUBLIC_ORIGIN,creatorName:creator})));return json(res,200,{sent:tokens.length});}
+        await sendMails(tokens.map(t=>inviteMail({contract,signer:t,token:t.token,origin:PUBLIC_ORIGIN,creatorName:creator,attachment})));return json(res,200,{sent:tokens.length});}
       const input=await readJson(req,120_000);const r=await signAsCreator(pool,account.id,m[1],{...input,ip:requestIp(req),ua:req.headers['user-agent']});
       await audit({action:'contract-signed',contractId:m[1],creator:true});if(r.completed)completeContract(r.contractId).catch(()=>{});
       return json(res,200,r);
