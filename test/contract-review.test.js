@@ -58,3 +58,9 @@ test('검토 라우트·결제·배포 막기가 연결되어 있다',async()=>{
   const dev=await readFile(new URL('../public/dev.js',import.meta.url),'utf8');
   assert.match(dev,/riskCheck\(data\);if\(v\.verdict!=='ok'\)/);
 });
+
+test('관리자 화면은 AAH 로그인 안내를 보여 준다(1.0.0.75)',async()=>{
+  const nav=await readFile(new URL('../public/admin-nav.js',import.meta.url),'utf8');
+  assert.ok(nav.includes("fetch('/api/session'")&&nav.includes('https://aah.name/auth/login?returnUrl='));
+  for(const f of ['admin','funnel-admin','reviews-admin','vouchers-admin'])assert.match(await readFile(new URL(`../public/${f}.html`,import.meta.url),'utf8'),/admin-nav\.js\?v=10075/);
+});

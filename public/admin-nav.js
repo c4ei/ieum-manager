@@ -1,4 +1,9 @@
 (()=>{
 const items=[['/admin/dashboard','전체 운영 현황'],['/admin/vouchers','일회용 IEUM 상품권'],['/admin/trial-campaigns','체험 명함 캠페인'],['/admin/trial-audience','체험 고객·설문'],['/admin/funnel','사용 흐름·출처'],['/admin/reviews','계약 배포 검토'],['/admin/rpc','RPC 노드 관리'],['/admin/peers','네트워크 피어'],['/admin/rewards','보상 이벤트'],['/admin/incidents','사고 대응·동결'],['/admin/waf','WAF 보안 설정'],['/admin/blocked','차단 IP'],['/admin/audit','감사 로그'],['/','공개 Explorer']];
 const current=location.pathname.replace(/\/$/,'')||'/';document.querySelectorAll('body>aside:not(.admin-shared-nav)').forEach(node=>node.remove());document.body.classList.add('admin-layout');const nav=document.createElement('aside');nav.className='admin-shared-nav';nav.innerHTML=`<div class="brand"><i>∞</i><div><b>IEUM</b><span>ADMIN</span></div></div><button class="admin-menu-toggle" type="button" aria-expanded="false">관리자 메뉴</button><nav>${items.map(([href,label])=>`<a href="${href}" ${current===href?'aria-current="page"':''}>${label}</a>`).join('')}</nav>`;document.body.prepend(nav);nav.querySelector('.admin-menu-toggle').onclick=e=>{const open=nav.classList.toggle('open');e.currentTarget.setAttribute('aria-expanded',String(open));};
+// AAH 관리자로 로그인하지 않았으면 로그인 안내를 보여 준다(로그인 뒤 이 화면으로 돌아옴). aah.name이 멈췄을 때는 비상 토큰 칸을 쓴다.
+fetch('/api/session',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{if(d.admin)return;const main=document.querySelector('main');if(!main)return;
+  const box=document.createElement('section');box.className='card admin-login';const a=document.createElement('a');a.className='primary';a.href=`https://aah.name/auth/login?returnUrl=${encodeURIComponent(location.href)}`;a.textContent='AAH 관리자로 로그인';
+  const p=document.createElement('p');p.textContent='관리자 화면은 aah.name 관리자 계정으로 로그인하면 열려요. aah.name이 멈췄을 때만 아래 비상 관리자 토큰을 쓰세요.';box.append(p,a);
+  const head=main.querySelector(':scope>header');head?head.after(box):main.prepend(box);}).catch(()=>{});
 })();

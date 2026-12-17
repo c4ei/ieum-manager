@@ -1,4 +1,4 @@
-<!doctype html><html lang="ko"><head><meta name="robots" content="noindex,nofollow"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IEUM 사용 흐름</title><link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10019"><link rel="stylesheet" href="/admin-nav.css?v=10014"><link rel="stylesheet" href="/funnel-admin.css?v=10068"></head><body><main>
+<!doctype html><html lang="ko"><head><meta name="robots" content="noindex,nofollow"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>IEUM 사용 흐름</title><link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10019"><link rel="stylesheet" href="/admin-nav.css?v=10075"><link rel="stylesheet" href="/funnel-admin.css?v=10068"></head><body><main>
 <header><div><a href="/admin/dashboard">← 전체 관리자</a><h1>사용 흐름 · 출처별 전환</h1><p>방문 → 양자 위험 확인 → 로그인 → 일괄 확인 → 주문 → 결제까지 어디서 빠지는지 봅니다. IP·계정·주소는 저장하지 않고 하루 개수만 셉니다.</p></div></header>
 <section class="card"><label>비상 관리자 토큰 (AAH 관리자로 로그인했다면 비워 두세요)<input id="admin-token" type="password"></label>
 <div class="row fa-row"><label>기간<select id="days"><option value="7">최근 7일</option><option value="30" selected>최근 30일</option><option value="90">최근 90일</option></select></label><button id="load" type="button">불러오기</button></div><p id="msg" class="muted"></p></section>
@@ -10,4 +10,4 @@
 <p class="muted">링크 끝의 이름이 출처로 잡혀요. 출처 이름은 영문 소문자·숫자·-·_ 32자까지 자유롭게 만들 수 있어요. 뒤에 도착 페이지(check·en-check·api·proof·quantum·home)를 붙일 수 있고, 없으면 양자 위험 확인기로 가요.</p>
 <ul id="links" class="fa-links"></ul>
 <p class="muted">aah.name 페이지에서 바로 링크할 때는 주소 뒤에 <code>?utm_source=aah</code>를 붙여도 돼요. 아무것도 없으면 들어온 사이트(aah.name·threads 등)로 자동 분류해요.</p></section>
-</main><script src="/admin-nav.js?v=10074"></script><script type="module" src="/funnel-admin.js?v=10069"></script></body></html>
+</main><script src="/admin-nav.js?v=10075"></script><script type="module" src="/funnel-admin.js?v=10069"></script></body></html>
