@@ -1,5 +1,5 @@
 // 서명란(1.0.0.79): 손글씨 서명(캔버스) 또는 이름으로 만든 도장. 결과는 작은 PNG(data URL)로 돌려준다.
-import {el} from './contract-common.js?v=10079';
+import {el} from './contract-common.js?v=10082';
 
 const INK='#16233f',SEAL='#b3261e',MAX_CHARS=88_000;
 const serif='"Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang",serif';

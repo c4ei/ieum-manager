@@ -9,7 +9,7 @@
 <meta property="og:image" content="https://iem.aah.name/og-ieum.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <!-- seo:end -->
-<link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10019"><link rel="stylesheet" href="/names.css?v=10024"><link rel="stylesheet" href="/proof.css?v=10034"><link rel="stylesheet" href="/site-bar.css?v=10032"><link rel="stylesheet" href="/proof-api.css?v=10074"><link rel="stylesheet" href="/contracts.css?v=10081"></head><body>
+<link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10019"><link rel="stylesheet" href="/names.css?v=10024"><link rel="stylesheet" href="/proof.css?v=10034"><link rel="stylesheet" href="/site-bar.css?v=10032"><link rel="stylesheet" href="/proof-api.css?v=10074"><link rel="stylesheet" href="/contracts.css?v=10082"></head><body>
 <!-- site-bar:start -->
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
 <header class="site-bar"><div class="site-bar-in">
@@ -37,9 +37,15 @@
 <h3>파일이 같은지 확인</h3>
 <label class="field">가지고 있는 계약서 파일 고르기 (서버로 보내지 않아요)<input id="cc-file" type="file"></label>
 <p id="cc-verify" class="muted"></p>
+<section id="cc-pdf" class="cc-pdf no-print" hidden>
+<h3>서명 완료 PDF 만들기</h3>
+<p class="muted">위에서 계약서 파일을 고르면, 서명이 정한 자리에 들어가고 마지막에 <b>서명 확인서</b> 쪽(서명·지문·체인 기록·QR)이 붙은 PDF를 이 기기에서 만들어요. 파일은 서버로 보내지 않아요. PDF·사진이 아닌 파일은 서명 확인서만 만들어요.</p>
+<button id="cc-make" type="button" class="primary" disabled>서명 완료 PDF 내려받기</button>
+<p id="cc-make-msg" class="muted"></p>
+</section>
 <p class="muted cert-foot legal-note">이 증명서는 블록체인 존재 증명(타임스탬프)이며, 공증인법에 따른 공증(공증인의 인증·공정증서)을 대신하지 않아요.</p>
 <div class="row gap wrap no-print"><button id="cc-print" type="button" class="ghost">인쇄·PDF 저장</button></div>
 </article>
 <p id="cc-msg" class="notice" hidden></p>
 </main>
-<script type="module" src="/contract-cert.js?v=10079"></script><script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10077"></script><script src="/funnel.js?v=10078" defer></script></body></html>
+<script type="module" src="/contract-cert.js?v=10082"></script><script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10077"></script><script src="/funnel.js?v=10078" defer></script></body></html>

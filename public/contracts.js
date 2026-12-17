@@ -1,6 +1,15 @@
-// 계약·서명(1.0.0.78, 서명란 1.0.0.79, 메일 첨부 1.0.0.80): 계약 만들기(지문·상대 메일), 내 서명, 다시 보내기·취소, 증명서 링크.
-import {$,say,el,when,short,sha256File,api,loginUrl} from './contract-common.js?v=10079';
-import {signPad} from './sign-pad.js?v=10079';
+// 계약·서명(1.0.0.78, 서명란 1.0.0.79, 메일 첨부 1.0.0.80, 서명 위치 1.0.0.82): 계약 만들기(지문·상대 메일), 내 서명, 다시 보내기·취소, 증명서 링크.
+import {$,say,el,when,short,sha256File,api,loginUrl} from './contract-common.js?v=10082';
+import {signPad} from './sign-pad.js?v=10082';
+import {openDoc,docKind} from './doc-view.js?v=10082';
+import {fieldEditor} from './field-editor.js?v=10082';
+let editor=null;
+// 서명 위치 편집기에 보일 사람: 0=나, 1..=상대방 줄 순서(빈 줄은 건너뛴 순서와 같게 맞춘다).
+function people(){
+  const rows=[...document.querySelectorAll('.ct-signer')].map(r=>({name:r.querySelector('.ct-sname').value.trim(),email:r.querySelector('.ct-semail').value.trim()})).filter(x=>x.name||x.email);
+  return [{idx:0,name:$('ct-me').value.trim()||'나'},...rows.map((x,i)=>({idx:i+1,name:x.name||`상대방 ${i+1}`}))];
+}
+const syncPeople=()=>editor?.setSigners(people());
 let docHash='',docName='',docFile=null;
 const MAX_ATTACH=10*1024*1024;
 // 메일 첨부용: 파일을 base64로 읽는다(서버는 지문을 다시 확인하고 메일로만 보낸다).
@@ -22,9 +31,14 @@ async function usage(){
 $('ct-file').onchange=async()=>{
   const f=$('ct-file').files[0];docHash='';docName='';docFile=null;if(!f)return say('ct-hash','');
   say('ct-hash','지문을 만드는 중…');
+  editor=null;$('ct-place').hidden=true;$('ct-editor').replaceChildren();
+  if(docKind(f))openDoc(f).then(doc=>{if(!doc||docFile!==f)return;$('ct-place').hidden=false;editor=fieldEditor($('ct-editor'),{doc,signers:people()});})
+    .catch(()=>{$('ct-place').hidden=true;});
   try{docHash=await sha256File(f);docName=f.name;docFile=f;say('ct-hash',`지문 ${docHash}${f.size>MAX_ATTACH?' · 10MB보다 커서 메일에 첨부할 수 없어요. 파일은 따로 보내 주세요.':''}`);}catch(e){say('ct-hash',e.message);}
 };
-$('ct-add').onclick=()=>{if(document.querySelectorAll('.ct-signer').length<5)signerRow();};
+$('ct-add').onclick=()=>{if(document.querySelectorAll('.ct-signer').length<5)signerRow();syncPeople();};
+$('ct-new').addEventListener('input',e=>{if(e.target.matches('.ct-sname,.ct-semail,#ct-me'))syncPeople();});
+$('ct-new').addEventListener('click',e=>{if(e.target.matches('.ct-signer button'))setTimeout(syncPeople);});
 $('ct-go').onclick=async()=>{
   say('ct-msg','');
   const signers=[...document.querySelectorAll('.ct-signer')].map(r=>({name:r.querySelector('.ct-sname').value.trim(),email:r.querySelector('.ct-semail').value.trim()})).filter(s=>s.name||s.email);
@@ -32,9 +46,9 @@ $('ct-go').onclick=async()=>{
   $('ct-go').disabled=true;
   try{
     const attachment=$('ct-attach').checked?await attachmentOf(docFile):null;
-    await api('/api/proof/account/contracts',{method:'POST',body:JSON.stringify({title:$('ct-title').value,docName,docHash,creatorName:$('ct-me').value,signers,attachment})});
+    await api('/api/proof/account/contracts',{method:'POST',body:JSON.stringify({title:$('ct-title').value,docName,docHash,creatorName:$('ct-me').value,signers,attachment,fields:editor?.fields()||[]})});
     window.ieumFunnel?.('order');say('ct-msg',`서명 요청 메일을 보냈어요${attachment?'(계약서 파일 첨부)':''}. 아래 "내 계약"에서 내 서명도 해 주세요.`);
-    $('ct-title').value='';$('ct-file').value='';docHash='';docFile=null;say('ct-hash','');$('ct-signers').replaceChildren();signerRow();await usage();await load();
+    $('ct-title').value='';$('ct-file').value='';docHash='';docFile=null;editor=null;$('ct-place').hidden=true;$('ct-editor').replaceChildren();say('ct-hash','');$('ct-signers').replaceChildren();signerRow();await usage();await load();
   }catch(e){say('ct-msg',e.message);}finally{$('ct-go').disabled=false;}
 };
 // 만든 사람의 서명: 같은 파일을 다시 골라 지문이 맞는지 보고, 서명란(손글씨·도장)에 서명한 뒤 동의.
