@@ -42,7 +42,11 @@ export async function renderTemplatePdf(blocks,{signerOf=()=>null,title='계약�
     for(const l of wrap(text,size,W-indent)){need(size*lead);y-=size*lead;draw(l,center?M.l+(W-width(l,size))/2:M.l+indent,y,size,{bold,color});}};
   newPage();
   for(const b of blocks){
-    if(b.t==='title'){y-=10;need(40);y-=24;const s=22;draw(b.text,M.l+(W-width(clean(b.text),s))/2,y,s,{bold:true});y-=8;
+    if(b.t==='title'){
+      // 제목 길이에 맞춰 22pt에서 16pt까지 줄이고, 그래도 길면 두 줄 이상 가운데 정렬.
+      let s=22;const tt=clean(b.text);while(s>16&&width(tt,s)>W)s-=1;
+      const lines=width(tt,s)>W?wrap(tt,s,W):[tt];y-=10;need(s*1.4*lines.length+16);
+      lines.forEach((l,i)=>{y-=i?s*1.35:s+2;draw(l,M.l+(W-width(l,s))/2,y,s,{bold:true});});y-=8;
       page.drawLine({start:{x:M.l,y},end:{x:M.l+W,y},thickness:1.6,color:INK});page.drawLine({start:{x:M.l,y:y-3},end:{x:M.l+W,y:y-3},thickness:0.6,color:INK});y-=10;}
     else if(b.t==='big'){y-=6;para(b.text,{size:15,bold:true,center:true,lead:2});y-=6;}
     else if(b.t==='p')para(b.text,{indent:b.indent?18:0,center:b.center,color:b.center?SOFT:INK});

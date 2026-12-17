@@ -134,3 +134,4 @@ a.sg-btn{color:#fbf8f1!important;max-width:320px;margin:0 auto}
 .tpl-cards a{display:grid;gap:6px;padding:14px;border:1px solid rgba(127,180,220,.25);border-radius:10px;text-decoration:none;color:inherit;height:100%;box-sizing:border-box}
 .tpl-cards a:hover{border-color:#a8834a}.tpl-cards span{font-size:13px;opacity:.8;line-height:1.6}
 @media (max-width:860px){.tpl-grid{grid-template-columns:1fr}.tpl-side{position:static}.tpl-links{columns:1}.tpl-days{grid-template-columns:repeat(4,1fr)}}
+.dl-note{font-size:13px}.dl-open{font-weight:700;color:#e8c98f;text-decoration:underline}

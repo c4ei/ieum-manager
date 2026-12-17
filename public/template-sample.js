@@ -1,7 +1,7 @@
 // 계약·서명 샘플(1.0.0.83): 가짜 차용증으로 서식 PDF와 서명 완료 PDF를 이 기기에서 만들어 보여 준다. 서버를 부르지 않는다.
-import {templateBySlug,defaults,signerOrder,blocksOf} from './contract-templates.js?v=10083';
-import {el} from './contract-common.js?v=10082';
-import {drawSeal} from './sign-pad.js?v=10082';
+import {templateBySlug,defaults,signerOrder,blocksOf} from './contract-templates.js?v=10084';
+import {el,saveBlob} from './contract-common.js?v=10084';
+import {drawSeal} from './sign-pad.js?v=10084';
 
 const $=id=>document.getElementById(id),t=templateBySlug('loan');
 const V={...defaults(t),amount:5000000,lend_date:'2026-12-01',lend_method:'계좌 이체',purpose:'(샘플) 이사 비용',rate:'5',interest_day:'25',
@@ -17,13 +17,13 @@ function handSign(){
 let doc=null;
 async function makeDoc(){
   if(doc)return doc;
-  const {renderTemplatePdf}=await import('./template-pdf.js?v=10083');
+  const {renderTemplatePdf}=await import('./template-pdf.js?v=10084');
   const order=signerOrder(t,V,'lender'),idx=new Map(order.map((p,i)=>[p.key,i]));
   doc=await renderTemplatePdf(blocksOf(t,V),{signerOf:k=>idx.get(k)??null,title:'(샘플) 차용증'});return doc;
 }
-function download(bytes,name){const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));const a=el('a',{href:url,download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+const download=(bytes,name)=>saveBlob(new Blob([bytes],{type:'application/pdf'}),name,$('sm-dl'));
 async function preview(bytes){
-  const {openDoc}=await import('./doc-view.js?v=10082');const d=await openDoc(new File([bytes],'s.pdf',{type:'application/pdf'})),box=$('sm-preview'),w=Math.min(box.clientWidth||600,620),list=[];
+  const {openDoc}=await import('./doc-view.js?v=10084');const d=await openDoc(new File([bytes],'s.pdf',{type:'application/pdf'})),box=$('sm-preview'),w=Math.min(box.clientWidth||600,620),list=[];
   for(let i=0;i<d.pages;i++){const c=el('canvas',{className:'tpl-page-canvas'});await d.render(i,c,w);list.push(c);}box.replaceChildren(...list);
 }
 async function run(kind){
@@ -35,7 +35,7 @@ async function run(kind){
       signers:[{name:'김이음',email:'ki****@example.com',creator:true,signedAt:now,mark:'seal',signature:drawSeal('김이음').toDataURL('image/png')},
         {name:'박체인',email:'pa****@example.com',creator:false,signedAt:now,mark:'draw',signature:handSign()}],
       manifestHash:await hex(new TextEncoder().encode(`sample:${docHash}`)),chain:{status:'confirmed',txHash:null},certUrl:`${location.origin}/contracts/sample`,qr:null};
-    const {buildSignedPdf}=await import('./signed-pdf.js?v=10082');const r=await buildSignedPdf(new File([d.bytes],'sample-loan.pdf',{type:'application/pdf'}),c);
+    const {buildSignedPdf}=await import('./signed-pdf.js?v=10084');const r=await buildSignedPdf(new File([d.bytes],'sample-loan.pdf',{type:'application/pdf'}),c);
     const bytes=new Uint8Array(await r.blob.arrayBuffer());download(bytes,'sample-loan-signed.pdf');await preview(bytes);
     $('sm-msg').textContent=`샘플 서명 완료 PDF(${r.pages}쪽)예요. 서명란에 두 사람의 서명이 들어가고 마지막 쪽에 서명 확인서가 붙어요.`;
   }catch(e){$('sm-msg').textContent=e.message||'샘플을 만들지 못했어요.';}

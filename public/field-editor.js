@@ -1,5 +1,5 @@
 // 서명 위치 지정(1.0.0.82): 계약서 쪽 위에 서명할 사람별 칸을 놓는다. 자리는 쪽 크기에 대한 비율(0~1)로만 기록한다.
-import {el} from './contract-common.js?v=10082';
+import {el} from './contract-common.js?v=10084';
 
 export const SIGNER_COLORS=['#1d4ed8','#b3261e','#0f766e','#7c3aed','#b45309','#be185d'];
 const W=0.26,H=0.07,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),r4=v=>Math.round(v*10000)/10000;

@@ -1,5 +1,5 @@
 // 증거 보관함(1.0.0.78): 보관함을 고르고 사진·파일을 골라 지문만 이음체인에 기록.
-import {$,say,el,when,short,sha256File,api,loginUrl} from './contract-common.js?v=10082';
+import {$,say,el,when,short,sha256File,api,loginUrl} from './contract-common.js?v=10084';
 let folders=[],pending=[];
 async function usage(){
   try{const d=await api('/api/proof/account');say('vt-usage',`이번 달 공증 한도 ${d.usage.used}/${d.usage.quota}건 사용 · 파일 1개 = 1건 `);$('vt-usage').append(el('a',{href:'/proof/api',textContent:'요금제 보기'}));return true;}
