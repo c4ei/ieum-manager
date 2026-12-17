@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {buildManifest,manifestHash,maskEmail,tokenHash,vaultItems,inviteMail,CONTRACT_UNITS,CREATE_UNITS} from '../lib/contracts.js';
+import {goRedirect} from '../lib/funnel.js';
+
+test('서명 기록(manifest)은 순서·형식이 고정되고 이메일은 가린다',()=>{
+  const c={public_id:'abcdefghijklmnop',title:'월세',doc_name:'a.pdf',doc_hash:'0x'+'1'.repeat(64)};
+  const s=[{idx:1,name:'이세입',email:'tenant@example.com',signed_at:'2026-12-17T05:00:00Z'},{idx:0,is_creator:true,name:'김집주',signed_name:'김집주',email:'ll@example.com',signed_at:'2026-12-17T05:01:00Z'}];
+  const m=buildManifest(c,s,'2026-12-17T05:01:00Z');
+  assert.deepEqual(m.signers.map(x=>[x.name,x.role,x.email]),[['김집주','creator','ll*@example.com'],['이세입','signer','te****@example.com']]);
+  assert.equal(manifestHash(m),manifestHash(buildManifest(c,[...s].reverse(),'2026-12-17T05:01:00Z')));
+  assert.match(manifestHash(m),/^0x[0-9a-f]{64}$/);
+  assert.equal(maskEmail('a@b.co'),'a*@b.co');assert.notEqual(tokenHash('x'),tokenHash('y'));
+  assert.equal(CONTRACT_UNITS,20);assert.equal(CREATE_UNITS,18);
+});
+
+test('증거 항목 검사·서명 메일·짧은 링크',()=>{
+  assert.throws(()=>vaultItems([]),/1~100/);assert.throws(()=>vaultItems([{hash:'0x12'}]),/지문/);
+  assert.deepEqual(vaultItems([{hash:'0x'+'A'.repeat(64),label:'사진',takenAt:'bad'}])[0],{hash:'0x'+'a'.repeat(64),label:'사진',note:'',takenAt:null});
+  const mail=inviteMail({contract:{title:'월세',doc_name:'a.pdf'},signer:{name:'이',email:'t@example.com'},token:'T'.repeat(43),origin:'https://iem.aah.name',creatorName:'김'});
+  assert.ok(mail.text.includes('https://iem.aah.name/sign/'+'T'.repeat(43))&&mail.text.includes('공증인법'));
+  assert.equal(goRedirect('/go/threads-1/contracts'),'/contracts?utm_source=threads-1');
+});
+
+test('계약·보관함 라우트와 페이지가 연결되어 있다',async()=>{
+  const server=await readFile(new URL('../server.js',import.meta.url),'utf8');
+  for(const s of ["'1.0.0.78'","contractAccountApi(req,res,account,tail)","contractPublicApi(req,res,url)","completeContract(r.contractId)","'contracts.html'","'sign.html'","'contract-cert.html'","'vault.html'","'vault-cert.html'"])assert.ok(server.includes(s),s);
+  const sql=await readFile(new URL('../db/migrate-1.0.0.78.sql',import.meta.url),'utf8');
+  for(const s of ['ieum_contracts','ieum_contract_signers','token_hash text UNIQUE','ieum_vault_folders','ieum_vault_items'])assert.ok(sql.includes(s),s);
+  for(const f of ['sign','contract-cert','vault-cert'])assert.match(await readFile(new URL(`../public/${f}.html`,import.meta.url),'utf8'),/noindex,nofollow/);
+  for(const f of ['contracts','vault','sign','contract-cert','vault-cert'])assert.match(await readFile(new URL(`../public/${f}.html`,import.meta.url),'utf8'),/공증인법에 따른 공증/);
+  const js=await readFile(new URL('../public/contract-common.js',import.meta.url),'utf8');assert.ok(js.includes("crypto.subtle.digest('SHA-256'"));
+});

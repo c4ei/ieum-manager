@@ -1,0 +1,15 @@
+// 계약 서명 증명서(1.0.0.78): 공개 링크(추측할 수 없는 번호)로 서명 기록과 체인 기록을 보여 주고, 가진 파일과 지문을 비교.
+import {$,say,el,when,sha256File,api} from './contract-common.js?v=10078';
+const id=location.pathname.split('/').pop();let doc='';
+const STATE={open:'서명 받는 중',completed:'모두 서명 완료',cancelled:'취소됨'};
+api(`/api/contract/${id}`).then(c=>{
+  doc=c.docHash;$('cc-box').hidden=false;say('cc-state',STATE[c.status]||c.status);$('cc-state').className=`badge ${c.status}`;
+  say('cc-title',c.title);say('cc-doc',c.docName||'-');say('cc-hash',c.docHash);say('cc-done',when(c.completedAt));say('cc-manifest',c.manifestHash||'-');
+  $('cc-signers').replaceChildren(...c.signers.map(s=>el('li',{},el('b',{},s.name),` ${s.email||''} — `,s.signedAt?`서명 ${when(s.signedAt)}`:'서명 전')));
+  const chain=c.chain;$('cc-chain').replaceChildren(...(!chain?['기록 준비 중']:[chain.status==='confirmed'?'기록 완료 ':'기록 중 ',
+    chain.txHash?el('a',{href:`/tx/${chain.txHash}`},'거래 보기'):null,' · ',el('a',{href:`/proof/cert?hash=${c.docHash}${c.batchId?`&batch=${c.batchId}`:''}`},'계약서 공증 증명서'),
+    c.manifestHash?[' · ',el('a',{href:`/proof/cert?hash=${c.manifestHash}${c.batchId?`&batch=${c.batchId}`:''}`},'서명 기록 공증 증명서')]:null].flat().filter(x=>x!=null)));
+}).catch(e=>{$('cc-msg').hidden=false;say('cc-msg',e.message);});
+$('cc-file').onchange=async()=>{const f=$('cc-file').files[0];if(!f)return;say('cc-verify','확인 중…');
+  try{const h=await sha256File(f);say('cc-verify',h===doc?'이 증명서의 계약서와 같은 파일이에요.':`다른 파일이에요 (지문 ${h}).`);}catch(e){say('cc-verify',e.message);}};
+$('cc-print').onclick=()=>print();

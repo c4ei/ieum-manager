@@ -1,0 +1,10 @@
+.ct-signer input{flex:1;min-width:160px}
+.ct-item{display:block;padding:10px 0;border-bottom:1px solid rgba(127,180,220,.15)}
+.ct-item .ct-meta{display:block;font-size:.88em;margin:4px 0}
+.ct-sign{margin:8px 0;padding:8px 10px;border:1px solid rgba(127,180,220,.25);border-radius:10px}
+.plain{list-style:none;padding:0;margin:4px 0}.plain li{margin:3px 0}
+.hash-line{word-break:break-all;font-size:.88em}
+.badge.open{background:rgba(240,190,80,.25)}.badge.completed{background:rgba(107,224,160,.25)}.badge.cancelled{background:rgba(240,110,110,.2)}
+.vc-items li{margin:10px 0;word-break:break-all}
+.legal-note{font-size:.9em}
+@media print{.no-print,.site-bar,.site-next{display:none!important}}
