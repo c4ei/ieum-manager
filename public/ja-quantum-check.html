@@ -39,7 +39,7 @@
 <dl class="qc-dl" id="qc-dl"></dl>
 <ul id="qc-advice" class="qc-advice"></ul>
 <div id="qc-watch" class="qc-watch" hidden><h3>このアドレスを見守りますか？</h3><p>公開鍵が新たに露出したり残高が変わったりするとメールでお知らせします。無料プラン（毎月100件）で始められ、アドレス1つを1か月見守ると1件を使います。</p><button id="qc-watch-go" type="button" class="primary">このアドレスの監視を始める</button><p class="qc-watch-note">AAHログインが必要です。アドレスは監視を始めるときだけ保存します。</p></div>
-<div class="qc-share"><button id="qc-share" type="button" class="primary">結果をシェア</button><a id="qc-x" class="ghost" target="_blank" rel="noopener">X</a><a id="qc-tg" class="ghost" target="_blank" rel="noopener">Telegram</a><button id="qc-copy" type="button" class="ghost">リンクをコピー</button></div>
+<div class="qc-share"><button id="qc-share" type="button" class="primary">結果をシェア</button><a id="qc-x" class="ghost" target="_blank" rel="noopener">X</a><a id="qc-th" class="ghost" target="_blank" rel="noopener">Threads</a><a id="qc-tg" class="ghost" target="_blank" rel="noopener">Telegram</a><button id="qc-copy" type="button" class="ghost">リンクをコピー</button></div>
 <p class="qc-share-note">シェアしてもアドレスは含まれず、リスクの度合いだけが伝わります。 <span id="qc-share-msg"></span></p>
 </section>
 <section><h2>どうやって判断するの？</h2><p>ビットコインとイーサリアムの署名（ECDSA）は、<b>公開鍵</b>が分かれば十分に大きな量子コンピュータで破れることが知られています（ショアのアルゴリズム）。</p><p>多くのアドレスは公開鍵をハッシュの裏に隠していますが、<b>そのアドレスから初めて送金したとき</b>に署名とともに公開鍵が明らかになります。そのため、送金したことがあり、まだ残高があるアドレスが最も危険です。</p><p>ビットコインのTaproot（bc1p）アドレスはアドレス自体に公開鍵が含まれているため、資金を置いている間はずっと公開鍵が露出しています。</p></section>
@@ -49,5 +49,5 @@
 <section><h2>よくある質問</h2><div class="qc-faq"><details><summary>この結果は信頼できますか？</summary><p>公開されたブロックチェーン情報（取引履歴と残高）を読み、決まったルールで判断した推定です。ウォレットによってアドレスの使い方が違うため、実際のリスクとは異なる場合があります。投資助言ではありません。</p></details><details><summary>今すぐビットコインを移すべきですか？</summary><p>いいえ。現在公開されている量子コンピュータでビットコインの署名を破ることはできず、いつ可能になるかは専門家の間でも意見が分かれています。このツールは理解と備えのためのものです。</p></details><details><summary>送金したことのあるアドレスはなぜ危険度が高いのですか？</summary><p>送金すると、署名とともに公開鍵がブロックチェーンに永久に残ります。十分に大きな量子コンピュータはそこから秘密鍵を計算できると考えられています。</p></details><details><summary>Taproot（bc1p）アドレスはなぜ危険度が高く出るのですか？</summary><p>Taprootアドレスはアドレス自体に公開鍵が含まれているため、一度も送金していなくても公開鍵が露出しています。</p></details><details><summary>入力したアドレスは保存されますか？</summary><p>いいえ。同じ問い合わせに素早く答えるため、結果をサーバーのメモリに5分間だけ置き、その後破棄します。</p></details></div></section>
 <p class="qc-disclaimer">このツールは公開ブロックチェーン情報からの推定を示すもので、投資や法律の助言ではありません。</p>
 </main>
-<script src="/quantum-check.js?v=10072" defer></script>
+<script src="/quantum-check.js?v=10076" defer></script>
 <script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10074"></script><script src="/funnel.js?v=10070" defer></script></body></html>

@@ -43,6 +43,7 @@ import {indexNowKey,injectVerification,verificationMeta} from './lib/seo-verify.
 import {FOUNDATION_ADDRESS,circulatingWei} from './lib/supply.js';
 import {adminReviews,assess,createReview,decideReview,listReviews,writeAdvice} from './lib/contract-review.js';
 import {parse as ieumParse} from './public/vendor/ieum-script.js';
+import {shareCardSvg} from './lib/share-card.js';
 const namesCache=new Map();async function cachedNames(key,load){const hit=namesCache.get(key);if(hit&&hit.at>Date.now()-15000)return hit.value;const value=await load();if(namesCache.size>2000)namesCache.clear();namesCache.set(key,{at:Date.now(),value});return value;}
 
 const root = new URL('.', import.meta.url).pathname;
@@ -995,6 +996,16 @@ async function guardedAssess(input,ip){
   const release=await simGuard.acquire();if(!release)throw Object.assign(new Error('검사 요청이 몰려 있습니다. 잠시 후 다시 시도하세요.'),{status:429});
   try{return await assess({call:proofCall(),query,parse:ieumParse,trusted:await templateSources(),...input});}finally{release();}
 }
+// 양자 위험 공유 카드(1.0.0.76): /og/quantum-<위험도>-<언어>.png. 16장뿐이라 처음 그린 뒤 메모리에 둔다.
+const shareCards=new Map();
+async function shareCardRoute(req,res,url){
+  const m=url.pathname.match(/^\/og\/quantum-(high|medium|low|none)-(ko|en|ja|zh)\.png$/);
+  if(!m||!['GET','HEAD'].includes(req.method)){res.writeHead(404,{'content-type':'text/plain; charset=utf-8'});return res.end('not found');}
+  let png=shareCards.get(m[0]);
+  if(!png){png=await sharp(Buffer.from(shareCardSvg({risk:m[1],lang:m[2],fonts:{regular:trialFont,bold:trialBoldFont}}))).png().toBuffer();shareCards.set(m[0],png);}
+  res.writeHead(200,{'content-type':'image/png','cache-control':'public, max-age=86400','content-length':png.length,'x-content-type-options':'nosniff'});
+  return res.end(req.method==='HEAD'?undefined:png);
+}
 async function reviewAssessApi(req,res,url){
   if(req.method!=='POST')return json(res,405,{error:'POST만 받습니다.'});
   try{
@@ -1327,10 +1338,11 @@ async function handleRequest(req,res){
   if(url.pathname.startsWith('/api/aah-migration')){try{return await aahMigrationApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
   if(url.pathname.startsWith('/api/names/'))return await namesApi(req,res,url);
   if(url.pathname==='/api/funnel')return await funnelApi(req,res);
-  if(url.pathname.startsWith('/go/')){const to=goRedirect(url.pathname);res.writeHead(to?302:404,to?{location:to,'cache-control':'no-store'}:{'content-type':'text/plain; charset=utf-8'});return res.end(to?'':'not found');}
+  if(url.pathname.startsWith('/go/')){const to=goRedirect(url.pathname,url.searchParams);res.writeHead(to?302:404,to?{location:to,'cache-control':'no-store'}:{'content-type':'text/plain; charset=utf-8'});return res.end(to?'':'not found');}
   if(url.pathname==='/api/quantum/check')return await quantumApi(req,res,url);
   if(url.pathname==='/api/contract-review/assess'||url.pathname==='/api/contract-review/check')return await reviewAssessApi(req,res,url);
   if(url.pathname.startsWith('/badge/'))return await badgeRoute(req,res,url);
+  if(url.pathname.startsWith('/og/quantum-'))return await shareCardRoute(req,res,url);
   if(url.pathname.startsWith('/api/proof/v1/'))return await proofV1Api(req,res,url);
   if(url.pathname==='/api/proof/account'||url.pathname.startsWith('/api/proof/account/'))return await proofAccountApi(req,res,url);
   if(url.pathname.startsWith('/api/proof/'))return await proofApi(req,res,url);
