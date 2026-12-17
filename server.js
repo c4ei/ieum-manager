@@ -1279,8 +1279,8 @@ async function handleRequest(req,res){
     res.setHeader('content-security-policy',"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'");
     const body=await readFile(join(root,'public/dev-worker.js'));res.writeHead(200,{'content-type':'text/javascript; charset=utf-8','cache-control':'no-cache'});return res.end(body);
   }
-  const devTemplate=/^\/dev\/templates\/(IeumToken|IeumBadge|GameItems|Escrow|MatchEscrow)\.sol$/.exec(url.pathname);
-  if(devTemplate){const body=await readFile(join(root,`contracts/templates/${devTemplate[1]}.sol`));res.writeHead(200,{'content-type':'text/plain; charset=utf-8','cache-control':'public, max-age=300'});return res.end(body);}
+  const devTemplate=/^\/dev\/templates\/((?:IeumToken|IeumBadge|GameItems|Escrow|MatchEscrow)\.sol|(?:ScriptPiggy|ScriptCoin|ScriptTemplates|ScriptEscrow)\.ieum)$/.exec(url.pathname);
+  if(devTemplate){const body=await readFile(join(root,`contracts/templates/${devTemplate[1]}`));res.writeHead(200,{'content-type':'text/plain; charset=utf-8','cache-control':'public, max-age=300'});return res.end(body);}
   if(url.pathname==='/rpc')return await publicRpc(req,res);
   if(url.pathname.startsWith('/api/rewards/')){try{return await rewardApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}
   if(url.pathname==='/api/purchases'){try{return await purchaseApi(req,res,url);}catch(error){return json(res,400,{error:error.message});}}

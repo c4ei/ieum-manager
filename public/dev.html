@@ -25,14 +25,16 @@
 <div class="links"><a href="/dev/quickstart">개발자 빠른 시작(노드·RPC)</a><a href="/quantum">왜 양자내성인가</a><a href="/wallet">웹 지갑</a><a href="/learn">배우기</a><a href="#tools">외부 도구 연결</a><a href="https://github.com/c4ei/ieum-manager/tree/main/devkit" target="_blank" rel="noopener">스타터 킷(GitHub)</a></div>
 
 <section class="card"><h2>1. 템플릿 고르기</h2>
-<p class="muted">처음이면 템플릿에서 시작하세요. 외부 import 없이 한 파일로 되어 있어 바로 컴파일돼요.</p>
+<p class="muted">처음이면 템플릿에서 시작하세요. 외부 import 없이 한 파일로 되어 있어 바로 컴파일돼요. <b>이음 스크립트</b> 템플릿은 한글로도 쓰는 쉬운 계약 언어예요.</p>
 <div id="templates" class="tpl-grid"></div></section>
 
 <section class="card"><h2>2. 코드</h2>
 <div class="row gap"><label class="grow">파일 이름<input id="file" value="MyContract.sol" maxlength="60" spellcheck="false"></label></div>
+<p class="muted">파일 이름이 <code>.ieum</code>으로 끝나면 <a href="https://github.com/c4ei/ieum-script" target="_blank" rel="noopener">이음 스크립트</a>로 읽어 Solidity로 바꾼 뒤 컴파일해요.</p>
 <textarea id="code" rows="22" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
 <div class="row gap"><button id="compile" type="button" class="primary">컴파일</button><span id="compile-msg" class="muted">컴파일러를 불러오는 중…</span></div>
-<ul id="diag" class="diag"></ul></section>
+<ul id="diag" class="diag"></ul>
+<details id="gen" hidden><summary>만들어진 Solidity 보기</summary><pre id="gen-code" class="code"></pre></details></section>
 
 <section id="s-result" class="card" hidden><h2>3. 컴파일 결과</h2>
 <div class="row gap"><label class="grow">계약<select id="contract"></select></label></div>
@@ -64,6 +66,7 @@
 <pre id="sig-out" class="code" hidden></pre></section>
 
 <section id="tools" class="card"><h2>외부 도구로 개발하기</h2>
+<p class="notice">체인 v12부터 <b>0x 키(MetaMask·Hardhat·Foundry·Remix)로 보낸 계약 배포·호출은 거절돼요.</b> 외부 도구는 컴파일·로컬 테스트에 쓰고, 메인넷 배포·쓰기는 이 놀이터(웹 지갑의 ieum1 서명)로 하세요. 읽기(eth_call)는 그대로 돼요.</p>
 <table class="prices"><tbody>
 <tr><th>RPC URL</th><td><code id="rpc-url"></code></td></tr>
 <tr><th>Chain ID</th><td><code>21004</code></td></tr>
@@ -96,4 +99,4 @@ ieum = "<span class="rpc"></span>"
 <nav class="site-next" aria-label="처음 사용자 추천 순서"><p>처음 사용자 추천 순서 10 / 10</p><div><a class="prev" href="/transparency"><small>← 이전 단계</small>투명성 대시보드</a><span></span></div></nav>
 <!-- site-next:end -->
 </main>
-<script src="/vendor/ethers.umd.min.js"></script><script src="/dev.js?v=10033"></script><script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10072"></script></body></html>
+<script src="/vendor/ethers.umd.min.js"></script><script src="/vendor/ieum-pq.js?v=10055"></script><script src="/dev.js?v=10073"></script><script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10073"></script></body></html>

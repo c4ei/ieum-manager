@@ -26,7 +26,7 @@ test('놀이터 라우트: wasm 허용은 워커에만, 템플릿은 허용 목�
   assert.match(server,/pathname==='\/dev'\?'dev\.html'/);
   assert.match(server,/\/dev-worker\.js'\)\{[\s\S]{0,200}'wasm-unsafe-eval'/);
   assert.equal(server.match(/wasm-unsafe-eval/g).length,1);
-  assert.match(server,/\/\^\\\/dev\\\/templates\\\/\(IeumToken\|IeumBadge\|GameItems\|Escrow\|MatchEscrow\)\\\.sol\$\//);
+  assert.ok(server.includes(String.raw`/^\/dev\/templates\/((?:IeumToken|IeumBadge|GameItems|Escrow|MatchEscrow)\.sol|(?:ScriptPiggy|ScriptCoin|ScriptTemplates|ScriptEscrow)\.ieum)$/`));
   const html=await readFile(new URL('../public/dev.html',import.meta.url),'utf8');
   assert.doesNotMatch(html,/<script>(?!<\/script>)|\sstyle="|\son[a-z]+="/i);
 });
@@ -64,4 +64,17 @@ test('놀이터 결과 표시: 토큰 계약은 토큰 단위, 그 밖에는 IEU
   assert.equal(d.show(10n,'uint256'),'10');
   d.useToken({symbol:'GOLD',decimals:0});
   assert.equal(d.show(500n,'uint256'),'500');
+});
+
+test('이음 스크립트 템플릿 4개가 번들 컴파일러로 Solidity가 된다',async()=>{
+  const IS=await import('../public/vendor/ieum-script.js');
+  for(const id of ['ScriptPiggy','ScriptCoin','ScriptTemplates','ScriptEscrow']){
+    const r=IS.toSolidity(await readFile(new URL(`../contracts/templates/${id}.ieum`,import.meta.url),'utf8'),{file:`${id}.ieum`});
+    assert.equal(r.ok,true,id+JSON.stringify(r.errors));
+    assert.match(r.solidity,/pragma solidity \^0\.8\.24;/);
+  }
+  const dev=await readFile(new URL('../public/dev.js',import.meta.url),'utf8');
+  assert.match(dev,/import\('\/vendor\/ieum-script\.js\?v=10073'\)/);
+  assert.match(dev,/PQ\.signPqEvm\(/);
+  assert.doesNotMatch(dev,/eth_sendRawTransaction/);
 });

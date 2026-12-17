@@ -1,0 +1,23 @@
+// 예제 1. 토큰을 직접 만들기
+contract MemeCoin {
+  balances: map[address -> number]
+  total: number
+
+  event Sent(from: address, to: address, amount: number)
+
+  init(supply: number) {
+    balances[sender] = supply
+    total = supply
+  }
+
+  public send(to: address, amount: number) {
+    require(balances[sender] >= amount, "잔액 부족")
+    balances[sender] -= amount
+    balances[to] += amount
+    emit Sent(sender, to, amount)
+  }
+
+  view balanceOf(who: address) -> number {
+    return balances[who]
+  }
+}
