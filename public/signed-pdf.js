@@ -1,7 +1,7 @@
 // 서명 완료 PDF(1.0.0.82): 가진 계약서 파일에 서명 그림을 정한 자리에 넣고, 끝에 서명 확인서 쪽을 붙인다.
 // 모두 이 브라우저 안에서 만들고 서버로 보내지 않는다.
 import {PDFDocument,degrees} from '/vendor/pdf-lib.min.js';
-import {docKind} from './doc-view.js?v=10082';
+import {docKind} from './doc-view.js?v=10084';
 
 const A4={w:595.28,h:841.89};
 const dataBytes=u=>Uint8Array.from(atob(String(u).split(',')[1]||''),c=>c.charCodeAt(0));
@@ -30,8 +30,14 @@ async function certificatePage(c){
   g.fillStyle='#fbf8f1';g.fillRect(0,0,cv.width,cv.height);
   g.strokeStyle='#d9cdb3';g.lineWidth=2;g.strokeRect(40,40,cv.width-80,cv.height-80);
   g.textAlign='center';g.fillStyle='#a8834a';g.font=`600 20px ${sans}`;g.fillText('IEUM  ·  전자 계약 서명 확인서',cv.width/2,128);
-  g.fillStyle='#1d1b17';g.font=`700 40px ${serif}`;let y=188;
-  for(const l of wrap(g,c.title,R-X).slice(0,2)){g.fillText(l,cv.width/2,y);y+=52;}
+  // 제목: 한 줄에 들어가면 40px에서 28px까지 줄이고, 그래도 길면 32px로 두 줄(가운데 정렬), 넘치면 줄임표.
+  g.fillStyle='#1d1b17';let y=188,size=40;
+  while(size>28){g.font=`700 ${size}px ${serif}`;if(g.measureText(c.title).width<=R-X)break;size-=2;}
+  g.font=`700 ${size}px ${serif}`;let lines=[c.title];
+  if(g.measureText(c.title).width>R-X){size=32;g.font=`700 ${size}px ${serif}`;lines=wrap(g,c.title,R-X);
+    if(lines.length>2){let l2=lines.slice(1).join('');while(l2&&g.measureText(l2+'…').width>R-X)l2=l2.slice(0,-1);lines=[lines[0],l2+'…'];}}
+  for(const l of lines){g.fillText(l,cv.width/2,y);y+=Math.round(size*1.3);}
+  y+=52-Math.round(size*1.3);
   g.fillStyle='#1d1b17';g.fillRect(X,y-8,R-X,3);g.fillRect(X,y,R-X,1.2);y+=50;
   g.textAlign='left';g.font=`700 26px ${serif}`;g.fillText('서명',X,y);y+=24;
   const cols=c.signers.length>2?3:2,gap=22,bw=(R-X-gap*(cols-1))/cols,bh=230;

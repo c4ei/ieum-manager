@@ -1,8 +1,8 @@
 // 계약·서명(1.0.0.78, 서명란 1.0.0.79, 메일 첨부 1.0.0.80, 서명 위치 1.0.0.82): 계약 만들기(지문·상대 메일), 내 서명, 다시 보내기·취소, 증명서 링크.
-import {$,say,el,when,short,sha256File,api,loginUrl} from './contract-common.js?v=10082';
-import {signPad} from './sign-pad.js?v=10082';
-import {openDoc,docKind} from './doc-view.js?v=10082';
-import {fieldEditor} from './field-editor.js?v=10082';
+import {$,say,el,when,short,sha256File,api,loginUrl} from './contract-common.js?v=10084';
+import {signPad} from './sign-pad.js?v=10084';
+import {openDoc,docKind} from './doc-view.js?v=10084';
+import {fieldEditor} from './field-editor.js?v=10084';
 let editor=null,pendingFields=null;
 // 서명 위치 편집기에 보일 사람: 0=나, 1..=상대방 줄 순서(빈 줄은 건너뛴 순서와 같게 맞춘다).
 function people(){

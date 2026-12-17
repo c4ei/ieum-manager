@@ -1,8 +1,8 @@
 // 계약 서명(1.0.0.79, 서명 자리 미리보기 1.0.0.82): 받은 파일 지문 확인 → 서명란(손글씨·도장) → 동의. 종이 문서처럼 보여 준다.
-import {$,say,el,when,sha256File,api} from './contract-common.js?v=10082';
-import {signPad} from './sign-pad.js?v=10082';
-import {openDoc,docKind} from './doc-view.js?v=10082';
-import {previewFields} from './field-editor.js?v=10082';
+import {$,say,el,when,sha256File,api} from './contract-common.js?v=10084';
+import {signPad} from './sign-pad.js?v=10084';
+import {openDoc,docKind} from './doc-view.js?v=10084';
+import {previewFields} from './field-editor.js?v=10084';
 const token=location.pathname.split('/').pop();let view=null,hash='',pad=null;
 const today=()=>new Date().toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'});
 function step(n){document.querySelectorAll('#sg-steps li').forEach(li=>{const s=Number(li.dataset.s);li.className=s<n?'done':s===n?'on':'';});}

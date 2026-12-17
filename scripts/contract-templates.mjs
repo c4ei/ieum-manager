@@ -7,7 +7,7 @@ import {TEMPLATES,blocksOf} from '../public/contract-templates.js';
 const root=new URL('../public/',import.meta.url),check=process.argv.includes('--check'),changed=[];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 const HEAD='<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n'
-  +'<link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10019"><link rel="stylesheet" href="/names.css?v=10024"><link rel="stylesheet" href="/proof.css?v=10034"><link rel="stylesheet" href="/site-bar.css?v=10032"><link rel="stylesheet" href="/proof-api.css?v=10074"><link rel="stylesheet" href="/contracts.css?v=10083"></head><body>\n';
+  +'<link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10019"><link rel="stylesheet" href="/names.css?v=10024"><link rel="stylesheet" href="/proof.css?v=10034"><link rel="stylesheet" href="/site-bar.css?v=10032"><link rel="stylesheet" href="/proof-api.css?v=10074"><link rel="stylesheet" href="/contracts.css?v=10084"></head><body>\n';
 const TAIL=s=>`${s}<script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10077"></script><script src="/funnel.js?v=10083" defer></script></body></html>\n`;
 const LEGAL='<p class="notice legal-note">이음 계약서 서식은 법령이 정한 필수 기재사항을 바탕으로 만든 <b>일반 서식</b>이며 법률 자문이 아니에요. 금액이 크거나 사정이 복잡하면 변호사·노무사 등 전문가와 확인하세요. 이음 서명은 블록체인 존재 증명(타임스탬프)이며 공증인법에 따른 공증을 대신하지 않아요.</p>';
 
@@ -40,7 +40,7 @@ function templatePage(t){
 <div class="tpl-side"><div id="tp-warn" class="tpl-warn"></div>
 <div class="tpl-actions"><label class="field">나는<select id="tp-me"></select></label>
 <button id="tp-pdf" type="button" class="ghost">PDF 내려받기</button><button id="tp-sign" type="button" class="primary">이 계약서로 서명 요청</button></div>
-<p id="tp-msg" class="muted"></p><div id="tp-preview" class="tpl-preview"><p class="muted">왼쪽 칸을 채우면 여기에 PDF 미리보기가 나와요.</p></div></div></div>
+<p id="tp-msg" class="muted"></p><p id="tp-dl" class="muted"></p><div id="tp-preview" class="tpl-preview"><p class="muted">왼쪽 칸을 채우면 여기에 PDF 미리보기가 나와요.</p></div></div></div>
 </section>
 <section class="card"><h2>이 서식에 들어가는 항목</h2><ul>${t.points.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></section>
 <section class="card"><h2>쓰기 전에 꼭 확인하세요</h2><ul>${t.cautions.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></section>
@@ -51,7 +51,7 @@ ${bodyHtml(blocksOf(t,blankValues(t)))}
 <section class="card"><h2>다른 계약서 서식</h2><ul class="tpl-links">${others.map(x=>`<li><a href="/contracts/templates/${x.slug}">${esc(x.name)}</a></li>`).join('')}</ul><p><a href="/contracts/templates">서식 모두 보기</a> · <a href="/contracts/sample">서명 과정 샘플 보기</a></p></section>
 ${LEGAL}
 </main>
-<script type="module" src="/template.js?v=10083"></script>`;
+<script type="module" src="/template.js?v=10084"></script>`;
 }
 function indexPage(){
   const cats=[...new Set(TEMPLATES.map(t=>t.category))];
@@ -70,12 +70,12 @@ function samplePage(){
 <p class="lead">가짜 이름과 금액으로 만든 차용증 샘플이에요. 서명을 요청하면 상대는 메일 링크에서 같은 파일인지 확인하고 서명란에 서명해요. 모두 서명하면 정한 자리에 서명이 들어가고, 마지막 쪽에 서명 확인서(지문·체인 기록·QR)가 붙은 PDF를 받아요.</p>
 <ol class="tpl-steps"><li><b>계약서 만들기</b>서식을 채우거나 가진 PDF를 올려 서명 칸을 놓아요.</li><li><b>메일로 서명 요청</b>상대는 가입 없이 링크를 열어요.</li><li><b>파일 확인 후 서명</b>받은 파일의 지문이 같아야 서명할 수 있어요.</li><li><b>이음체인 기록</b>모두 서명하면 서명 기록이 체인에 남아요.</li></ol>
 <section class="card"><h2>샘플 내려받기</h2><p class="muted">이 기기 안에서 바로 만들어요. 샘플 서명은 가짜 이름으로 만든 그림이고 체인 기록도 예시예요.</p>
-<div class="row gap wrap"><button id="sm-doc" type="button" class="ghost">샘플 차용증 PDF</button><button id="sm-signed" type="button" class="primary">샘플 서명 완료 PDF</button></div><p id="sm-msg" class="muted"></p>
+<div class="row gap wrap"><button id="sm-doc" type="button" class="ghost">샘플 차용증 PDF</button><button id="sm-signed" type="button" class="primary">샘플 서명 완료 PDF</button></div><p id="sm-msg" class="muted"></p><p id="sm-dl" class="muted"></p>
 <div id="sm-preview" class="tpl-preview"></div></section>
 <section class="card"><h2>바로 써 보기</h2><ul class="tpl-links">${TEMPLATES.map(x=>`<li><a href="/contracts/templates/${x.slug}">${esc(x.name)}</a></li>`).join('')}</ul></section>
 ${LEGAL}
 </main>
-<script type="module" src="/template-sample.js?v=10083"></script>`;
+<script type="module" src="/template-sample.js?v=10084"></script>`;
 }
 async function put(file,html){
   const url=new URL(file,root),before=await readFile(url,'utf8').catch(()=>'');

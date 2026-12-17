@@ -1,6 +1,6 @@
 // 계약서 서식 작성(1.0.0.83): 칸을 채우면 한글 PDF 미리보기, 내려받기, 서명 칸이 정해진 채로 서명 요청 화면으로 넘기기.
-import {templateBySlug,defaults,validate,signerOrder,blocksOf} from './contract-templates.js?v=10083';
-import {el} from './contract-common.js?v=10082';
+import {templateBySlug,defaults,validate,signerOrder,blocksOf} from './contract-templates.js?v=10084';
+import {el,saveBlob} from './contract-common.js?v=10084';
 
 const $=id=>document.getElementById(id);
 const t=templateBySlug(document.querySelector('main[data-slug]')?.dataset.slug);
@@ -49,14 +49,14 @@ function showWarn(){
 }
 async function build(){
   const order=signerOrder(t,values,$('tp-me').value),idx=new Map(order.map((p,i)=>[p.key,i]));
-  const {renderTemplatePdf}=await import('./template-pdf.js?v=10083');
+  const {renderTemplatePdf}=await import('./template-pdf.js?v=10084');
   const r=await renderTemplatePdf(blocksOf(t,values),{signerOf:k=>idx.get(k)??null,title:t.name});
   return {...r,order};
 }
 async function render(){
   const my=++busy;
-  try{const r=await build();if(my!==busy)return;last=r;
-    const {openDoc}=await import('./doc-view.js?v=10082');
+  try{const key=stateKey(),r=await build();if(my!==busy)return;last={...r,key};
+    const {openDoc}=await import('./doc-view.js?v=10084');
     const doc=await openDoc(new File([r.bytes],'p.pdf',{type:'application/pdf'})),box=$('tp-preview'),w=Math.min(box.clientWidth||520,560);
     const canvases=[];for(let i=0;i<doc.pages;i++){const c=el('canvas',{className:'tpl-page-canvas'});await doc.render(i,c,w);canvases.push(c);}
     if(my!==busy)return;box.replaceChildren(...canvases);
@@ -64,10 +64,12 @@ async function render(){
   }catch(e){if(my===busy)$('tp-msg').textContent=e.message||'미리보기를 만들지 못했어요.';}
 }
 const fileName=()=>`ieum-${t.slug}-${new Date().toISOString().slice(0,10)}.pdf`;
+const stateKey=()=>JSON.stringify([values,$('tp-me').value]);
+// 미리보기로 이미 만든 PDF가 지금 입력과 같으면 누른 즉시(기다림 없이) 내려받는다. 휴대폰 브라우저는 기다린 뒤의 내려받기를 막기도 한다.
 $('tp-pdf').onclick=async()=>{
-  try{read();const r=await build();const url=URL.createObjectURL(new Blob([r.bytes],{type:'application/pdf'}));
-    const a=el('a',{href:url,download:fileName()});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-    window.ieumFunnel?.('check');$('tp-msg').textContent='PDF를 내려받았어요. 서명받으려면 "이 계약서로 서명 요청"을 누르세요.';}
+  try{read();const key=stateKey(),r=last?.key===key?last:await build();
+    saveBlob(new Blob([r.bytes],{type:'application/pdf'}),fileName(),$('tp-dl'));
+    window.ieumFunnel?.('check');$('tp-msg').textContent='PDF를 만들었어요. 서명받으려면 "이 계약서로 서명 요청"을 누르세요.';}
   catch(e){$('tp-msg').textContent=e.message;}
 };
 // 서명 요청: PDF와 서명 칸, 이름을 이 브라우저 탭에만 잠시 두고 계약·서명 화면이 이어받는다.

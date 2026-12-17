@@ -1,5 +1,5 @@
 // 계약 서명 증명서(1.0.0.78, 서명란 1.0.0.79, 완료 PDF 1.0.0.82): 공개 링크(추측할 수 없는 번호)로 서명 기록과 체인 기록을 보여 주고, 가진 파일과 지문을 비교.
-import {$,say,el,when,sha256File,api} from './contract-common.js?v=10082';
+import {$,say,el,when,sha256File,api,saveBlob} from './contract-common.js?v=10084';
 const id=location.pathname.split('/').pop();let doc='',data=null,picked=null;
 const STATE={open:'서명 받는 중',completed:'모두 서명 완료',cancelled:'취소됨'};
 api(`/api/contract/${id}`).then(c=>{
@@ -17,9 +17,9 @@ $('cc-file').onchange=async()=>{const f=$('cc-file').files[0];picked=null;$('cc-
 // 서명 완료 PDF: 무거운 라이브러리는 누를 때만 불러온다.
 $('cc-make').onclick=async()=>{
   if(!picked||!data)return;$('cc-make').disabled=true;say('cc-make-msg','PDF를 만드는 중…');
-  try{const {buildSignedPdf}=await import('./signed-pdf.js?v=10082');const r=await buildSignedPdf(picked,data);
-    const a=el('a',{href:URL.createObjectURL(r.blob),download:r.name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-    say('cc-make-msg',`${r.name} (${r.pages}쪽${r.originalPages?` · 계약서 ${r.originalPages}쪽 + 서명 확인서`:' · 서명 확인서'})를 내려받았어요.`);}
+  try{const {buildSignedPdf}=await import('./signed-pdf.js?v=10084');const r=await buildSignedPdf(picked,data);
+    saveBlob(r.blob,r.name,$('cc-make-dl'));
+    say('cc-make-msg',`${r.name} (${r.pages}쪽${r.originalPages?` · 계약서 ${r.originalPages}쪽 + 서명 확인서`:' · 서명 확인서'})를 만들었어요.`);}
   catch(e){say('cc-make-msg',e.message||'PDF를 만들지 못했어요.');}
   $('cc-make').disabled=false;
 };
