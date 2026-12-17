@@ -32,12 +32,13 @@
 <label class="field">계약 이름<input id="ct-title" maxlength="120" placeholder="예: 2027년 1월 원룸 월세 계약"></label>
 <label class="field">계약서 파일 (서버로 보내지 않아요)<input id="ct-file" type="file"></label>
 <p id="ct-hash" class="muted hash-line"></p>
+<label class="check"><input id="ct-attach" type="checkbox" checked> <span>계약서 파일을 서명 요청 메일에 첨부해 보내기 (10MB까지 · 메일로만 전하고 서버에는 저장하지 않아요)</span></label>
 <label class="field">내 이름 (서명에 쓰여요)<input id="ct-me" maxlength="60" placeholder="예: 홍길동"></label>
 <div id="ct-signers"></div>
 <div class="row gap wrap"><button id="ct-add" type="button" class="ghost">상대방 추가</button></div>
-<p class="muted">상대방에게는 계약서 파일을 메일·메신저로 <b>따로</b> 보내 주세요. 서명 링크는 상대 메일로만 가요.</p>
+<p class="muted">첨부하지 않거나 10MB보다 크면 계약서 파일은 메일·메신저로 <b>따로</b> 보내 주세요. 서명 링크는 상대 메일로만 가요.</p>
 <div class="row gap wrap"><button id="ct-go" type="button" class="primary">서명 요청 보내기</button></div>
 <p id="ct-msg" class="muted"></p></section>
 <section class="card" id="ct-mine" hidden><h2>내 계약</h2><ul id="ct-list" class="proof-list"></ul></section>
 </main>
-<script type="module" src="/contracts.js?v=10079"></script><script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10077"></script><script src="/funnel.js?v=10078" defer></script></body></html>
+<script type="module" src="/contracts.js?v=10080"></script><script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10077"></script><script src="/funnel.js?v=10078" defer></script></body></html>

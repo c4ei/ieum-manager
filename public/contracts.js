@@ -1,7 +1,11 @@
-// 계약·서명(1.0.0.78, 서명란 1.0.0.79): 계약 만들기(지문·상대 메일), 내 서명, 다시 보내기·취소, 증명서 링크.
+// 계약·서명(1.0.0.78, 서명란 1.0.0.79, 메일 첨부 1.0.0.80): 계약 만들기(지문·상대 메일), 내 서명, 다시 보내기·취소, 증명서 링크.
 import {$,say,el,when,short,sha256File,api,loginUrl} from './contract-common.js?v=10079';
 import {signPad} from './sign-pad.js?v=10079';
-let docHash='',docName='';
+let docHash='',docName='',docFile=null;
+const MAX_ATTACH=10*1024*1024;
+// 메일 첨부용: 파일을 base64로 읽는다(서버는 지문을 다시 확인하고 메일로만 보낸다).
+const base64Of=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=()=>no(new Error('파일을 읽지 못했어요.'));r.readAsDataURL(f);});
+const attachmentOf=async f=>f&&f.size<=MAX_ATTACH?{name:f.name,data:await base64Of(f)}:null;
 const STATUS={open:'서명 받는 중',completed:'모두 서명 완료',cancelled:'취소됨'};
 function signerRow(){
   const box=el('div',{className:'row gap wrap ct-signer'},
@@ -16,9 +20,9 @@ async function usage(){
   catch(e){if(e.status===401){$('ct-login').hidden=false;$('ct-login-link').href=loginUrl();return false;}throw e;}
 }
 $('ct-file').onchange=async()=>{
-  const f=$('ct-file').files[0];docHash='';docName='';if(!f)return say('ct-hash','');
+  const f=$('ct-file').files[0];docHash='';docName='';docFile=null;if(!f)return say('ct-hash','');
   say('ct-hash','지문을 만드는 중…');
-  try{docHash=await sha256File(f);docName=f.name;say('ct-hash',`지문 ${docHash}`);}catch(e){say('ct-hash',e.message);}
+  try{docHash=await sha256File(f);docName=f.name;docFile=f;say('ct-hash',`지문 ${docHash}${f.size>MAX_ATTACH?' · 10MB보다 커서 메일에 첨부할 수 없어요. 파일은 따로 보내 주세요.':''}`);}catch(e){say('ct-hash',e.message);}
 };
 $('ct-add').onclick=()=>{if(document.querySelectorAll('.ct-signer').length<5)signerRow();};
 $('ct-go').onclick=async()=>{
@@ -27,9 +31,10 @@ $('ct-go').onclick=async()=>{
   if(!docHash)return say('ct-msg','계약서 파일을 골라 주세요.');
   $('ct-go').disabled=true;
   try{
-    await api('/api/proof/account/contracts',{method:'POST',body:JSON.stringify({title:$('ct-title').value,docName,docHash,creatorName:$('ct-me').value,signers})});
-    window.ieumFunnel?.('order');say('ct-msg','서명 요청 메일을 보냈어요. 아래 "내 계약"에서 내 서명도 해 주세요.');
-    $('ct-title').value='';$('ct-file').value='';docHash='';say('ct-hash','');$('ct-signers').replaceChildren();signerRow();await usage();await load();
+    const attachment=$('ct-attach').checked?await attachmentOf(docFile):null;
+    await api('/api/proof/account/contracts',{method:'POST',body:JSON.stringify({title:$('ct-title').value,docName,docHash,creatorName:$('ct-me').value,signers,attachment})});
+    window.ieumFunnel?.('order');say('ct-msg',`서명 요청 메일을 보냈어요${attachment?'(계약서 파일 첨부)':''}. 아래 "내 계약"에서 내 서명도 해 주세요.`);
+    $('ct-title').value='';$('ct-file').value='';docHash='';docFile=null;say('ct-hash','');$('ct-signers').replaceChildren();signerRow();await usage();await load();
   }catch(e){say('ct-msg',e.message);}finally{$('ct-go').disabled=false;}
 };
 // 만든 사람의 서명: 같은 파일을 다시 골라 지문이 맞는지 보고, 서명란(손글씨·도장)에 서명한 뒤 동의.
@@ -57,14 +62,19 @@ async function load(){
   const d=await api('/api/proof/account/contracts');$('ct-mine').hidden=false;
   $('ct-list').replaceChildren(...(d.contracts.length?d.contracts.map(c=>{
     const me=c.signers.find(s=>s.creator),msg=el('span',{className:'muted'});
-    const act=async(path,ok)=>{try{const r=await api(`/api/proof/account/contracts/${c.id}/${path}`,{method:'POST',body:'{}'});msg.textContent=ok(r);await load();}catch(e){msg.textContent=e.message;}};
+    const act=async(path,ok,body={})=>{try{const r=await api(`/api/proof/account/contracts/${c.id}/${path}`,{method:'POST',body:JSON.stringify(body)});msg.textContent=ok(r);await load();}catch(e){msg.textContent=e.message;}};
+    const sent=r=>r.sent?`${r.sent}명에게 다시 보냈어요.`:'방금 보냈어요. 1시간 뒤에 다시 보낼 수 있어요.';
+    // 파일을 첨부해 다시 보내기: 고른 파일이 계약서와 같아야 보낸다.
+    const pick=el('input',{type:'file',hidden:true,onchange:async()=>{const f=pick.files[0];pick.value='';if(!f)return;msg.textContent='확인 중…';
+      try{if(await sha256File(f)!==c.docHash)return msg.textContent='계약서와 다른 파일이에요.';const a=await attachmentOf(f);if(!a)return msg.textContent='10MB보다 커서 첨부할 수 없어요.';await act('remind',sent,{attachment:a});}catch(e){msg.textContent=e.message;}}});
     return el('li',{className:'ct-item'},el('b',{},c.title),' ',el('span',{className:`badge ${c.status}`},STATUS[c.status]||c.status),
       el('span',{className:'muted ct-meta'},`${c.docName||'파일'} · 지문 ${short(c.docHash)} · ${when(c.createdAt)}`),
       el('ul',{className:'plain'},...c.signers.map(s=>el('li',{},`${s.creator?'나 · ':''}${s.name} ${s.email?`(${s.email})`:''} — `,s.signedAt?`서명 ${when(s.signedAt)}`:'서명 전'))),
       c.status==='open'&&me&&!me.signedAt?mySignForm(c,me):null,
       el('div',{className:'row gap wrap'},
         c.status==='completed'?el('a',{className:'primary small',href:`/contract/${c.publicId}`},'증명서 보기'):null,
-        c.status==='open'?el('button',{type:'button',className:'ghost small',textContent:'서명 안 한 분께 다시 보내기',onclick:()=>act('remind',r=>r.sent?`${r.sent}명에게 다시 보냈어요.`:'방금 보냈어요. 1시간 뒤에 다시 보낼 수 있어요.')}):null,
+        c.status==='open'?el('button',{type:'button',className:'ghost small',textContent:'서명 안 한 분께 다시 보내기',onclick:()=>act('remind',sent)}):null,
+        c.status==='open'?el('button',{type:'button',className:'ghost small',textContent:'계약서 첨부해서 다시 보내기',onclick:()=>pick.click()}):null,c.status==='open'?pick:null,
         c.status==='open'?el('button',{type:'button',className:'ghost small',textContent:'계약 취소',onclick:()=>{if(confirm('이 계약을 취소할까요? 쓴 한도 18건은 돌려드려요.'))act('cancel',()=>'취소했어요.');}}):null,msg));
   }):[el('li',{className:'muted'},'아직 만든 계약이 없어요.')]));
 }
