@@ -21,7 +21,7 @@
   if(fresh&&(!saved||utm)){saved={s:fresh,at:Date.now()};store('ieum-src',JSON.stringify(saved));}
   const source=saved?.s||'direct';
   const path=location.pathname.replace(/\/$/,'')||'/';
-  const page=path==='/'?'home':/\/quantum\/check$/.test(path)?'check':path==='/proof/api'?'api':path==='/contracts'||path.startsWith('/contract/')||path.startsWith('/sign/')?'contracts':path==='/vault'||path.startsWith('/vault/')?'vault':path.startsWith('/proof')?'proof':/^\/((en|ja|zh)\/)?quantum$/.test(path)?'quantum':path==='/join'?'join':path==='/wallet'?'wallet':path==='/start.html'?'start':path==='/explorer'?'explorer':path==='/whitepaper.html'?'whitepaper':'other';
+  const page=path==='/'?'home':/\/quantum\/check$/.test(path)?'check':path==='/proof/api'?'api':path.startsWith('/contracts')||path.startsWith('/contract/')||path.startsWith('/sign/')?'contracts':path==='/vault'||path.startsWith('/vault/')?'vault':path.startsWith('/proof')?'proof':/^\/((en|ja|zh)\/)?quantum$/.test(path)?'quantum':path==='/join'?'join':path==='/wallet'?'wallet':path==='/start.html'?'start':path==='/explorer'?'explorer':path==='/whitepaper.html'?'whitepaper':'other';
   const sent=new Set();
   window.ieumFunnel=(e,once=false)=>{
     if(once){const k=`ieum-f-${e}`;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');}catch{}}
