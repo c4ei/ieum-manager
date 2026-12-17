@@ -40,7 +40,7 @@
 <dl class="qc-dl" id="qc-dl"></dl>
 <ul id="qc-advice" class="qc-advice"></ul>
 <div id="qc-watch" class="qc-watch" hidden><h3>이 주소를 계속 지켜볼까요?</h3><p>공개키가 새로 드러나거나 잔액이 바뀌면 이메일로 알려 드려요. 무료 요금제(매달 100건)로 시작할 수 있고, 주소 1개를 한 달 감시하면 1건을 써요.</p><button id="qc-watch-go" type="button" class="primary">이 주소 감시 시작</button><p class="qc-watch-note">AAH 로그인이 필요해요. 감시를 시작할 때만 주소를 저장해요.</p></div>
-<div class="qc-share"><button id="qc-share" type="button" class="primary">결과 공유</button><a id="qc-x" class="ghost" target="_blank" rel="noopener">X</a><a id="qc-tg" class="ghost" target="_blank" rel="noopener">Telegram</a><button id="qc-copy" type="button" class="ghost">링크 복사</button></div>
+<div class="qc-share"><button id="qc-share" type="button" class="primary">결과 공유</button><a id="qc-x" class="ghost" target="_blank" rel="noopener">X</a><a id="qc-th" class="ghost" target="_blank" rel="noopener">Threads</a><a id="qc-tg" class="ghost" target="_blank" rel="noopener">Telegram</a><button id="qc-copy" type="button" class="ghost">링크 복사</button></div>
 <p class="qc-share-note">공유할 때 주소는 넣지 않고 위험도만 알려요. <span id="qc-share-msg"></span></p>
 </section>
 <section><h2>어떻게 판단하나요?</h2><p>비트코인·이더리움의 서명(ECDSA)은 <b>공개키</b>만 알면 충분히 큰 양자컴퓨터가 개인키를 계산해 낼 수 있다고 알려져 있어요(쇼어 알고리즘).</p><p>대부분의 주소는 공개키를 해시로 감춰 두다가, <b>그 주소에서 처음 보낼 때</b> 서명과 함께 공개키가 드러나요. 그래서 "보낸 적이 있는 주소에 잔액이 남아 있으면" 위험이 가장 커요.</p><p>비트코인 Taproot(bc1p) 주소는 주소 자체에 공개키가 들어 있어서, 돈이 들어 있는 동안 늘 드러나 있어요.</p></section>
@@ -50,5 +50,5 @@
 <section><h2>자주 묻는 질문</h2><div class="qc-faq"><details><summary>이 결과를 믿어도 되나요?</summary><p>공개된 블록체인 정보(거래 내역·잔액)를 읽어 정해진 규칙으로 판단한 추정이에요. 지갑마다 주소를 쓰는 방식이 달라 실제 위험과 다를 수 있고, 투자 조언이 아니에요.</p></details><details><summary>지금 당장 비트코인을 옮겨야 하나요?</summary><p>아니요. 지금 공개된 양자컴퓨터로는 비트코인 서명을 깰 수 없어요. 언제 가능해질지는 전문가마다 의견이 달라요. 미리 알고 대비하자는 도구예요.</p></details><details><summary>왜 보낸 적이 있으면 위험한가요?</summary><p>보낼 때 서명과 함께 공개키가 블록체인에 영구히 남아요. 충분히 큰 양자컴퓨터가 생기면 그 공개키로 개인키를 계산할 수 있다고 알려져 있어요.</p></details><details><summary>Taproot(bc1p) 주소는 왜 위험이 높게 나오나요?</summary><p>Taproot 주소는 주소 자체에 공개키가 들어 있어서, 보낸 적이 없어도 공개키가 드러나 있어요.</p></details><details><summary>입력한 주소를 저장하나요?</summary><p>저장하지 않아요. 같은 주소를 짧은 시간 다시 물으면 빠르게 답하려고 서버 메모리에 5분만 두고 지워요.</p></details></div></section>
 <p class="qc-disclaimer">이 도구는 공개된 블록체인 정보로 만든 추정이며 투자·법률 조언이 아니에요.</p>
 </main>
-<script src="/quantum-check.js?v=10072" defer></script>
+<script src="/quantum-check.js?v=10076" defer></script>
 <script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10074"></script><script src="/funnel.js?v=10070" defer></script></body></html>

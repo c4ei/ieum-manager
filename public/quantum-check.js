@@ -63,11 +63,13 @@ function show(r){
 // 공유: 주소는 넣지 않고 위험도(r)만 링크에 담습니다. 판단 불가(계약)는 공유 버튼을 숨깁니다.
 function shareSetup(risk){
   const box=document.querySelector('.qc-share'),note=document.querySelector('.qc-share-note'),ok=risk!=='unknown';box.hidden=note.hidden=!ok;if(!ok)return;
-  const url=`${location.origin}${location.pathname}?r=${risk}&utm_source=share`,text=T.share.text[risk];
-  $('qc-x').href=`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
-  $('qc-tg').href=`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`;
+  // 어디서 공유했는지 출처를 나눠 사용 흐름 통계에 share-x·share-threads 등으로 잡는다(1.0.0.76).
+  const link=via=>`${location.origin}${location.pathname}?r=${risk}&utm_source=share-${via}`,text=T.share.text[risk],url=link('native');
+  $('qc-x').href=`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(link('x'))}`;
+  $('qc-th').href=`https://www.threads.net/intent/post?text=${encodeURIComponent(`${text} ${link('threads')}`)}`;
+  $('qc-tg').href=`https://t.me/share/url?url=${encodeURIComponent(link('tg'))}&text=${encodeURIComponent(text)}`;
   $('qc-share').hidden=!navigator.share;$('qc-share').onclick=()=>navigator.share({title:document.title,text,url}).catch(()=>{});
-  $('qc-copy').onclick=()=>navigator.clipboard?.writeText(`${text} ${url}`).then(()=>$('qc-share-msg').textContent=T.share.copied,()=>$('qc-share-msg').textContent=T.share.copyFail);
+  $('qc-copy').onclick=()=>navigator.clipboard?.writeText(`${text} ${link('copy')}`).then(()=>$('qc-share-msg').textContent=T.share.copied,()=>$('qc-share-msg').textContent=T.share.copyFail);
   $('qc-share-msg').textContent='';
 }
 // 감시 권유: 주소는 URL에 넣지 않고 이 탭의 sessionStorage로만 /proof/api에 넘깁니다(로그인 다녀와도 같은 탭이면 남음).

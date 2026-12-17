@@ -39,7 +39,7 @@
 <dl class="qc-dl" id="qc-dl"></dl>
 <ul id="qc-advice" class="qc-advice"></ul>
 <div id="qc-watch" class="qc-watch" hidden><h3>要持续关注这个地址吗？</h3><p>当公钥新暴露或余额变化时，我们会发邮件通知你。可用免费方案（每月100次）开始，监控1个地址1个月用1次。</p><button id="qc-watch-go" type="button" class="primary">开始监控这个地址</button><p class="qc-watch-note">需要AAH登录。只有开始监控时才会保存地址。</p></div>
-<div class="qc-share"><button id="qc-share" type="button" class="primary">分享结果</button><a id="qc-x" class="ghost" target="_blank" rel="noopener">X</a><a id="qc-tg" class="ghost" target="_blank" rel="noopener">Telegram</a><button id="qc-copy" type="button" class="ghost">复制链接</button></div>
+<div class="qc-share"><button id="qc-share" type="button" class="primary">分享结果</button><a id="qc-x" class="ghost" target="_blank" rel="noopener">X</a><a id="qc-th" class="ghost" target="_blank" rel="noopener">Threads</a><a id="qc-tg" class="ghost" target="_blank" rel="noopener">Telegram</a><button id="qc-copy" type="button" class="ghost">复制链接</button></div>
 <p class="qc-share-note">分享时不会包含你的地址，只包含风险等级。 <span id="qc-share-msg"></span></p>
 </section>
 <section><h2>如何判断？</h2><p>比特币和以太坊的签名（ECDSA）一旦<b>公钥</b>被知道，就被认为可以被足够大的量子计算机破解（Shor算法）。</p><p>大多数地址把公钥藏在哈希后面，直到<b>第一次从该地址发送币</b>时，签名才会暴露公钥。所以风险最大的是已经发送过币、而且仍有余额的地址。</p><p>比特币Taproot（bc1p）地址本身就包含公钥，所以只要资金还在，公钥就一直是暴露的。</p></section>
@@ -49,5 +49,5 @@
 <section><h2>常见问题</h2><div class="qc-faq"><details><summary>这个结果可信吗？</summary><p>这是根据公开的区块链数据（交易记录和余额）按固定规则得出的估计。不同钱包使用地址的方式不同，实际风险可能有所不同。这不是投资建议。</p></details><details><summary>我需要马上转移比特币吗？</summary><p>不需要。目前公开的量子计算机都无法破解比特币签名，至于何时可能做到，专家意见不一。这个工具帮助你了解并提前做好准备。</p></details><details><summary>为什么发送过币的地址风险更高？</summary><p>发送时，公钥会随签名永久留在区块链上。足够大的量子计算机预计能够从中推算出私钥。</p></details><details><summary>为什么Taproot（bc1p）地址显示高风险？</summary><p>Taproot地址本身就包含公钥，所以即使从未发送过，公钥也是暴露的。</p></details><details><summary>你们会保存我输入的地址吗？</summary><p>不会。为了快速回答重复查询，结果只在服务器内存中保留5分钟，然后丢弃。</p></details></div></section>
 <p class="qc-disclaimer">本工具根据公开的区块链数据给出估计，不构成投资或法律建议。</p>
 </main>
-<script src="/quantum-check.js?v=10072" defer></script>
+<script src="/quantum-check.js?v=10076" defer></script>
 <script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10074"></script><script src="/funnel.js?v=10070" defer></script></body></html>
