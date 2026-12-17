@@ -90,7 +90,7 @@ function mount(){
   document.documentElement.classList.add('i18n-pending');
   const done=()=>document.documentElement.classList.remove('i18n-pending');
   const timer=setTimeout(done,2500);
-  const s=document.createElement('script');s.src=`/i18n/${language}.js?v=10074`;
+  const s=document.createElement('script');s.src=`/i18n/${language}.js?v=10077`;
   s.onload=()=>{dict=window.IEUM_I18N||{};translateHead();translateTree(document.body);clearTimeout(timer);done();
     new MutationObserver(list=>{for(const m of list){if(m.type==='characterData')translateTree(m.target);else if(m.type==='attributes')translateTree(m.target);else m.addedNodes.forEach(translateTree)}if(HANGUL.test(document.title))translateHead()}).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTRS})};
   s.onerror=done;document.head.append(s);
