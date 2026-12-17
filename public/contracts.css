@@ -103,3 +103,34 @@ a.sg-btn{color:#fbf8f1!important;max-width:320px;margin:0 auto}
 .fe-hint{margin:0;font-size:12px;opacity:.7}
 .sg-preview .fe-bar b{font-size:15px}.sg-preview .fe{margin-top:12px}.sg-preview .fe-nav-btn{color:#1d1b17;border-color:#d9cdb3}
 .cc-pdf{margin-top:18px;padding-top:12px;border-top:1px solid rgba(127,180,220,.2)}
+/* 1.0.0.83 계약서 서식 */
+.tpl-page{max-width:1180px}
+.tpl-grid{display:grid;grid-template-columns:minmax(300px,1fr) minmax(320px,1.1fr);gap:22px;align-items:start}
+.tpl-form{display:grid;gap:10px}.tpl-set{border:1px solid rgba(127,180,220,.22);border-radius:10px;padding:12px 14px;margin:0;display:grid;gap:8px}
+.tpl-set legend{padding:0 6px;font-weight:700;color:#e8c98f}
+.tpl-form .field{display:grid;gap:4px;font-size:13px}.tpl-form .field.req>:first-child{font-weight:600}
+.tpl-form input,.tpl-form select,.tpl-form textarea{width:100%;box-sizing:border-box}
+.tpl-form .field[hidden],.tpl-check[hidden]{display:none}
+.tpl-days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.tpl-days .field{font-size:11px}
+.tpl-money{color:#e8c98f}
+.tpl-side{position:sticky;top:70px;display:grid;gap:10px}
+.tpl-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.tpl-actions .field{display:grid;gap:4px;font-size:13px}
+.tpl-warn{display:grid;gap:6px}.tpl-w{margin:0;padding:8px 12px;border-radius:8px;font-size:13px;line-height:1.6}
+.tpl-w.block,.tpl-w.error{background:rgba(255,104,119,.12);border:1px solid rgba(255,104,119,.45)}
+.tpl-w.warn{background:rgba(255,197,106,.1);border:1px solid rgba(255,197,106,.4)}.tpl-w.missing{background:rgba(127,180,220,.08);border:1px solid rgba(127,180,220,.25)}
+.tpl-preview{display:grid;gap:12px;max-height:78vh;overflow:auto;padding:4px}
+.tpl-page-canvas{display:block;width:100%;height:auto;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.tpl-doc{background:#fbf8f1;color:#1d1b17;padding:28px 32px;border-radius:4px;font-family:"Noto Serif KR","Nanum Myeongjo",serif;line-height:1.85;font-size:15px}
+.tpl-doc .tpl-doc-title{text-align:center;font-size:24px;border-bottom:3px double #1d1b17;padding-bottom:8px;color:#1d1b17}
+.tpl-doc .tpl-doc-big{text-align:center;font-size:18px;font-weight:700}.tpl-doc .tpl-ind{padding-left:18px}.tpl-doc .tpl-c{text-align:center;color:#6b645a}
+.tpl-doc-table{border-collapse:collapse;width:100%;font-size:13px}.tpl-doc-table td,.tpl-doc-table th{border:1px solid #d9cdb3;padding:4px;text-align:center}
+.tpl-doc-sign{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.tpl-doc-sign div{border:1px solid #d9cdb3;padding:10px;display:grid;gap:2px;font-size:13px}
+.tpl-doc-sign em{justify-self:end;color:#8a8275;font-style:normal;margin-top:18px}
+.tpl-faq dt{font-weight:700;margin-top:12px}.tpl-faq dd{margin:4px 0 0;opacity:.9;line-height:1.7}
+.tpl-links{columns:2;gap:24px}.tpl-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;padding:0;list-style:none;counter-reset:s}
+.tpl-steps li{padding:12px 14px;border:1px solid rgba(127,180,220,.22);border-radius:10px;font-size:13px;counter-increment:s}.tpl-steps b{display:block;margin-bottom:4px}
+.tpl-steps b:before{content:counter(s) ". ";color:#e8c98f}
+.tpl-cards{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.tpl-cards a{display:grid;gap:6px;padding:14px;border:1px solid rgba(127,180,220,.25);border-radius:10px;text-decoration:none;color:inherit;height:100%;box-sizing:border-box}
+.tpl-cards a:hover{border-color:#a8834a}.tpl-cards span{font-size:13px;opacity:.8;line-height:1.6}
+@media (max-width:860px){.tpl-grid{grid-template-columns:1fr}.tpl-side{position:static}.tpl-links{columns:1}.tpl-days{grid-template-columns:repeat(4,1fr)}}

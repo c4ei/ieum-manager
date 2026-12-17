@@ -54,6 +54,7 @@ export function fieldEditor(box,{doc,signers=[]}){
   drawChips();go(0);
   return {
     fields:()=>list.filter(f=>people.some(p=>p.idx===f.signer)).map(f=>({...f})),
+    setFields(next){list=(next||[]).map(f=>({...f}));drawBoxes();},
     setSigners(next){people=next;list=list.filter(f=>people.some(p=>p.idx===f.signer));if(!people.some(p=>p.idx===who))who=people[0]?.idx??0;drawChips();drawBoxes();},
     refit(){go(page);}
   };

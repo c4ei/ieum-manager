@@ -29,6 +29,16 @@
   <url><loc>https://iem.aah.name/proof</loc><lastmod>2026-12-17</lastmod><priority>0.8</priority></url>
   <url><loc>https://iem.aah.name/proof/api</loc><lastmod>2026-12-17</lastmod><priority>0.7</priority></url>
   <url><loc>https://iem.aah.name/contracts</loc><lastmod>2026-12-17</lastmod><priority>0.8</priority></url>
+  <url><loc>https://iem.aah.name/contracts/templates</loc><lastmod>2026-12-17</lastmod><priority>0.8</priority></url>
+  <url><loc>https://iem.aah.name/contracts/templates/labor</loc><lastmod>2026-12-17</lastmod><priority>0.7</priority></url>
+  <url><loc>https://iem.aah.name/contracts/templates/part-time</loc><lastmod>2026-12-17</lastmod><priority>0.7</priority></url>
+  <url><loc>https://iem.aah.name/contracts/templates/fixed-term</loc><lastmod>2026-12-17</lastmod><priority>0.7</priority></url>
+  <url><loc>https://iem.aah.name/contracts/templates/daily</loc><lastmod>2026-12-17</lastmod><priority>0.7</priority></url>
+  <url><loc>https://iem.aah.name/contracts/templates/freelance</loc><lastmod>2026-12-17</lastmod><priority>0.7</priority></url>
+  <url><loc>https://iem.aah.name/contracts/templates/sale</loc><lastmod>2026-12-17</lastmod><priority>0.7</priority></url>
+  <url><loc>https://iem.aah.name/contracts/templates/loan</loc><lastmod>2026-12-17</lastmod><priority>0.7</priority></url>
+  <url><loc>https://iem.aah.name/contracts/templates/repayment</loc><lastmod>2026-12-17</lastmod><priority>0.7</priority></url>
+  <url><loc>https://iem.aah.name/contracts/sample</loc><lastmod>2026-12-17</lastmod><priority>0.6</priority></url>
   <url><loc>https://iem.aah.name/vault</loc><lastmod>2026-12-17</lastmod><priority>0.8</priority></url>
   <url><loc>https://iem.aah.name/escrow</loc><lastmod>2026-12-17</lastmod><priority>0.8</priority></url>
   <url><loc>https://iem.aah.name/transparency</loc><lastmod>2026-12-17</lastmod><priority>0.8</priority></url>

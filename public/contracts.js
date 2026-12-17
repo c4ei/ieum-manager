@@ -3,7 +3,7 @@ import {$,say,el,when,short,sha256File,api,loginUrl} from './contract-common.js?
 import {signPad} from './sign-pad.js?v=10082';
 import {openDoc,docKind} from './doc-view.js?v=10082';
 import {fieldEditor} from './field-editor.js?v=10082';
-let editor=null;
+let editor=null,pendingFields=null;
 // 서명 위치 편집기에 보일 사람: 0=나, 1..=상대방 줄 순서(빈 줄은 건너뛴 순서와 같게 맞춘다).
 function people(){
   const rows=[...document.querySelectorAll('.ct-signer')].map(r=>({name:r.querySelector('.ct-sname').value.trim(),email:r.querySelector('.ct-semail').value.trim()})).filter(x=>x.name||x.email);
@@ -32,7 +32,8 @@ $('ct-file').onchange=async()=>{
   const f=$('ct-file').files[0];docHash='';docName='';docFile=null;if(!f)return say('ct-hash','');
   say('ct-hash','지문을 만드는 중…');
   editor=null;$('ct-place').hidden=true;$('ct-editor').replaceChildren();
-  if(docKind(f))openDoc(f).then(doc=>{if(!doc||docFile!==f)return;$('ct-place').hidden=false;editor=fieldEditor($('ct-editor'),{doc,signers:people()});})
+  if(docKind(f))openDoc(f).then(doc=>{if(!doc||docFile!==f)return;$('ct-place').hidden=false;editor=fieldEditor($('ct-editor'),{doc,signers:people()});
+    if(pendingFields){editor.setFields(pendingFields);pendingFields=null;}})
     .catch(()=>{$('ct-place').hidden=true;});
   try{docHash=await sha256File(f);docName=f.name;docFile=f;say('ct-hash',`지문 ${docHash}${f.size>MAX_ATTACH?' · 10MB보다 커서 메일에 첨부할 수 없어요. 파일은 따로 보내 주세요.':''}`);}catch(e){say('ct-hash',e.message);}
 };
@@ -93,4 +94,16 @@ async function load(){
   }):[el('li',{className:'muted'},'아직 만든 계약이 없어요.')]));
 }
 signerRow();
-usage().then(ok=>{if(ok){$('ct-new').hidden=false;return load();}}).catch(e=>say('ct-msg',e.message));
+// 계약서 서식에서 넘어온 초안(같은 탭 sessionStorage): 파일·제목·이름·서명 칸을 채워 둔다.
+function takeDraft(){
+  let d=null;try{d=JSON.parse(sessionStorage.getItem('ieum-contract-draft')||'null');sessionStorage.removeItem('ieum-contract-draft');}catch{}
+  if(!d?.b64||Date.now()-Number(d.at||0)>3_600_000)return;
+  const bytes=Uint8Array.from(atob(d.b64),c=>c.charCodeAt(0)),file=new File([bytes],d.docName||'contract.pdf',{type:'application/pdf'});
+  $('ct-title').value=d.title||'';$('ct-me').value=d.me||'';
+  const rows=document.querySelectorAll('.ct-signer');(d.others||[]).forEach((o,i)=>{if(i>=rows.length&&i<5)signerRow();const r=document.querySelectorAll('.ct-signer')[i];if(r)r.querySelector('.ct-sname').value=o.name||'';});
+  pendingFields=Array.isArray(d.fields)?d.fields:null;
+  const dt=new DataTransfer();dt.items.add(file);$('ct-file').files=dt.files;$('ct-file').dispatchEvent(new Event('change'));
+  say('ct-msg','서식에서 만든 계약서를 불러왔어요. 상대방 이메일을 적고 "서명 요청 보내기"를 누르세요. 서명 칸은 이미 놓여 있어요.');
+  setTimeout(()=>document.querySelector('.ct-semail')?.focus(),300);
+}
+usage().then(ok=>{if(ok){$('ct-new').hidden=false;takeDraft();return load();}}).catch(e=>say('ct-msg',e.message));
