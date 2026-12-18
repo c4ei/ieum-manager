@@ -17,7 +17,7 @@ try{
     let contract;
     await admin.lock(async()=>{
       const r=await admin.contract({data:art.bytecode+I.encodeDeploy([beneficiary,times]).slice(2)});
-      contract=getAddress(r.contractAddress);console.log(`1) 시험 계약 배포 ${contract}`);
+      contract=String(r.contractAddress).toLowerCase();console.log(`1) 시험 계약 배포 ${contract}`);
       await admin.transfer({to:contract,value:AMOUNT});console.log(`2) 일반 송금으로 ${formatEther(AMOUNT)} IEUM 입금`);
     });
     for(let i=0;i<20&&BigInt(await admin.call('eth_getBalance',[contract,'latest']))<AMOUNT;i++)await sleep(1500);

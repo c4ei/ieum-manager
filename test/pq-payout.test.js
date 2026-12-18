@@ -107,3 +107,11 @@ test('admin scripts sign with the ieum1 payout wallet, never the old 0x key',asy
   const lib=await readFile(new URL('../lib/admin-chain.js',import.meta.url),'utf8');
   assert.match(lib,/pg_advisory_lock/);assert.match(lib,/nextPayoutNonce/);
 });
+
+test('일반 송금의 0x 받는 주소는 소문자로 서명한다(체크섬 주소로 보낸 잔액이 묶이는 일 방지)',async()=>{
+  const {pqAccountFromSeed,signPqPayout}=await import('../lib/pq-payout.js');
+  const a=pqAccountFromSeed('11'.repeat(32));
+  const s=signPqPayout(a,{to:'0xf0e63Dc17DaDBFAa107f8d0D23c76E9238439F95',value:1n,nonce:0,fee:1n});
+  assert.equal(JSON.parse(s.raw).to,'0xf0e63dc17dadbfaa107f8d0d23c76e9238439f95');
+  assert.equal(signPqPayout(a,{to:a.address,value:1n,nonce:0,fee:1n}).to,a.address);
+});
