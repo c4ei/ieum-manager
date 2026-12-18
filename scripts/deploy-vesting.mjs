@@ -25,7 +25,7 @@ try{
     if(dryRun){console.log('--dry-run: 배포하지 않았습니다.');}
     else await admin.lock(async()=>{
       const created=await admin.contract({data});
-      const contract=getAddress(created.contractAddress);
+      const contract=String(created.contractAddress).toLowerCase();
       console.log(`배포 완료: ${contract} (거래 ${created.transactionHash})`);
       console.log(`\n다음: 1) 재단에서 이 주소로 잠글 양을 보냅니다. 2) .env 에 IEUM_FOUNDATION_VESTING=${contract} 를 넣고 docker compose up -d manager`);
     });
