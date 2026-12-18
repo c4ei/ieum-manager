@@ -2296,5 +2296,21 @@ window.IEUM_I18N={
 "휴대폰으로 바로":"Right from your phone",
 "희소성":"Scarcity",
 "희소한 것은 비싸요. 짧은 이름이 비싼 이유예요.":"Scarce things are pricey—that's why short names cost more.",
-"＋ 이 쪽에 서명 칸 넣기":"＋ Add a signature box on this page"
+"＋ 이 쪽에 서명 칸 넣기":"＋ Add a signature box on this page",
+"무료로 시작하기":"Start for free",
+"API 문서 보기":"View API docs",
+"공증 API 메뉴":"Notarization API menu",
+"내 계정":"My account",
+"결제":"Billing",
+"양자 위험":"Quantum risk",
+"계약 검토":"Contract review",
+"API 문서":"API docs",
+"로그인하면 쓸 수 있어요.":"Log in to use this.",
+"⟦A⟧ AAH 계정으로 로그인하면 무료 요금제가 바로 켜져요.":"⟦A⟧ Log in with your AAH account and the free plan turns on right away.",
+"이렇게 시작해요":"How to get started",
+"로그인하면 무료 요금제(매달 {n}건)가 바로 켜져요.":"Log in and the free plan ({n} per month) turns on right away.",
+"내 계정 탭에서 키를 만들고 서버에 안전하게 보관해요.":"Create a key in the My account tab and keep it safe on your server.",
+"지문 보내기":"Send fingerprints",
+"파일의 SHA-{n} 지문만 보내면 증명서 주소를 돌려줘요.":"Send just the file's SHA-{n} fingerprint and you get back a certificate URL.",
+"API 사용법 목차":"API usage contents"
 };
