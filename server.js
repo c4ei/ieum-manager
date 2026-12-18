@@ -40,7 +40,7 @@ import {createWatch,deleteWatch,deliverEvents,processWatches,purgeWatchEvents,te
 import {createReleaseCache} from './lib/dev-releases.js';
 import {AAH_CHAIN_ID,checkClaim,claimMessage,deadlinePassed,loadSnapshot} from './lib/aah-migration.js';
 import {indexNowKey,injectVerification,verificationMeta} from './lib/seo-verify.js';
-import {FOUNDATION_ADDRESS,circulatingWei} from './lib/supply.js';
+import {FOUNDATION_ADDRESS,SUPPLY_PLAN,addressLabel,circulatingWei} from './lib/supply.js';
 import {adminReviews,assess,createReview,decideReview,listReviews,writeAdvice} from './lib/contract-review.js';
 import {parse as ieumParse} from './public/vendor/ieum-script.js';
 import {shareCardSvg} from './lib/share-card.js';
@@ -386,7 +386,7 @@ async function explorerApi(req,res,url){
     const count=await query('SELECT count(*) count FROM transactions');const page=paging(url,count.rows[0].count);const rows=await query(`SELECT t.hash,t.block_height,t.tx_index,t.sender,t.recipient,t.value,t.fee,t.nonce,b.timestamp FROM transactions t JOIN blocks b ON b.height=t.block_height ORDER BY t.block_height DESC,t.tx_index DESC LIMIT $1 OFFSET $2`,[page.limit,page.offset]);return json(res,200,{items:rows.rows,pagination:page});
   }
   if(path==='/api/explorer/top-addresses'){
-    const rows=await query('SELECT address,balance,locked,tx_count,last_seen_height FROM address_balances ORDER BY balance DESC LIMIT $1',[limitOf(url,100,100)]);return json(res,200,{items:rows.rows});
+    const rows=await query('SELECT address,balance,locked,tx_count,last_seen_height FROM address_balances ORDER BY balance DESC LIMIT $1',[limitOf(url,100,100)]);return json(res,200,{items:rows.rows.map(r=>({...r,...(addressLabel(r.address)||{})}))});
   }
   if(path==='/api/explorer/search'){
     const term=normalizeExplorerTerm(url.searchParams.get('q'));
@@ -403,7 +403,7 @@ async function explorerApi(req,res,url){
   match=path.match(/^\/api\/explorer\/transaction\/(0x[0-9a-f]{64})$/i);
   if(match){const row=await query(`SELECT t.*,b.timestamp,b.hash block_hash FROM transactions t JOIN blocks b ON b.height=t.block_height WHERE lower(t.hash)=lower($1)`,[match[1]]);return row.rows[0]?json(res,200,row.rows[0]):json(res,404,{error:'트랜잭션을 찾을 수 없습니다.'});}
   match=path.match(/^\/api\/explorer\/address\/(0x[0-9a-f]{40}|ieum1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{59})$/i);
-  if(match){const [account,txs]=await Promise.all([query('SELECT * FROM address_balances WHERE lower(address)=lower($1)',[match[1]]),query(`SELECT t.*,b.timestamp FROM transactions t JOIN blocks b ON b.height=t.block_height WHERE lower(sender)=lower($1) OR lower(recipient)=lower($1) ORDER BY block_height DESC,tx_index DESC LIMIT $2 OFFSET $3`,[match[1],limitOf(url),offsetOf(url)])]);return account.rows[0]?json(res,200,{account:account.rows[0],transactions:txs.rows}):json(res,404,{error:'주소를 찾을 수 없습니다.'});}
+  if(match){const [account,txs]=await Promise.all([query('SELECT * FROM address_balances WHERE lower(address)=lower($1)',[match[1]]),query(`SELECT t.*,b.timestamp FROM transactions t JOIN blocks b ON b.height=t.block_height WHERE lower(sender)=lower($1) OR lower(recipient)=lower($1) ORDER BY block_height DESC,tx_index DESC LIMIT $2 OFFSET $3`,[match[1],limitOf(url),offsetOf(url)])]);return account.rows[0]?json(res,200,{account:{...account.rows[0],...(addressLabel(account.rows[0].address)||{})},transactions:txs.rows}):json(res,404,{error:'주소를 찾을 수 없습니다.'});}
   if(path.startsWith('/api/explorer/address/'))return json(res,400,{error:'IEUM 주소는 0x로 시작하는 40자리 또는 ieum1로 시작하는 64자 양자내성 계정 주소여야 합니다. 64자리 값은 거래·블록 해시 또는 검증자 식별자일 수 있습니다.'});
   if(path==='/api/explorer/tokens'){const rows=await query("SELECT * FROM tokens WHERE standard='IEUM-20' ORDER BY verified DESC,name LIMIT $1 OFFSET $2",[limitOf(url),offsetOf(url)]);return json(res,200,{supported:false,reason:'IEUM Chain 토큰 이벤트 RPC 추가 후 자동 인덱싱됩니다.',items:rows.rows});}
   if(path==='/api/explorer/nfts'){const rows=await query("SELECT * FROM tokens WHERE standard IN ('IEUM-721','IEUM-1155') ORDER BY verified DESC,name LIMIT $1 OFFSET $2",[limitOf(url),offsetOf(url)]);return json(res,200,{supported:false,reason:'IEUM Chain NFT 표준 및 이벤트 RPC 추가 후 자동 인덱싱됩니다.',items:rows.rows});}
@@ -1295,6 +1295,7 @@ async function inspectChain(primary) {
       available:true,
       supply:{...supply.result,totalIssuedFormatted:formatUnits(supply.result.Bal_All??supply.result.totalIssued,decimals),
         circulatingFormatted:formatUnits(circulatingWei(supply.result)??0n,decimals),foundationFormatted:supply.result.Bal_Foundation==null?null:formatUnits(supply.result.Bal_Foundation,decimals),lockedFormatted:formatUnits(supply.result.Bal_Lock_All??supply.result.locked,decimals)},
+      supplyPlan:SUPPLY_PLAN,foundationAddress:FOUNDATION_ADDRESS,
       holderReward:holderReward.result,
       validators:validators.result,
       validatorMinimumSamples:Math.max(1,Number(config.validatorMinimumSamples)||20),

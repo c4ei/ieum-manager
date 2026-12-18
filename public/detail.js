@@ -32,7 +32,7 @@ async function entity(){
     const rows=(data.transactions||[]).map(tx=>`<tr><td><a href="/tx/${esc(tx.hash)}">${short(tx.hash)}</a></td><td><a href="/block/${tx.block_height}">${num(tx.block_height)}</a></td><td>${addressLink(tx.sender)} → ${addressLink(tx.recipient)}</td><td class="amount">${amount(tx.value)}</td></tr>`);
     const hasTransactions=Number(data.account.tx_count)>0;
     const activity=hasTransactions?`거래 ${num(data.account.tx_count)}건 · 최근 블록 ${num(data.account.last_seen_height)}`:'제네시스 배정 · 일반 거래 없음';
-    $('#detail-content').innerHTML=`<article class="panel search-card"><p><b>Address</b> <code>${esc(data.account.address)}</code></p><p class="big-balance">${amount(data.account.balance)}</p><p>${activity}</p></article>${table(['해시','블록','From → To','Value'],rows)}`;
+    $('#detail-content').innerHTML=`<article class="panel search-card"><p><b>Address</b> <code>${esc(data.account.address)}</code>${data.account.label?` <span class="badge found">${esc(data.account.label)}</span>`:''}</p>${data.account.role==='foundation'?'<p class="muted">재단 배정 물량을 보관하는 주소입니다. 이 잔액은 탐색기 유통량에서 빠집니다. 아직 계약 잠금은 적용되어 있지 않습니다.</p>':''}<p class="big-balance">${amount(data.account.balance)}</p><p>${activity}</p></article>${table(['해시','블록','From → To','Value'],rows)}`;
   }else{
     $('#detail-title').innerHTML=`블록 #${num(data.height)} <span>상세</span>`;
     const rows=(data.transactions||[]).map(tx=>`<tr><td><a href="/tx/${esc(tx.hash)}">${short(tx.hash)}</a></td><td>${addressLink(tx.sender)}</td><td>${addressLink(tx.recipient)}</td><td class="amount">${amount(tx.value)}</td></tr>`);
