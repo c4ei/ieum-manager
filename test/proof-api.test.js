@@ -54,3 +54,13 @@ test('proof API pages, routes and migration are wired',async()=>{
   for(const f of ['proof-api.html','proof-cert.html']){const html=await readFile(new URL(`../public/${f}`,import.meta.url),'utf8');assert.match(html,/i18n\.js\?v=/);}
   const cert=await readFile(new URL('../public/proof-cert.html',import.meta.url),'utf8');assert.match(cert,/noindex/);
 });
+
+test('공증 API 화면은 탭 7개로 나뉘고 예전 #링크 대상도 남아 있다',async()=>{
+  const html=await readFile(new URL('../public/proof-api.html',import.meta.url),'utf8');
+  const tabs=['overview','account','billing','notarize','quantum','review','docs'];
+  for(const t of tabs){assert.ok(html.includes(`id="tab-${t}"`),t);assert.ok(html.includes(`id="panel-${t}"`),t);}
+  for(const id of ['review-card','qwatch-card','pay-card','pay-order','account-card','batch-card','qbulk-card'])assert.ok(html.includes(`id="${id}"`),id);
+  assert.match(html,/<script src="\/proof-tabs\.js\?v=\d+" defer><\/script>/);
+  const js=await readFile(new URL('../public/proof-tabs.js',import.meta.url),'utf8');
+  assert.ok(js.includes('window.ieumProofTab'));assert.ok(!/innerHTML/.test(js));
+});

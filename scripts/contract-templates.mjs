@@ -8,7 +8,7 @@ const root=new URL('../public/',import.meta.url),check=process.argv.includes('--
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 const HEAD='<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">\n'
   +'<link rel="stylesheet" href="/voucher.css?v=10013"><link rel="stylesheet" href="/trial-campaigns.css?v=10015"><link rel="stylesheet" href="/accrual.css?v=10019"><link rel="stylesheet" href="/names.css?v=10024"><link rel="stylesheet" href="/proof.css?v=10034"><link rel="stylesheet" href="/site-bar.css?v=10032"><link rel="stylesheet" href="/proof-api.css?v=10074"><link rel="stylesheet" href="/contracts.css?v=10084"></head><body>\n';
-const TAIL=s=>`${s}<script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10086"></script><script src="/funnel.js?v=10083" defer></script></body></html>\n`;
+const TAIL=s=>`${s}<script src="/site-bar.js?v=10032" defer></script><script src="/i18n.js?v=10087"></script><script src="/funnel.js?v=10083" defer></script></body></html>\n`;
 const LEGAL='<p class="notice legal-note">이음 계약서 서식은 법령이 정한 필수 기재사항을 바탕으로 만든 <b>일반 서식</b>이며 법률 자문이 아니에요. 금액이 크거나 사정이 복잡하면 변호사·노무사 등 전문가와 확인하세요. 이음 서명은 블록체인 존재 증명(타임스탬프)이며 공증인법에 따른 공증을 대신하지 않아요.</p>';
 
 // 서식 전문(빈칸 그대로): 검색엔진과 처음 온 사람이 내용을 바로 볼 수 있게 HTML로 둔다.

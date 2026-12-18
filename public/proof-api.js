@@ -2,6 +2,7 @@
 const $=id=>document.getElementById(id),say=(id,t)=>{$(id).textContent=t;};
 const num=n=>Number(n).toLocaleString('ko-KR');
 const when=iso=>iso?new Date(iso).toLocaleString('ko-KR'):'-';
+const show=(id,opt={behavior:'smooth',block:'center'})=>{window.ieumProofTab?.(id);$(id)?.scrollIntoView(opt);};
 const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids.filter(k=>k!=null));return n;};
 async function api(path,options={}){
   const r=await fetch(path,{credentials:'same-origin',...options,headers:{'content-type':'application/json',...(options.headers||{})}});
@@ -18,8 +19,8 @@ async function plans(){
 
 async function account(){
   try{state=await api('/api/proof/account');}
-  catch(e){if(e.status===401){$('login').hidden=false;$('account').hidden=true;$('batch-card').hidden=true;$('qbulk-card').hidden=true;$('qwatch-card').hidden=true;$('review-card').hidden=true;$('login-link').href=`https://aah.name/auth/login?returnUrl=${encodeURIComponent(location.href)}`;$('qw-pending').hidden=!prefill();return;}throw e;}
-  $('login').hidden=true;$('account').hidden=false;$('batch-card').hidden=false;$('qbulk-card').hidden=false;$('qwatch-card').hidden=false;$('review-card').hidden=false;$('qw-pending').hidden=true;loadJobs();loadWatches();loadReviews();usePrefill();window.ieumFunnel?.('login',true);
+  catch(e){if(e.status===401){$('login').hidden=false;$('account').hidden=true;$('batch-card').hidden=true;$('qbulk-card').hidden=true;$('qwatch-card').hidden=true;$('review-card').hidden=true;$('pay-card').hidden=true;$('login-link').href=`https://aah.name/auth/login?returnUrl=${encodeURIComponent(location.href)}`;$('qw-pending').hidden=!prefill();return;}throw e;}
+  $('login').hidden=true;$('account').hidden=false;$('batch-card').hidden=false;$('qbulk-card').hidden=false;$('qwatch-card').hidden=false;$('review-card').hidden=false;$('pay-card').hidden=false;$('qw-pending').hidden=true;loadJobs();loadWatches();loadReviews();usePrefill();window.ieumFunnel?.('login',true);
   const u=state.usage,plan=state.account.plan;
   $('plan').replaceChildren(planName(plan),...(state.account.planUntil&&plan!=='free'?[' · ','기한',' '+new Date(state.account.planUntil).toLocaleDateString('ko-KR')]:[]));
   say('used',`${num(u.used)} / ${num(u.quota)}`);say('remaining',num(u.remaining));
@@ -97,7 +98,7 @@ function showOrder(o){
 $('pay-go').onclick=async()=>{
   $('pay-go').disabled=true;say('pay-msg','');
   try{const d=await api('/api/proof/account/orders',{method:'POST',body:JSON.stringify({plan:$('pay-plan').value,months:Number($('pay-months').value),network:$('pay-network').value})});
-    window.ieumFunnel?.('order');state.orders=[d.order,...(state.orders||[]).filter(o=>o.status!=='pending')];renderPay();$('pay-order').scrollIntoView({behavior:'smooth',block:'center'});}
+    window.ieumFunnel?.('order');state.orders=[d.order,...(state.orders||[]).filter(o=>o.status!=='pending')];renderPay();show('pay-order');}
   catch(e){say('pay-msg',e.message);}finally{$('pay-go').disabled=false;}
 };
 $('po-cancel').onclick=async()=>{const o=(state.orders||[]).find(x=>x.status==='pending');if(!o)return;try{await api(`/api/proof/account/orders/${o.id}/cancel`,{method:'POST',body:'{}'});await account();}catch(e){say('pay-msg',e.message);}};
@@ -189,7 +190,7 @@ async function buyReport(j){
     if(d.paid){say('qb-msg','결제했어요. 이제 PDF를 받을 수 있어요.');await account();return;}
     state.orders=[d.order,...(state.orders||[]).filter(o=>o.status!=='pending')];renderPay();
     say('qb-msg','아래 결제 칸의 금액을 보내면 보고서가 열려요. 잔액이 있으면 그만큼 빼고 보낼 금액을 정했어요.');
-    $('pay-order').scrollIntoView({behavior:'smooth',block:'center'});
+    show('pay-order');
   }catch(e){say('qb-msg',e.message);}
 }
 $('qb-go').onclick=async()=>{
@@ -210,7 +211,7 @@ function prefill(){try{return sessionStorage.getItem('ieum-qw-prefill')||'';}cat
 function usePrefill(){
   const a=prefill();if(!a)return;try{sessionStorage.removeItem('ieum-qw-prefill');}catch{}
   $('qw-address').value=a;say('qw-msg','양자 위험 확인에서 가져온 주소예요. "감시 시작"을 누르면 시작해요.');
-  $('qwatch-card').scrollIntoView({block:'start'});$('qw-go').focus({preventScroll:true});
+  show('qwatch-card',{block:'start'});$('qw-go').focus({preventScroll:true});
 }
 async function loadWatches(){
   try{
@@ -249,7 +250,7 @@ async function loadReviews(){
     const d=await api('/api/proof/account/reviews');
     const pay=async(r,kind)=>{say('rv-msg','');try{const res=await api(`/api/proof/account/reviews/${r.id}/pay`,{method:'POST',body:JSON.stringify({kind,network:$('rv-network').value})});
       window.ieumFunnel?.('order');say('rv-msg',res.paid?'결제했어요.':'결제 주문을 만들었어요. 위 "내 공증 계정"의 결제 안내대로 보내 주세요.');await account();await loadReviews();
-      if(!res.paid)$('pay-order')?.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){say('rv-msg',e.message);}};
+      if(!res.paid)show('pay-order');}catch(e){say('rv-msg',e.message);}};
     $('rv-list').replaceChildren(...(d.reviews.length?d.reviews.map(r=>el('li',{className:'rv-item'},
       el('b',{},r.name||'계약'),' ',el('span',{className:'muted'},RV_STATUS[r.status]||r.status,' · '+when(r.createdAt)),
       el('ul',{},...r.reasons.map(x=>el('li',{},el('b',{},x.title),el('br'),x.why,el('br'),el('span',{className:'muted'},'고치는 방법: ',x.fix)))),
