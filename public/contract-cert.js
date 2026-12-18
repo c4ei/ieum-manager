@@ -7,7 +7,7 @@ api(`/api/contract/${id}`).then(c=>{
   say('cc-title',c.title);say('cc-doc',c.docName||'-');say('cc-hash',c.docHash);say('cc-done',when(c.completedAt));say('cc-manifest',c.manifestHash||'-');
   $('cc-signers').replaceChildren(...c.signers.map(s=>el('div',{className:'sg-sig'},
     el('div',{className:'im'},s.signature?el('img',{src:s.signature,alt:`${s.name} 서명`,className:s.mark==='seal'?'seal':''}):el('em',{},s.signedAt?'(서명 그림 없음)':'서명 전')),
-    el('b',{},s.name),el('small',{},`${s.creator?'요청한 분':'서명한 분'} · ${s.email||''}`),el('small',{},s.signedAt?`${when(s.signedAt)} 서명`:'아직 서명하지 않았어요'))));
+    el('b',{},s.name),el('small',{},`${s.creator?'요청한 분':'서명한 분'} · ${s.email||''}`),el('small',{},s.signedAt?`서명 ${when(s.signedAt)}`:'아직 서명하지 않았어요'))));
   const chain=c.chain;$('cc-chain').replaceChildren(...(!chain?['기록 준비 중']:[chain.status==='confirmed'?'기록 완료 ':'기록 중 ',
     chain.txHash?el('a',{href:`/tx/${chain.txHash}`},'거래 보기'):null,' · ',el('a',{href:`/proof/cert?hash=${c.docHash}${c.batchId?`&batch=${c.batchId}`:''}`},'계약서 공증 증명서'),
     c.manifestHash?[' · ',el('a',{href:`/proof/cert?hash=${c.manifestHash}${c.batchId?`&batch=${c.batchId}`:''}`},'서명 기록 공증 증명서')]:null].flat().filter(x=>x!=null)));
