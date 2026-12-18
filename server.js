@@ -38,6 +38,7 @@ import {buildReportPdf,fingerprintOf} from './lib/quantum-report.js';
 import {funnelReport,goRedirect,normalizeEvent,purgeFunnel,recordEvent} from './lib/funnel.js';
 import {createWatch,deleteWatch,deliverEvents,processWatches,purgeWatchEvents,testWatch,updateWatch,watchView,watchesOf,webhookPoster} from './lib/quantum-watch.js';
 import {createReleaseCache} from './lib/dev-releases.js';
+import {vestingStatus} from './lib/vesting.js';
 import {AAH_CHAIN_ID,checkClaim,claimMessage,deadlinePassed,loadSnapshot} from './lib/aah-migration.js';
 import {indexNowKey,injectVerification,verificationMeta} from './lib/seo-verify.js';
 import {FOUNDATION_ADDRESS,SUPPLY_PLAN,addressLabel,circulatingWei} from './lib/supply.js';
@@ -1291,11 +1292,12 @@ async function inspectChain(primary) {
       rpc(primary.rpcUrl, 'ieum_holderRewardStatus').catch(()=>({result:null}))
     ]);
     const decimals = supply.result.decimals ?? config.unitDecimals ?? 18;
+    const vesting = await vestingStatus((method,params)=>rpc(primary.rpcUrl,method,params).then(r=>r.result));
     return {
       available:true,
       supply:{...supply.result,totalIssuedFormatted:formatUnits(supply.result.Bal_All??supply.result.totalIssued,decimals),
-        circulatingFormatted:formatUnits(circulatingWei(supply.result)??0n,decimals),foundationFormatted:supply.result.Bal_Foundation==null?null:formatUnits(supply.result.Bal_Foundation,decimals),lockedFormatted:formatUnits(supply.result.Bal_Lock_All??supply.result.locked,decimals)},
-      supplyPlan:SUPPLY_PLAN,foundationAddress:FOUNDATION_ADDRESS,
+        circulatingFormatted:formatUnits(circulatingWei(supply.result,vesting?.balance)??0n,decimals),foundationLockedFormatted:vesting?formatUnits(vesting.balance,decimals):null,foundationFormatted:supply.result.Bal_Foundation==null?null:formatUnits(supply.result.Bal_Foundation,decimals),lockedFormatted:formatUnits(supply.result.Bal_Lock_All??supply.result.locked,decimals)},
+      supplyPlan:SUPPLY_PLAN,foundationAddress:FOUNDATION_ADDRESS,vesting,
       holderReward:holderReward.result,
       validators:validators.result,
       validatorMinimumSamples:Math.max(1,Number(config.validatorMinimumSamples)||20),

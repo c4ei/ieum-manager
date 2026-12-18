@@ -2317,7 +2317,7 @@ window.IEUM_I18N={
 "재단 물량({n}%)":"Foundation allocation ({n}%)",
 "재단 물량({n}%) · 잠금 계약 미적용":"Foundation allocation ({n}%) · no contract lock yet",
 "총발행 − 재단 − 잠금":"Issued − foundation − locked",
-"최대 발행량 {n} IEUM 중 {n}%":"{n}% of the {n} IEUM maximum supply",
+"최대 발행량 {n} IEUM 중 {n}%":"Of the {n} IEUM maximum supply, {n}% issued",
 "공급 구조":"Supply structure",
 "최대 발행량은 합의 규칙에 고정 · 재단이 임의로 발행하는 기능 없음":"Maximum supply is fixed by consensus rules · the foundation cannot mint at will",
 "최대 발행량":"Maximum supply",
@@ -2332,5 +2332,15 @@ window.IEUM_I18N={
 "잠금·해제 일정":"Lock and release schedule",
 "⟦A⟧ 재단 물량에는 아직 계약 잠금이 적용되어 있지 않습니다. 잠금 방식과 해제 일정은 확정되면 이곳과 백서에 공개합니다.":"⟦A⟧ The foundation allocation is not yet under a contract lock. The locking method and release schedule will be published here and in the whitepaper once decided.",
 "재단 {n}%, 이전 원장 이월 {n}%, 노드 보상 약 {n}%":"Foundation {n}%, carried over {n}%, node rewards about {n}%",
-"재단 배정 물량을 보관하는 주소입니다. 이 잔액은 탐색기 유통량에서 빠집니다. 아직 계약 잠금은 적용되어 있지 않습니다.":"This address holds the foundation allocation. Its balance is excluded from the explorer's circulating supply. No contract lock is applied yet."
+"재단 배정 물량을 보관하는 주소입니다. 이 잔액은 탐색기 유통량에서 빠집니다. 아직 계약 잠금은 적용되어 있지 않습니다.":"This address holds the foundation allocation. Its balance is excluded from the explorer's circulating supply. No contract lock is applied yet.",
+"재단 잠금":"Foundation lock",
+"재단 잠금(베스팅)":"Foundation lock (vesting)",
+"재단 지갑 · 이 밖에 잠금 계약 {n}":"Foundation wallet · plus {n} in the lock contract",
+"총발행 − 재단 − 재단 잠금 − 잠금":"Issued − foundation − foundation lock − locked",
+"⟦A⟧ 잠금 계약 ⟦B⟧ · 잠긴 양 {n} IEUM · 꺼낸 양 {n} IEUM":"⟦A⟧ Lock contract ⟦B⟧ · locked {n} IEUM · released {n} IEUM",
+"{n}-{n}-{n}부터 {n}-{n}-{n}까지 {n}회, 매달 {n}일에 약 {n} IEUM씩 풀립니다. 다음 해제 {n}-{n}-{n}. 풀린 몫은 재단 주소로만 갈 수 있고, 일정과 받는 주소는 바꿀 수 없습니다.":"From {n}-{n}-{n} to {n}-{n}-{n}, in {n} monthly steps: on day {n} of each month about {n} IEUM unlocks. Next unlock {n}-{n}-{n}. Unlocked amounts can only go to the foundation address; the schedule and recipient cannot be changed.",
+"재단 배정 물량을 보관하는 주소입니다. 이 잔액은 탐색기 유통량에서 빠집니다.":"This address holds the foundation allocation. Its balance is excluded from the explorer's circulating supply.",
+"재단 물량 잠금 계약입니다. 정해진 날짜마다 같은 몫씩만 풀리고, 풀린 몫은 재단 주소로만 갈 수 있습니다. 이 잔액은 탐색기 유통량에서 빠집니다.":"This is the foundation lock contract. Equal portions unlock only on fixed dates and can only go to the foundation address. Its balance is excluded from the explorer's circulating supply.",
+"현재 잔액 {n} IEUM · 배정 뒤 {n} IEUM이 체인 거래로 나감 · 잠금 계약으로 {n} IEUM 옮김. 재단 잔액은 상단 유통량에서 빠집니다.":"Current balance {n} IEUM · {n} IEUM has left in on-chain transactions since allocation · {n} IEUM moved to the lock contract. The foundation balance is excluded from circulating supply above.",
+"현재 잔액 {n} IEUM · 잠금 계약으로 {n} IEUM 옮김. 재단 잔액은 상단 유통량에서 빠집니다.":"Current balance {n} IEUM · {n} IEUM moved to the lock contract. The foundation balance is excluded from circulating supply above."
 };

@@ -44,5 +44,6 @@ test('유통량은 총발행 − 재단 − 잠김이고 재단은 ieum1 주소�
   assert.equal(circulatingWei({Bal_Utong_All:'5'}),5n);
   assert.equal(FOUNDATION_ADDRESS,'ieum1qxz6nwxygaagc5s0pgn9xzrvmjkmsfcg2dj82n3erlhktw28j3zswm776y6');
   const src=await readFile(new URL('../server.js',import.meta.url),'utf8');
-  assert.match(src,/balance\(FOUNDATION_ADDRESS\)/);assert.match(src,/circulatingWei\(supply\.result\)/);
+  assert.match(src,/balance\(FOUNDATION_ADDRESS\)/);assert.match(src,/circulatingWei\(supply\.result,vesting\?\.balance\)/);
+  assert.equal(circulatingWei(live,'70000000000000000000000'),180453746708188236651n);
 });
