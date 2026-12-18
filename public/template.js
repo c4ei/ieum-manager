@@ -1,5 +1,5 @@
 // 계약서 서식 작성(1.0.0.83): 칸을 채우면 한글 PDF 미리보기, 내려받기, 서명 칸이 정해진 채로 서명 요청 화면으로 넘기기.
-import {templateBySlug,defaults,validate,signerOrder,blocksOf} from './contract-templates.js?v=10084';
+import {templateBySlug,defaults,validate,signerOrder,blocksOf} from './contract-templates.js?v=10085';
 import {el,saveBlob} from './contract-common.js?v=10084';
 
 const $=id=>document.getElementById(id);

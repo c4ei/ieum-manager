@@ -51,13 +51,13 @@ ${bodyHtml(blocksOf(t,blankValues(t)))}
 <section class="card"><h2>다른 계약서 서식</h2><ul class="tpl-links">${others.map(x=>`<li><a href="/contracts/templates/${x.slug}">${esc(x.name)}</a></li>`).join('')}</ul><p><a href="/contracts/templates">서식 모두 보기</a> · <a href="/contracts/sample">서명 과정 샘플 보기</a></p></section>
 ${LEGAL}
 </main>
-<script type="module" src="/template.js?v=10084"></script>`;
+<script type="module" src="/template.js?v=10085"></script>`;
 }
 function indexPage(){
   const cats=[...new Set(TEMPLATES.map(t=>t.category))];
   return HEAD+`<main id="main" class="claim tpl-page">
 <p class="muted">IEUM 계약서 서식</p><h1>계약서 서식 · 무료 작성과 전자서명</h1>
-<p class="lead">근로계약서, 알바 계약서, 프리랜서 용역 계약서, 중고거래 계약서, 차용증까지 많이 쓰는 계약서를 빈칸만 채워 한글 PDF로 만들고, 상대에게 메일로 서명받아요. 모두 서명하면 서명이 들어간 PDF와 이음체인 기록이 남아요.</p>
+<p class="lead">근로계약서, 알바 계약서, 프리랜서 용역 계약서, 중고거래 계약서, 차용증, 월세·전세 계약서, 동업계약서까지 많이 쓰는 계약서를 빈칸만 채워 한글 PDF로 만들고, 상대에게 메일로 서명받아요. 모두 서명하면 서명이 들어간 PDF와 이음체인 기록이 남아요.</p>
 <ol class="tpl-steps"><li><b>서식 고르기</b>아래에서 필요한 계약서를 골라요.</li><li><b>빈칸 채우기</b>최저임금·이자 상한 같은 실수는 바로 알려 드려요.</li><li><b>서명 요청</b>상대는 가입 없이 메일 링크로 서명해요.</li><li><b>서명 완료 PDF</b>정해 둔 자리에 서명이 들어간 PDF를 받아요.</li></ol>
 ${cats.map(c=>`<section class="card"><h2>${esc(c)}</h2><ul class="tpl-cards">${TEMPLATES.filter(t=>t.category===c).map(t=>`<li><a href="/contracts/templates/${t.slug}"><b>${esc(t.name)}</b><span>${esc(t.intro.split('. ')[0].replace(/\.?$/,'.'))}</span></a></li>`).join('')}</ul></section>`).join('\n')}
 <section class="card"><h2>처음이라면</h2><p>서명 요청부터 서명 완료 PDF까지 어떻게 보이는지 <a href="/contracts/sample">샘플로 먼저 보세요</a>. 가지고 있는 계약서 파일(PDF·사진)로 바로 서명받으려면 <a href="/contracts">계약·서명</a>으로 가세요.</p></section>
@@ -75,7 +75,7 @@ function samplePage(){
 <section class="card"><h2>바로 써 보기</h2><ul class="tpl-links">${TEMPLATES.map(x=>`<li><a href="/contracts/templates/${x.slug}">${esc(x.name)}</a></li>`).join('')}</ul></section>
 ${LEGAL}
 </main>
-<script type="module" src="/template-sample.js?v=10084"></script>`;
+<script type="module" src="/template-sample.js?v=10085"></script>`;
 }
 async function put(file,html){
   const url=new URL(file,root),before=await readFile(url,'utf8').catch(()=>'');

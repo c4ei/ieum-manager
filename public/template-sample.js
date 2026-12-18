@@ -1,5 +1,5 @@
 // 계약·서명 샘플(1.0.0.83): 가짜 차용증으로 서식 PDF와 서명 완료 PDF를 이 기기에서 만들어 보여 준다. 서버를 부르지 않는다.
-import {templateBySlug,defaults,signerOrder,blocksOf} from './contract-templates.js?v=10084';
+import {templateBySlug,defaults,signerOrder,blocksOf} from './contract-templates.js?v=10085';
 import {el,saveBlob} from './contract-common.js?v=10084';
 import {drawSeal} from './sign-pad.js?v=10084';
 
