@@ -38,6 +38,8 @@
   <url><loc>https://iem.aah.name/contracts/templates/sale</loc><lastmod>2026-12-17</lastmod><priority>0.7</priority></url>
   <url><loc>https://iem.aah.name/contracts/templates/loan</loc><lastmod>2026-12-17</lastmod><priority>0.7</priority></url>
   <url><loc>https://iem.aah.name/contracts/templates/repayment</loc><lastmod>2026-12-17</lastmod><priority>0.7</priority></url>
+  <url><loc>https://iem.aah.name/contracts/templates/rent</loc><lastmod>2026-12-17</lastmod><priority>0.7</priority></url>
+  <url><loc>https://iem.aah.name/contracts/templates/partnership</loc><lastmod>2026-12-17</lastmod><priority>0.7</priority></url>
   <url><loc>https://iem.aah.name/contracts/sample</loc><lastmod>2026-12-17</lastmod><priority>0.6</priority></url>
   <url><loc>https://iem.aah.name/vault</loc><lastmod>2026-12-17</lastmod><priority>0.8</priority></url>
   <url><loc>https://iem.aah.name/escrow</loc><lastmod>2026-12-17</lastmod><priority>0.8</priority></url>
