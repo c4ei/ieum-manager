@@ -35,6 +35,7 @@ import {checkAddress,quantumConfig,shareMeta} from './lib/quantum-check.js';
 import {badgeSvg,badgeDate,badgeLang} from './lib/proof-badge.js';
 import {createJob,jobView,jobsOf,processJobs,purgeOldJobs,toCsv} from './lib/quantum-bulk.js';
 import {buildReportPdf,fingerprintOf} from './lib/quantum-report.js';
+import {previewAddresses,previewView,SAMPLE_VIEW,normalizeLead,PREVIEW_MAX} from './lib/quantum-audit.js';
 import {funnelReport,goRedirect,normalizeEvent,purgeFunnel,recordEvent} from './lib/funnel.js';
 import {createWatch,deleteWatch,deliverEvents,processWatches,purgeWatchEvents,testWatch,updateWatch,watchView,watchesOf,webhookPoster} from './lib/quantum-watch.js';
 import {createReleaseCache} from './lib/dev-releases.js';
@@ -198,6 +199,7 @@ async function adminApi(req,res,url){
       await audit({action:'proof-payment-assigned',ip,network:input.network,txHash:input.txHash,accountId:input.accountId,result:r.status});return json(res,200,r);}
     catch(error){return json(res,error.status||500,{error:error.message});}
   }
+  if(req.method==='GET'&&url.pathname==='/api/admin/audit-leads')return json(res,200,{items:(await query('SELECT id,company,email,size,message,status,created_at FROM ieum_audit_leads ORDER BY id DESC LIMIT 200')).rows});
   if(req.method==='GET'&&url.pathname==='/api/admin/funnel')return json(res,200,await funnelReport(query,url.searchParams.get('days')));
   if(req.method==='GET'&&url.pathname==='/api/admin/contract-reviews')return json(res,200,{reviews:await adminReviews(query)});
   {const m=url.pathname.match(/^\/api\/admin\/contract-reviews\/([0-9a-f-]{36})(\/advice)?$/i);
@@ -884,6 +886,44 @@ async function quantumApi(req,res,url){
     quantumCache.set(key,{at:Date.now(),result});return json(res,200,{...result,checkedAt:new Date().toISOString()});
   }catch(error){return json(res,error.status||502,{error:error.status?error.message:'지금은 체인 정보를 가져오지 못했어요. 잠시 후 다시 시도하세요.'});}
 }
+// 기업 양자 위험 진단(1.0.0.95): 로그인 없는 미리보기(주소 10개), 샘플 보고서, 상담 신청.
+let samplePdf=null;
+async function quantumAuditApi(req,res,url){
+  const sub=url.pathname.slice('/api/quantum/audit'.length);
+  if(url.pathname==='/api/quantum/audit/sample.pdf'&&req.method==='GET'){
+    if(!samplePdf){const fingerprint=fingerprintOf('\ufeff'+JSON.stringify(SAMPLE_VIEW.items));samplePdf=await buildReportPdf({view:SAMPLE_VIEW,lang:'ko',fingerprint,cert:null,generatedAt:new Date(SAMPLE_VIEW.finishedAt)});}
+    res.writeHead(200,{'content-type':'application/pdf','content-disposition':'inline; filename="ieum-quantum-audit-sample.pdf"','cache-control':'public, max-age=3600'});
+    return res.end(samplePdf);
+  }
+  if(req.method!=='POST')return json(res,405,{error:'POST로 보내 주세요.'});
+  const ip=requestIp(req);
+  if(sub==='/preview'){
+    if(!proofKeyAllowed(`qa:${ip}`,3))return json(res,429,{error:'미리보기 요청이 너무 많아요. 잠시 후 다시 시도하세요.'});
+    let body;try{body=await readJson(req,8192);}catch{return json(res,400,{error:'요청 본문이 올바르지 않습니다.'});}
+    let picked;try{picked=previewAddresses(body?.addresses);}catch(error){return json(res,error.status||400,{error:error.message});}
+    const results=[];
+    for(const address of picked.list){
+      const key=address.toLowerCase(),hit=quantumCache.get(key);
+      if(hit&&Date.now()-hit.at<300_000){results.push(hit.result);continue;}
+      try{const r=await checkAddress(address,{cfg:quantumCfg});quantumCache.set(key,{at:Date.now(),result:r});results.push(r);}
+      catch(error){results.push({address,error:error.status?error.message:'체인 정보를 가져오지 못했어요.'});}
+    }
+    return json(res,200,{...previewView(results),invalid:picked.invalid,max:PREVIEW_MAX,checkedAt:new Date().toISOString()});
+  }
+  if(sub==='/inquiry'){
+    if(!proofKeyAllowed(`qi:${ip}`,3))return json(res,429,{error:'잠시 후 다시 시도하세요.'});
+    let lead;try{lead=normalizeLead(await readJson(req,8192),{ip});}catch(error){return json(res,error.status||400,{error:error.message||'요청 본문이 올바르지 않습니다.'});}
+    const recent=await query("SELECT count(*)::int n FROM ieum_audit_leads WHERE ip_hash=$1 AND created_at>now()-interval '1 day'",[lead.ipHash]);
+    if(recent.rows[0].n>=3)return json(res,429,{error:'오늘은 이미 여러 번 신청하셨어요. 메일로 연락드릴게요.'});
+    const row=await query('INSERT INTO ieum_audit_leads(company,email,size,message,ip_hash) VALUES($1,$2,$3,$4,$5) RETURNING id',[lead.company,lead.email,lead.size,lead.message,lead.ipHash]);
+    const to=process.env.ADMIN_NOTIFY_EMAIL||'';
+    if(alertMailer&&to)alertMailer.sendMail({to,subject:`[IEUM] 기업 양자 진단 상담 #${row.rows[0].id} · ${lead.company}`,
+      text:`회사: ${lead.company}\n이메일: ${lead.email}\n주소 규모: ${lead.size||'-'}\n\n${lead.message||'(내용 없음)'}\n\n목록: https://iem.aah.name/api/admin/audit-leads (관리자 토큰)`}).catch(()=>{});
+    await audit({action:'quantum-audit-inquiry',leadId:row.rows[0].id});
+    return json(res,201,{ok:true,id:row.rows[0].id});
+  }
+  return json(res,404,{error:'없는 주소입니다.'});
+}
 // 보낸 묶음의 영수증을 확인하고, 보내지 못한 채 남은 묶음은 실패로 돌려 사용량을 되돌립니다.
 // USDT 결제 확인: 30초마다 만료 처리 후 Polygon·Tron 입금을 읽습니다. 앞 작업이 안 끝났으면 건너뜁니다.
 const payCfg=payConfig();let payBusy=false;const payLast={};
@@ -1443,6 +1483,7 @@ async function handleRequest(req,res){
   if(url.pathname==='/api/funnel')return await funnelApi(req,res);
   if(url.pathname.startsWith('/go/')){const to=goRedirect(url.pathname,url.searchParams);res.writeHead(to?302:404,to?{location:to,'cache-control':'no-store'}:{'content-type':'text/plain; charset=utf-8'});return res.end(to?'':'not found');}
   if(url.pathname==='/api/quantum/check')return await quantumApi(req,res,url);
+  if(url.pathname.startsWith('/api/quantum/audit/'))return await quantumAuditApi(req,res,url);
   if(url.pathname==='/api/contract-review/assess'||url.pathname==='/api/contract-review/check')return await reviewAssessApi(req,res,url);
   if(url.pathname.startsWith('/api/contract-sign/')||url.pathname.startsWith('/api/contract/')||url.pathname.startsWith('/api/vault/'))return await contractPublicApi(req,res,url);
   if(url.pathname.startsWith('/badge/'))return await badgeRoute(req,res,url);
@@ -1482,7 +1523,7 @@ async function handleRequest(req,res){
   }
   const pathname = new URL(req.url, 'http://localhost').pathname;
   const detailRoutes=new Set(['/nodes','/validators','/accounts','/transactions','/explorer']);const entityRoute=/^\/(?:tx|address|block)\/[^/]+$/;const adminRoutes=/^\/admin(?:\/dashboard|\/rpc|\/waf|\/blocked|\/audit|\/peers|\/rewards)?$/;
-  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/admin/funnel'?'funnel-admin.html':pathname==='/admin/reviews'?'reviews-admin.html':pathname==='/aah'?'aah-migration.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/join'?'join.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/dev'?'dev.html':pathname==='/dev/quickstart'?'quickstart.html':pathname==='/quantum'?'quantum.html':pathname==='/en/quantum'?'en-quantum.html':pathname==='/ja/quantum'?'ja-quantum.html':pathname==='/zh/quantum'?'zh-quantum.html':pathname==='/ja/quantum/check'?'ja-quantum-check.html':pathname==='/zh/quantum/check'?'zh-quantum-check.html':pathname==='/quantum/check'?'quantum-check.html':pathname==='/en/quantum/check'?'en-quantum-check.html':pathname==='/proof/api'?'proof-api.html':pathname==='/proof/cert'?'proof-cert.html':pathname==='/contracts'?'contracts.html':pathname==='/contracts/templates'?'contract-templates.html':pathname==='/contracts/sample'?'contract-sample.html':/^\/contracts\/templates\/[a-z-]{2,30}$/.test(pathname)?`contract-template-${pathname.split('/').pop()}.html`:/^\/sign\/[A-Za-z0-9_-]{43}$/.test(pathname)?'sign.html':/^\/contract\/[A-Za-z0-9_-]{16}$/.test(pathname)?'contract-cert.html':pathname==='/vault'?'vault.html':/^\/vault\/[A-Za-z0-9_-]{16}$/.test(pathname)?'vault-cert.html':pathname==='/proof'||/^\/proof\/0x[0-9a-fA-F]{64}$/.test(pathname)?'proof.html':pathname==='/escrow'||/^\/escrow\/[1-9]\d{0,9}$/.test(pathname)?'escrow.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
+  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/admin/funnel'?'funnel-admin.html':pathname==='/admin/reviews'?'reviews-admin.html':pathname==='/aah'?'aah-migration.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/join'?'join.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/dev'?'dev.html':pathname==='/dev/quickstart'?'quickstart.html':pathname==='/quantum'?'quantum.html':pathname==='/en/quantum'?'en-quantum.html':pathname==='/ja/quantum'?'ja-quantum.html':pathname==='/zh/quantum'?'zh-quantum.html':pathname==='/ja/quantum/check'?'ja-quantum-check.html':pathname==='/zh/quantum/check'?'zh-quantum-check.html':pathname==='/quantum/check'?'quantum-check.html':pathname==='/quantum/audit'?'quantum-audit.html':pathname==='/en/quantum/check'?'en-quantum-check.html':pathname==='/proof/api'?'proof-api.html':pathname==='/proof/cert'?'proof-cert.html':pathname==='/contracts'?'contracts.html':pathname==='/contracts/templates'?'contract-templates.html':pathname==='/contracts/sample'?'contract-sample.html':/^\/contracts\/templates\/[a-z-]{2,30}$/.test(pathname)?`contract-template-${pathname.split('/').pop()}.html`:/^\/sign\/[A-Za-z0-9_-]{43}$/.test(pathname)?'sign.html':/^\/contract\/[A-Za-z0-9_-]{16}$/.test(pathname)?'contract-cert.html':pathname==='/vault'?'vault.html':/^\/vault\/[A-Za-z0-9_-]{16}$/.test(pathname)?'vault-cert.html':pathname==='/proof'||/^\/proof\/0x[0-9a-fA-F]{64}$/.test(pathname)?'proof.html':pathname==='/escrow'||/^\/escrow\/[1-9]\d{0,9}$/.test(pathname)?'escrow.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
   const safe=normalize(requested).replace(/^(\.\.(\/|\\|$))+/,''); const path=join(root,'public',safe);
   try{let body=await readFile(path);const contentType=mime[extname(path)]||'application/octet-stream';if(contentType.startsWith('text/html')&&/^\/trial\/[A-F0-9]{12}$/.test(pathname)){const campaign=(await query('SELECT * FROM ieum_trial_campaigns WHERE public_id=$1',[pathname.slice(-12)])).rows[0];let html=body.toString('utf8'),metadata=campaign?trialMetadata(campaign):'<meta name="robots" content="noindex,nofollow">';html=html.replace('</head>',`${metadata}</head>`);if(campaign)html=html.replace('<title>IEUM 첫 체험</title>',`<title>${escapeMeta(campaign.name)} · ${escapeMeta(formatVoucherAmount(campaign.reward_wei))} IEUM 첫 체험</title>`);body=Buffer.from(html);}if(seoMeta&&contentType.startsWith('text/html')&&!pathname.startsWith('/admin'))body=Buffer.from(injectVerification(body.toString('utf8'),seoMeta));if(/^\/(?:(en|ja|zh)\/)?quantum\/check$/.test(pathname)&&url.searchParams.get('r'))body=Buffer.from(shareMeta(body.toString('utf8'),pathname.match(/^\/(en|ja|zh)\//)?.[1]||'ko',url.searchParams.get('r')));if(contentType.startsWith('text/html')&&pathname.startsWith('/admin/')){let html=body.toString('utf8');if(!html.includes('/admin-nav.css'))html=html.replace('</head>','<link rel="stylesheet" href="/admin-nav.css?v=10014"></head>');if(!html.includes('/admin-nav.js'))html=html.replace('</body>','<script src="/admin-nav.js?v=10068"></script></body>');body=Buffer.from(html);}res.writeHead(200,{'content-type':contentType,'cache-control':'public, max-age=300'});res.end(body);}
   catch{res.writeHead(404);res.end('Not found');}
@@ -1490,7 +1531,7 @@ async function handleRequest(req,res){
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   // 1.0.0.46은 19·28이 만든 테이블에 열을 더하므로 순서대로 적용합니다. 하나가 실패해도 다음 것을 시도합니다.
-  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74','1.0.0.78','1.0.0.79','1.0.0.82','1.0.0.93']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
+  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74','1.0.0.78','1.0.0.79','1.0.0.82','1.0.0.93','1.0.0.95']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
   setInterval(sweepProofBatches,5000).unref();
   setInterval(scanProofPayments,30_000).unref();

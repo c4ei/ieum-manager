@@ -1,0 +1,17 @@
+.qa-cta{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 8px}
+.qa-cta a{padding:10px 16px;border-radius:10px;text-decoration:none}
+.qa-form textarea,.qa-lead input,.qa-lead select,.qa-lead textarea{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #2a4a5e;background:#0b1f2c;color:inherit;font:inherit}
+.qa-form textarea{font-family:ui-monospace,monospace;font-size:13px;margin-bottom:10px}
+.qa-stats{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.qa-stats span{padding:6px 10px;border-radius:999px;background:#10293a;font-size:14px}
+.qa-stats .high{background:#5a1f24}.qa-stats .medium{background:#5a461f}.qa-stats .low{background:#1f4a35}
+.qa-atrisk{font-weight:600}
+.qa-result td{font-size:13px;word-break:break-all}
+.qa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.qa-card{border:1px solid #23435a;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.qa-card ul{margin:0;padding-left:18px;flex:1}
+.qa-card a{text-align:center;padding:9px;border-radius:10px;text-decoration:none}
+.qa-main{border-color:#4fd1c5}
+.qa-price{font-size:20px;font-weight:700;margin:0}
+.qa-lead{display:grid;gap:12px;max-width:560px}
+.qa-lead label{display:grid;gap:6px;font-size:14px}
