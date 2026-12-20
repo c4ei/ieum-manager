@@ -24,7 +24,7 @@ import {questProgress} from './lib/learn.js';
 import {communityLinks} from './lib/community.js';
 import {createTelegramBot,telegramConfig} from './lib/telegram-bot.js';
 import {buildTransparency} from './lib/transparency.js';
-import {consumeDaily,dailyLimits,quarantineEntry} from './lib/ip-limits.js';
+import {consumeDaily,consumeMonthly,dailyLimits,monthlyLimits,quarantineEntry} from './lib/ip-limits.js';
 import {nextPayoutNonce} from './lib/payout-nonce.js';
 import {createPayoutWallet} from './lib/payout-wallet.js';
 import {isPayoutRecipient,isPqAddress,normalizeRecipient,pqAccountFromSeed,pqEvmAlias,signPqEvm} from './lib/pq-payout.js';
@@ -658,6 +658,28 @@ async function notarizeFor(account,body){
   // 블록이 바로 만들어지므로 잠깐 기다려 확정까지 알려 줍니다. 늦으면 sent로 돌려주고 GET으로 다시 확인합니다.
   for(let i=0;i<10;i++){const row=(await query('SELECT * FROM ieum_proof_batches WHERE id=$1',[batch.id])).rows[0];if((await confirmBatch({query,call:proofCall(),contract:attestContract(),batch:row}))!=='sent')break;await new Promise(r=>setTimeout(r,1000));}
   return batchView(query,batch.id,account.id);
+}
+// 지갑·로그인 없이 무료 공증(1.0.0.94): IP당 한 달 1건, 시스템 계정의 달 한도(기본 3000건) 안에서만.
+async function freeProofAccount(){
+  const quota=Math.max(0,Number(process.env.IEUM_FREE_PROOF_MONTHLY||3000));
+  const acct=await ensureAccount(query,'system:free-proof','IEUM 무료 공증');
+  if(Number(acct.monthly_quota)!==quota)await query('UPDATE ieum_proof_accounts SET monthly_quota=$2,display_name=$3 WHERE id=$1',[acct.id,quota,'IEUM 무료 공증']);
+  return (await query('SELECT * FROM ieum_proof_accounts WHERE id=$1',[acct.id])).rows[0];
+}
+async function freeProofApi(req,res){
+  if(req.method==='GET')return json(res,200,{ready:proofReady(),perMonth:monthlyLimits()['free-proof']});
+  if(req.method!=='POST')return json(res,405,{error:'POST만 받습니다.'});
+  if(!proofReady())return json(res,503,{error:'무료 공증이 아직 준비되지 않았어요.'});
+  const body=await readJson(req,4_000),hash=String(body?.hash||'').toLowerCase();
+  if(!HASH_PATTERN.test(hash))return json(res,400,{error:'파일 지문(0x + 64자리)이 올바르지 않아요.'});
+  const existing=await recordsByHash(query,hash);
+  if(existing.length)return json(res,200,{already:true,certificate:`/proof/cert?hash=${hash}&batch=${existing[0].batch}`,txHash:existing[0].txHash});
+  let gate;try{gate=await consumeMonthly(query,requestIp(req),'free-proof',monthlyLimits()['free-proof']);}catch{return json(res,503,{error:'잠시 후 다시 해 주세요.'});}
+  if(!gate.allowed)return json(res,429,{error:`이번 달 무료 공증 ${gate.limit}건을 다 썼어요. 다음 달에 다시 하거나, 로그인해 API(매달 100건 무료)를 쓰세요.`});
+  try{
+    const view=await notarizeFor(await freeProofAccount(),{hashes:[hash]});
+    return json(res,200,{status:view.status,txHash:view.txHash,certificate:view.items[0].certificate,remaining:gate.remaining});
+  }catch(error){return json(res,error.status||500,{error:error.status===429?'이번 달 무료 공증 한도가 찼어요. 로그인해 API를 쓰세요.':error.message});}
 }
 // 공증 배지(1.0.0.71): /badge/0x<해시>.svg. 결과를 10분 기억해 README 이미지 프록시가 자주 불러도 DB·체인을 덜 부른다.
 const badgeCache=new Map();
@@ -1425,6 +1447,7 @@ async function handleRequest(req,res){
   if(url.pathname.startsWith('/api/contract-sign/')||url.pathname.startsWith('/api/contract/')||url.pathname.startsWith('/api/vault/'))return await contractPublicApi(req,res,url);
   if(url.pathname.startsWith('/badge/'))return await badgeRoute(req,res,url);
   if(url.pathname.startsWith('/og/quantum-'))return await shareCardRoute(req,res,url);
+  if(url.pathname==='/api/proof/free')return await freeProofApi(req,res);
   if(url.pathname.startsWith('/api/proof/v1/'))return await proofV1Api(req,res,url);
   if(url.pathname==='/api/proof/account'||url.pathname.startsWith('/api/proof/account/'))return await proofAccountApi(req,res,url);
   if(url.pathname.startsWith('/api/proof/'))return await proofApi(req,res,url);

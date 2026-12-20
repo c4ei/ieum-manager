@@ -98,7 +98,18 @@ async function refreshBalance(){
   try{bal.textContent=`잔액 ${Number(ethers.formatEther(await provider.getBalance(wallet.address))).toLocaleString('ko-KR',{maximumFractionDigits:6})} IEUM`;}
   catch{bal.textContent='잔액을 불러오지 못했어요.';}
 }
-function updateButton(){$('notarize').disabled=!(enabled&&file&&wallet&&!file.mine);}
+let freeReady=false;
+function updateButton(){$('notarize').disabled=!(enabled&&file&&wallet&&!file.mine);$('free-notarize').disabled=!(freeReady&&file);}
+// 지갑·로그인 없이 무료 공증(1.0.0.94): 지문만 서버로 보내고, 끝나면 증명서로 이동합니다.
+async function freeNotarize(){
+  if(!file)return;const btn=$('free-notarize');btn.disabled=true;say('free-msg','이음체인에 기록하는 중… (보통 몇 초)');
+  try{
+    const r=await fetch('/api/proof/free',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({hash:file.hash})});
+    const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'공증하지 못했어요. 잠시 후 다시 해 주세요.');
+    say('free-msg',d.already?'이미 공증된 파일이에요. 증명서로 이동해요…':'공증 완료! 증명서로 이동해요…');
+    setTimeout(()=>{location.href=d.certificate;},600);
+  }catch(e){say('free-msg',e.message);btn.disabled=false;}
+}
 
 async function signAndSend(tx,msgId){
   if(!wallet)throw new Error('먼저 3번 칸에서 웹 지갑을 열어 주세요.');touch();
@@ -175,7 +186,8 @@ async function loadMine(){
 async function init(){
   bindDrop($('drop'),$('file'),$('pick'),chooseFile);
   bindDrop($('verify-drop'),$('verify-file'),$('verify-pick'),verifyFile);
-  $('notarize').onclick=notarize;$('refresh').onclick=loadMine;$('cert-revoke').onclick=revoke;
+  $('notarize').onclick=notarize;$('free-notarize').onclick=freeNotarize;
+  fetch('/api/proof/free').then(r=>r.json()).then(d=>{freeReady=Boolean(d.ready);updateButton();}).catch(()=>{});$('refresh').onclick=loadMine;$('cert-revoke').onclick=revoke;
   $('cert-copy').onclick=()=>navigator.clipboard?.writeText(location.href).then(()=>say('cert-msg','링크를 복사했어요.'),()=>say('cert-msg',location.href));
   renderWallet();
   try{enabled=(await api('/api/proof/status')).enabled;}catch{enabled=false;}

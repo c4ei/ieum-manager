@@ -18,3 +18,9 @@ button.link{background:none;border:0;padding:0;color:#7cc4ff;text-decoration:und
 #cert-who a{display:block;font-size:.8em;word-break:break-all}
 #cert-who .issuer{display:block;font-size:.8em}
 #notarize:disabled{opacity:.45;cursor:not-allowed}
+/* 무료 공증(1.0.0.94) */
+.free-box{padding:4px 0 10px}
+.free-box .primary{font-size:1.05em;padding:12px 20px}
+.wallet-way{margin-top:10px;border-top:1px solid rgba(127,127,127,.2);padding-top:10px}
+.wallet-way summary{cursor:pointer;color:#9fbab3}
+.wallet-way[open] summary{margin-bottom:10px}

@@ -2353,5 +2353,16 @@ window.IEUM_I18N={
 "토큰":"Token",
 "총발행량":"Total supply",
 "보유자":"Holders",
-"전송":"Transfers"
+"전송":"Transfers",
+"지갑 없이 무료로 공증하기":"Notarize for free — no wallet needed",
+"로그인·지갑·수수료 없이 한 달에 {n}건 무료예요. 파일은 올라가지 않고 지문만 이음체인에 기록되며, 공증이 끝나면 증명서로 바로 이동해요.":"{n} free file per month — no login, wallet or fee. The file is never uploaded; only its fingerprint is recorded on IEUM Chain, and you go straight to the certificate.",
+"내 웹 지갑으로 공증하기 (공증한 지갑으로 내 주소를 남기고 싶을 때)":"Notarize with my web wallet (to record my own address as the notarizer)",
+"이음체인에 기록하는 중… (보통 몇 초)":"Recording on IEUM Chain… (usually a few seconds)",
+"이미 공증된 파일이에요. 증명서로 이동해요…":"This file is already notarized. Opening the certificate…",
+"공증하지 못했어요. 잠시 후 다시 해 주세요.":"Couldn't notarize. Please try again shortly.",
+"이번 달 무료 공증 {n}건을 다 썼어요. 다음 달에 다시 하거나, 로그인해 API(매달 {n}건 무료)를 쓰세요.":"You've used this month's {n} free notarization. Try again next month, or log in and use the API ({n} free per month).",
+"이번 달 무료 공증 한도가 찼어요. 로그인해 API를 쓰세요.":"This month's free notarization limit has been reached. Log in and use the API.",
+"무료 공증이 아직 준비되지 않았어요.":"Free notarization isn't ready yet.",
+"파일 지문(0x + {n}자리)이 올바르지 않아요.":"The file fingerprint (0x + {n} digits) is invalid.",
+"잠시 후 다시 해 주세요.":"Please try again shortly."
 };
