@@ -64,3 +64,15 @@ test('공증 API 화면은 탭 7개로 나뉘고 예전 #링크 대상도 남아
   const js=await readFile(new URL('../public/proof-tabs.js',import.meta.url),'utf8');
   assert.ok(js.includes('window.ieumProofTab'));assert.ok(!/innerHTML/.test(js));
 });
+
+test('지갑 없이 무료 공증: IP당 한 달 1건(그 달 마지막 날로 기록), 화면에 무료 버튼과 웹 지갑 방식(접힘)',async()=>{
+  const {monthlyLimits,kstMonthEnd,consumeMonthly}=await import('../lib/ip-limits.js');
+  assert.equal(monthlyLimits({})['free-proof'],1);assert.equal(monthlyLimits({IEUM_FREE_PROOF_PER_IP_MONTH:'2'})['free-proof'],2);
+  assert.equal(kstMonthEnd(Date.parse('2026-12-20T03:00:00Z')),'2026-12-31');assert.equal(kstMonthEnd(Date.parse('2027-02-28T16:00:00Z')),'2027-03-31');assert.equal(kstMonthEnd(Date.parse('2028-02-10T00:00:00Z')),'2028-02-29');
+  let n=0;const q=async(sql,p)=>{assert.equal(p[1],'free-proof:month');return {rows:[{count:++n}]};};
+  assert.equal((await consumeMonthly(q,'1.2.3.4','free-proof',1)).allowed,true);assert.equal((await consumeMonthly(q,'1.2.3.4','free-proof',1)).allowed,false);
+  const html=await readFile(new URL('../public/proof.html',import.meta.url),'utf8');
+  assert.ok(html.includes('id="free-notarize"'));assert.match(html,/<details class="wallet-way">[\s\S]*id="notarize"/);
+  const src=await readFile(new URL('../server.js',import.meta.url),'utf8');
+  assert.match(src,/url\.pathname==='\/api\/proof\/free'/);assert.match(src,/consumeMonthly\(query,requestIp\(req\),'free-proof'/);assert.match(src,/system:free-proof/);
+});
