@@ -2342,5 +2342,16 @@ window.IEUM_I18N={
 "재단 배정 물량을 보관하는 주소입니다. 이 잔액은 탐색기 유통량에서 빠집니다.":"This address holds the foundation allocation. Its balance is excluded from the explorer's circulating supply.",
 "재단 물량 잠금 계약입니다. 정해진 날짜마다 같은 몫씩만 풀리고, 풀린 몫은 재단 주소로만 갈 수 있습니다. 이 잔액은 탐색기 유통량에서 빠집니다.":"This is the foundation lock contract. Equal portions unlock only on fixed dates and can only go to the foundation address. Its balance is excluded from the explorer's circulating supply.",
 "현재 잔액 {n} IEUM · 배정 뒤 {n} IEUM이 체인 거래로 나감 · 잠금 계약으로 {n} IEUM 옮김. 재단 잔액은 상단 유통량에서 빠집니다.":"Current balance {n} IEUM · {n} IEUM has left in on-chain transactions since allocation · {n} IEUM moved to the lock contract. The foundation balance is excluded from circulating supply above.",
-"현재 잔액 {n} IEUM · 잠금 계약으로 {n} IEUM 옮김. 재단 잔액은 상단 유통량에서 빠집니다.":"Current balance {n} IEUM · {n} IEUM moved to the lock contract. The foundation balance is excluded from circulating supply above."
+"현재 잔액 {n} IEUM · 잠금 계약으로 {n} IEUM 옮김. 재단 잔액은 상단 유통량에서 빠집니다.":"Current balance {n} IEUM · {n} IEUM moved to the lock contract. The foundation balance is excluded from circulating supply above.",
+"계약 로그(Transfer)에서 자동 색인":"Indexed automatically from contract Transfer logs",
+"토큰 {n}개":"{n} tokens",
+"컬렉션 {n}개":"{n} collections",
+"아직 발행된 토큰이 없습니다.":"No tokens have been issued yet.",
+"아직 발행된 NFT가 없습니다.":"No NFTs have been issued yet.",
+"컬렉션":"Collection",
+"개수":"Count",
+"토큰":"Token",
+"총발행량":"Total supply",
+"보유자":"Holders",
+"전송":"Transfers"
 };
