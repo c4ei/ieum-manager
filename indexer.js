@@ -6,6 +6,7 @@ import {selectIndexingQuorum} from './lib/quorum.js';
 import {applyPolicy,loadPolicy} from './lib/admin-policy.js';
 import {actualTransactionFee} from './lib/transaction-fee.js';
 import {NODE_STATUS_MS,diffBalances,isDue,shouldRefreshBalances,transactionRecipient} from './lib/indexer-sync.js';
+import {indexReceiptLogs} from './lib/token-index.js';
 
 const root = new URL('.', import.meta.url).pathname;
 const config = JSON.parse(await readFile(process.env.IEUM_MANAGER_CONFIG || join(root,'config.json'),'utf8'));
@@ -54,6 +55,7 @@ async function indexBlock(url, height) {
       await client.query(`INSERT INTO transactions(hash,block_height,tx_index,sender,recipient,value,fee,nonce,raw)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(hash) DO NOTHING`,
         [tx.hash,height,i,tx.from,recipient,hexToBigInt(tx.value||'0x0').toString(),fee.toString(),toNumber(tx.nonce||'0x0'),{...tx,receipt}]);
+      await indexReceiptLogs(client,(method,params)=>rpc(url,method,params,10000).then(r=>r.result),receipt,height);
       for (const address of [tx.from,recipient]) await client.query(`INSERT INTO address_balances(address,balance,tx_count,first_seen_height,last_seen_height)
         VALUES($1,0,1,$2,$2) ON CONFLICT(address) DO UPDATE SET tx_count=address_balances.tx_count+1,last_seen_height=$2`,[address,height]);
     }
@@ -91,6 +93,22 @@ async function repairLegacyTransactionFees(url) {
   }
 }
 
+// 1.0.0.93 이전에 색인한 블록의 영수증 로그에서 토큰·NFT 전송을 한 번 채웁니다.
+let tokenBackfillDone=false;
+async function backfillTokens(url){
+  if(tokenBackfillDone)return;
+  await query(await readFile(join(root,'db/migrate-1.0.0.93.sql'),'utf8'));
+  const flag=await query("SELECT 1 FROM explorer_state WHERE key='tokens_v1'");
+  if(!flag.rows.length){
+    const call=(method,params)=>rpc(url,method,params,10000).then(r=>r.result);let n=0;
+    const rows=await query("SELECT block_height,raw->'receipt' receipt FROM transactions WHERE jsonb_array_length(coalesce(raw->'receipt'->'logs','[]'::jsonb))>0 ORDER BY block_height,tx_index");
+    for(const row of rows.rows)n+=await indexReceiptLogs({query:(sql,params)=>query(sql,params)},call,row.receipt,Number(row.block_height));
+    await query("INSERT INTO explorer_state(key,value) VALUES('tokens_v1',$1) ON CONFLICT(key) DO UPDATE SET value=$1,updated_at=now()",[String(n)]);
+    console.log(new Date().toISOString(),`토큰·NFT 전송 ${n}건을 지난 블록에서 채웠습니다.`);
+  }
+  tokenBackfillDone=true;
+}
+
 async function ensureChainIdentity(url, tip) {
   const genesis=(await rpc(url,'eth_getBlockByNumber',['0x0',false],10000)).result;
   if (!genesis?.hash) throw new Error('genesis block 0 not found');
@@ -105,7 +123,7 @@ async function ensureChainIdentity(url, tip) {
       await client.query('DELETE FROM token_transfers');
       await client.query('DELETE FROM blocks');
       await client.query('DELETE FROM address_balances');
-      await client.query("DELETE FROM explorer_state WHERE key='last_height'");
+      await client.query("DELETE FROM explorer_state WHERE key IN ('last_height','tokens_v1')");
       await client.query('COMMIT');
       console.warn(new Date().toISOString(),'chain reset detected; explorer index cleared');
       balanceCache.clear();
@@ -121,6 +139,7 @@ async function cycle() {
   if (isDue(lastNodesAt,now,NODE_STATUS_MS)) { lastNodesAt=now; await refreshNodes(); }
   if (!shouldRefreshBalances({tip,lastTip,lastRefreshAt:lastBalanceAt,now})) return;
   await ensureChainIdentity(url,tip);
+  await backfillTokens(url);
   const state=await query("SELECT value FROM explorer_state WHERE key='last_height'");
   let next=state.rows.length?Number(state.rows[0].value)+1:0;
   const hadNewBlocks=next<=tip;

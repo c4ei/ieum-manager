@@ -55,3 +55,4 @@ aside .secure{position:static;flex:none;padding-top:14px;border-top:1px solid va
 @media(max-width:720px){#chain-kpis{grid-template-columns:1fr 1fr}.supply-legend{grid-template-columns:1fr}.supply-max{flex-direction:column}}
 #chain-kpis .kpi strong{font-size:16px}
 .supply-lock-plan{color:var(--muted);font-size:12px}
+.asset-table th,.asset-table td{padding:10px 12px}.asset-sym{color:var(--muted)}

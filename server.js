@@ -39,6 +39,7 @@ import {funnelReport,goRedirect,normalizeEvent,purgeFunnel,recordEvent} from './
 import {createWatch,deleteWatch,deliverEvents,processWatches,purgeWatchEvents,testWatch,updateWatch,watchView,watchesOf,webhookPoster} from './lib/quantum-watch.js';
 import {createReleaseCache} from './lib/dev-releases.js';
 import {vestingStatus} from './lib/vesting.js';
+import {TOKEN_LIST_SQL} from './lib/token-index.js';
 import {AAH_CHAIN_ID,checkClaim,claimMessage,deadlinePassed,loadSnapshot} from './lib/aah-migration.js';
 import {indexNowKey,injectVerification,verificationMeta} from './lib/seo-verify.js';
 import {FOUNDATION_ADDRESS,SUPPLY_PLAN,addressLabel,circulatingWei} from './lib/supply.js';
@@ -406,8 +407,8 @@ async function explorerApi(req,res,url){
   match=path.match(/^\/api\/explorer\/address\/(0x[0-9a-f]{40}|ieum1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{59})$/i);
   if(match){const [account,txs]=await Promise.all([query('SELECT * FROM address_balances WHERE lower(address)=lower($1)',[match[1]]),query(`SELECT t.*,b.timestamp FROM transactions t JOIN blocks b ON b.height=t.block_height WHERE lower(sender)=lower($1) OR lower(recipient)=lower($1) ORDER BY block_height DESC,tx_index DESC LIMIT $2 OFFSET $3`,[match[1],limitOf(url),offsetOf(url)])]);return account.rows[0]?json(res,200,{account:{...account.rows[0],...(addressLabel(account.rows[0].address)||{})},transactions:txs.rows}):json(res,404,{error:'주소를 찾을 수 없습니다.'});}
   if(path.startsWith('/api/explorer/address/'))return json(res,400,{error:'IEUM 주소는 0x로 시작하는 40자리 또는 ieum1로 시작하는 64자 양자내성 계정 주소여야 합니다. 64자리 값은 거래·블록 해시 또는 검증자 식별자일 수 있습니다.'});
-  if(path==='/api/explorer/tokens'){const rows=await query("SELECT * FROM tokens WHERE standard='IEUM-20' ORDER BY verified DESC,name LIMIT $1 OFFSET $2",[limitOf(url),offsetOf(url)]);return json(res,200,{supported:false,reason:'IEUM Chain 토큰 이벤트 RPC 추가 후 자동 인덱싱됩니다.',items:rows.rows});}
-  if(path==='/api/explorer/nfts'){const rows=await query("SELECT * FROM tokens WHERE standard IN ('IEUM-721','IEUM-1155') ORDER BY verified DESC,name LIMIT $1 OFFSET $2",[limitOf(url),offsetOf(url)]);return json(res,200,{supported:false,reason:'IEUM Chain NFT 표준 및 이벤트 RPC 추가 후 자동 인덱싱됩니다.',items:rows.rows});}
+  if(path==='/api/explorer/tokens'){const rows=await query(TOKEN_LIST_SQL,[['IEUM-20'],limitOf(url),offsetOf(url)]);return json(res,200,{supported:true,items:rows.rows});}
+  if(path==='/api/explorer/nfts'){const rows=await query(TOKEN_LIST_SQL,[['IEUM-721','IEUM-1155'],limitOf(url),offsetOf(url)]);return json(res,200,{supported:true,items:rows.rows});}
   if(path==='/api/explorer/nodes'){const rows=await query('SELECT * FROM discovered_nodes ORDER BY online DESC,name');return json(res,200,{discoveryMode:'configured+peer-rpc-ready',items:rows.rows});}
   return json(res,404,{error:'API not found'});
 }
@@ -1466,7 +1467,7 @@ async function handleRequest(req,res){
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   // 1.0.0.46은 19·28이 만든 테이블에 열을 더하므로 순서대로 적용합니다. 하나가 실패해도 다음 것을 시도합니다.
-  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74','1.0.0.78','1.0.0.79','1.0.0.82']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
+  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74','1.0.0.78','1.0.0.79','1.0.0.82','1.0.0.93']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
   setInterval(sweepProofBatches,5000).unref();
   setInterval(scanProofPayments,30_000).unref();
