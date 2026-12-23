@@ -1,5 +1,16 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.96 - 2026-12-23
+
+- **Threads 댓글 이벤트.** 관리자가 등록한 내 Threads 게시물의 댓글을 1분마다 공식 API로 읽어, 댓글에 적힌 IEUM 주소(ieum1 우선, 0x는 소문자로)로 0.001 IEUM을 한 번 보냅니다.
+  - 한 Threads 계정 1회, 한 주소 1회, 내 계정·숨긴 댓글 제외, 먼저 단 순서로 게시물별 상한(기본 1,000)까지.
+  - 지급은 기존 지급 지갑·nonce 잠금을 같이 씁니다(`ieum_threads_claims`를 nonce 예약 계산에 추가).
+  - 지급 뒤 그 댓글에 "보냈어요 · 거래 링크 · 개인키를 묻지 않음" 답글(끄기 `IEUM_THREADS_GIVEAWAY_REPLY=0`).
+  - 토큰은 `.env`의 `THREADS_ACCESS_TOKEN`을 처음 쓰고 7일마다 연장해 DB(`ieum_threads_token`)에 둡니다. 193과 토큰을 같이 쓰지 않습니다.
+  - `IEUM_THREADS_GIVEAWAY_DRY_RUN=1`이면 보내지 않고 "보낼 대상"만 관리자 상태에 보여 줍니다.
+  - 관리자: `GET/POST /api/admin/threads-giveaway`(게시물 ID 또는 링크, 상한, 켜기/끄기). 공개: `GET /api/threads-giveaway`(남은 수량).
+- DB: `db/migrate-1.0.0.96.sql`(자동 적용).
+
 ## 1.0.0.95 - 2026-12-20
 
 - **기업 양자 위험 진단 페이지 `/quantum/audit`.** 거래소·커스터디·재단 지갑을 대상으로 한 B2B 진입 페이지입니다. 왜 지금인지, 요금(무료 미리보기 / 셀프 보고서 5·15·39 USDT / 기업 진단·지속 감시 맞춤 견적), 신뢰 근거(공개 규칙·양자내성 공증·키 미요구)를 한 화면에 둡니다.
