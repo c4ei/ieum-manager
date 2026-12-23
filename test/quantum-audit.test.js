@@ -34,7 +34,7 @@ test('기업 진단: 페이지와 서버 경로가 연결돼 있고 무료 확�
   for(const id of ['qa-form','qa-addresses','qa-lead','qa-company','qa-email'])assert.match(html,new RegExp(`id="${id}"`));
   assert.match(html,/\/api\/quantum\/audit\/sample\.pdf/);assert.match(html,/<script src="\/i18n\.js\?v=\d+"><\/script>/);
   assert.match(server,/pathname==='\/quantum\/audit'\?'quantum-audit\.html'/);assert.match(server,/\/api\/quantum\/audit\//);
-  assert.match(server,/'1\.0\.0\.95'\]/);
+  assert.match(server,/'1\.0\.0\.95'[,\]]/);
   assert.match(await pub('quantum-check.html'),/href="\/quantum\/audit"/);
   const js=await pub('quantum-audit.js');assert.ok(!/innerHTML/.test(js));
 });

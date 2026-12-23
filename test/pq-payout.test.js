@@ -69,7 +69,7 @@ test('server pays through the shared payout wallet and migrates nonce scope',asy
   const migration=await readFile(new URL('../db/migrate-1.0.0.46.sql',import.meta.url),'utf8');
   assert.match(server,/IEUM_PAYOUT_PQ_SEED/);
   assert.doesNotMatch(server,/eth_sendRawTransaction',\[(signed\.raw|raw|voucher\.payout_raw_tx)\]/);
-  assert.equal((server.match(/payout_from=\$\d/g)||[]).length,4);
+  assert.equal((server.match(/payout_from=\$\d/g)||[]).length,5);
   assert.match(server,/'1\.0\.0\.28','1\.0\.0\.46'/);
   for(const table of ['ieum_vouchers','ieum_trial_claims','ieum_accrual_checkins','ieum_faucet_claims'])assert.match(migration,new RegExp(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS payout_from text`));
   assert.match(migration,/coalesce\(payout_from,''\),payout_nonce/);

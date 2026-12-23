@@ -23,6 +23,7 @@ import {attestContract,attestationsByAttester,attestationsByHash,FILE_SCHEMA,get
 import {questProgress} from './lib/learn.js';
 import {communityLinks} from './lib/community.js';
 import {createTelegramBot,telegramConfig} from './lib/telegram-bot.js';
+import {threadsGiveawayConfig,planClaims,fetchReplies,findMediaId,postReply,refreshToken,replyText,REFRESH_EVERY_MS} from './lib/threads-giveaway.js';
 import {buildTransparency} from './lib/transparency.js';
 import {consumeDaily,consumeMonthly,dailyLimits,monthlyLimits,quarantineEntry} from './lib/ip-limits.js';
 import {nextPayoutNonce} from './lib/payout-nonce.js';
@@ -198,6 +199,21 @@ async function adminApi(req,res,url){
     try{const r=await assignPayment(pool,{network:input.network,txHash:String(input.txHash).toLowerCase(),logIndex:Number(input.logIndex||0),accountId:input.accountId});
       await audit({action:'proof-payment-assigned',ip,network:input.network,txHash:input.txHash,accountId:input.accountId,result:r.status});return json(res,200,r);}
     catch(error){return json(res,error.status||500,{error:error.message});}
+  }
+  if(url.pathname==='/api/admin/threads-giveaway'){
+    if(req.method==='GET')return json(res,200,{...await threadsGiveawayStatus(),claims:(await query('SELECT media_id,username,address,status,payout_hash,replied,last_error,created_at FROM ieum_threads_claims ORDER BY id DESC LIMIT 200')).rows});
+    if(req.method==='POST'){
+      const input=await readJson(req);
+      if(input.mediaId===undefined&&input.link===undefined)return json(res,400,{error:'mediaId 또는 link가 필요합니다.'});
+      let mediaId;
+      try{const t=await threadsToken();if(!t&&!/^\d+$/.test(String(input.mediaId||'')))throw new Error('토큰이 없어 링크로 찾을 수 없어요.');mediaId=await findMediaId(t?.token,input.mediaId||input.link);}
+      catch(error){return json(res,400,{error:error.message});}
+      const cap=Number.isInteger(Number(input.cap))&&Number(input.cap)>0?Math.min(Number(input.cap),100000):1000;
+      await query(`INSERT INTO ieum_threads_events(media_id,label,enabled,cap) VALUES($1,$2,$3,$4)
+        ON CONFLICT(media_id) DO UPDATE SET label=EXCLUDED.label,enabled=EXCLUDED.enabled,cap=EXCLUDED.cap`,[mediaId,String(input.label||'').slice(0,80),input.enabled!==false,cap]);
+      await audit({action:'threads-giveaway-event',ip,mediaId,enabled:input.enabled!==false,cap});
+      return json(res,200,{ok:true,mediaId});
+    }
   }
   if(req.method==='GET'&&url.pathname==='/api/admin/audit-leads')return json(res,200,{items:(await query('SELECT id,company,email,size,message,status,created_at FROM ieum_audit_leads ORDER BY id DESC LIMIT 200')).rows});
   if(req.method==='GET'&&url.pathname==='/api/admin/funnel')return json(res,200,await funnelReport(query,url.searchParams.get('days')));
@@ -1028,6 +1044,89 @@ async function claimFaucet(target,ip,captchaToken,legacy=''){
   const payout=voucherPayout.then(run,run);voucherPayout=payout.catch(()=>{});return payout;
 }
 
+// Threads 댓글 이벤트(1.0.0.96): 내 게시물 댓글의 주소로 한 번 지급합니다.
+const threadsCfg=threadsGiveawayConfig();
+const threadsWei=(()=>{try{const v=parseVoucherAmount(threadsCfg.amount);return v>0n&&v<=10n**18n?v:0n;}catch{return 0n;}})();
+const threadsState={busy:false,lastRun:null,lastError:null,tokenSource:null,preview:null};
+async function threadsToken(){
+  const row=(await query('SELECT token,refreshed_at FROM ieum_threads_token WHERE id=1').catch(()=>({rows:[]}))).rows[0];
+  if(row?.token){threadsState.tokenSource='db';return row;}
+  threadsState.tokenSource=threadsCfg.envToken?'env':null;
+  return threadsCfg.envToken?{token:threadsCfg.envToken,refreshed_at:null}:null;
+}
+async function threadsMaybeRefresh(current){
+  if(current.refreshed_at&&Date.now()-new Date(current.refreshed_at).getTime()<REFRESH_EVERY_MS)return current.token;
+  try{
+    const r=await refreshToken(current.token);
+    await query(`INSERT INTO ieum_threads_token(id,token,refreshed_at,expires_at) VALUES(1,$1,now(),now()+($2||' seconds')::interval)
+      ON CONFLICT(id) DO UPDATE SET token=EXCLUDED.token,refreshed_at=now(),expires_at=EXCLUDED.expires_at`,[r.token,String(r.expiresIn||0)]);
+    await audit({action:'threads-token-refreshed'});return r.token;
+  }catch(error){await audit({action:'threads-token-refresh-failed',error:String(error.message).slice(0,200)});return current.token;}
+}
+async function payThreadsClaim(mediaId,claim){
+  const run=async()=>{
+    const client=await pool.connect();let signed;
+    try{
+      await client.query('SELECT pg_advisory_lock($1)',[210040006]);
+      try{await client.query("INSERT INTO ieum_threads_claims(media_id,reply_id,username,address,amount_wei,status) VALUES($1,$2,$3,$4,$5,'paying')",[mediaId,claim.replyId,claim.username,claim.address,threadsWei.toString()]);}
+      catch(error){if(error.code==='23505')return null;throw error;}
+      const freeze=await rpc(voucherRpcUrl,'ieum_freezeStatus',[claim.address]).then(r=>r.result).catch(()=>null);
+      if(freeze?.frozen){await client.query("UPDATE ieum_threads_claims SET status='rejected',last_error='frozen',updated_at=now() WHERE reply_id=$1",[claim.replyId]);return null;}
+      const nonceNext=await nextPayoutNonce(client,payoutRpc,payoutWallet);
+      signed=await payoutWallet.sign({to:claim.address,value:threadsWei,nonce:nonceNext,rpcCall:payoutRpc});
+      await client.query('UPDATE ieum_threads_claims SET payout_nonce=$2,payout_raw_tx=$3,payout_hash=$4,payout_from=$5,updated_at=now() WHERE reply_id=$1',[claim.replyId,nonceNext,signed.raw,signed.expectedHash,payoutWallet.nonceScope]);
+      let returned;
+      try{returned=await payoutWallet.submit(payoutRpc,signed.raw);}
+      catch(error){
+        if(uncertainSend(error)){await client.query("UPDATE ieum_threads_claims SET status='uncertain',last_error=$2,updated_at=now() WHERE reply_id=$1",[claim.replyId,String(error.message).slice(0,500)]);return null;}
+        await client.query("UPDATE ieum_threads_claims SET status='failed',last_error=$2,updated_at=now() WHERE reply_id=$1",[claim.replyId,String(error.message).slice(0,500)]);return null;
+      }
+      if(!isPayoutHash(returned,signed.raw,signed.expectedHash)){await client.query("UPDATE ieum_threads_claims SET status='uncertain',last_error='hash mismatch',updated_at=now() WHERE reply_id=$1",[claim.replyId]);return null;}
+      await client.query("UPDATE ieum_threads_claims SET status='sent',updated_at=now() WHERE reply_id=$1",[claim.replyId]);
+      await audit({action:'threads-giveaway-sent',mediaId,username:claim.username,address:claim.address,txHash:signed.expectedHash});
+      return {txHash:signed.expectedHash};
+    }finally{await client.query('SELECT pg_advisory_unlock($1)',[210040006]).catch(()=>{});client.release();}
+  };
+  const payout=voucherPayout.then(run,run);voucherPayout=payout.catch(()=>{});return payout;
+}
+async function runThreadsGiveaway(){
+  if(!threadsCfg.enabled||threadsState.busy||threadsWei===0n||!(payoutWallet.ready&&voucherRpcUrl))return;
+  threadsState.busy=true;
+  try{
+    const current=await threadsToken();if(!current){threadsState.lastError='토큰 없음(THREADS_ACCESS_TOKEN)';return;}
+    const token=await threadsMaybeRefresh(current);
+    const events=(await query('SELECT media_id,cap FROM ieum_threads_events WHERE enabled ORDER BY created_at')).rows;
+    for(const ev of events){
+      try{
+        const replies=await fetchReplies(token,ev.media_id);
+        const taken=(await query('SELECT reply_id,username,address,media_id FROM ieum_threads_claims')).rows;
+        const used=taken.filter(t=>t.media_id===ev.media_id).length;
+        const cap=Math.min(ev.cap,threadsCfg.cap);
+        const plan=planClaims(replies,{account:threadsCfg.account,remaining:Math.max(0,cap-used),
+          taken:{usernames:new Set(taken.map(t=>t.username)),addresses:new Set(taken.map(t=>t.address)),replyIds:new Set(taken.map(t=>t.reply_id))}});
+        if(threadsCfg.dryRun){threadsState.preview={mediaId:ev.media_id,replies:replies.length,wouldPay:plan};continue;}
+        for(const claim of plan){
+          const paid=await payThreadsClaim(ev.media_id,claim);
+          if(paid?.txHash&&threadsCfg.reply){
+            try{await postReply(token,claim.replyId,replyText(formatVoucherAmount(threadsWei),paid.txHash));await query('UPDATE ieum_threads_claims SET replied=true WHERE reply_id=$1',[claim.replyId]);}
+            catch(error){await query('UPDATE ieum_threads_claims SET last_error=$2 WHERE reply_id=$1',[claim.replyId,String(error.message).slice(0,300)]);}
+          }
+        }
+        await query('UPDATE ieum_threads_events SET last_checked_at=now(),last_error=NULL WHERE media_id=$1',[ev.media_id]);
+      }catch(error){await query('UPDATE ieum_threads_events SET last_checked_at=now(),last_error=$2 WHERE media_id=$1',[ev.media_id,String(error.message).slice(0,300)]);}
+    }
+    threadsState.lastRun=new Date().toISOString();threadsState.lastError=null;
+  }catch(error){threadsState.lastError=String(error.message).slice(0,300);}
+  finally{threadsState.busy=false;}
+}
+async function threadsGiveawayStatus(){
+  const events=(await query(`SELECT e.media_id,e.label,e.enabled,e.cap,e.last_checked_at,e.last_error,
+    count(c.id) FILTER (WHERE c.status='sent')::int sent,count(c.id)::int claims
+    FROM ieum_threads_events e LEFT JOIN ieum_threads_claims c ON c.media_id=e.media_id GROUP BY e.media_id ORDER BY e.created_at DESC`)).rows;
+  return {enabled:threadsCfg.enabled,ready:threadsWei>0n&&Boolean(payoutWallet.ready),amount:formatVoucherAmount(threadsWei),cap:threadsCfg.cap,
+    reply:threadsCfg.reply,dryRun:threadsCfg.dryRun,preview:threadsCfg.dryRun?threadsState.preview||null:undefined,lastRun:threadsState.lastRun,lastError:threadsState.lastError,tokenSource:threadsState.tokenSource,events};
+}
+
 async function walletApi(req,res,url){
   if(req.method==='GET'&&url.pathname==='/api/wallet/config'){const l=dailyLimits();return json(res,200,{chainId:21004,rpcUrl:'/rpc',limits:{walletCreatePerDay:l['wallet-create'],sendPerDay:l['rpc-send']},faucet:{enabled:faucetReady(),amount:formatVoucherAmount(faucetWei),perIpDay:l.faucet},turnstileSiteKey:walletCaptcha?turnstileSiteKey:''});}
   if(req.method!=='POST'||!['/api/wallet/register','/api/wallet/faucet'].includes(url.pathname))return json(res,404,{error:'Not found'});
@@ -1484,6 +1583,8 @@ async function handleRequest(req,res){
   if(url.pathname.startsWith('/go/')){const to=goRedirect(url.pathname,url.searchParams);res.writeHead(to?302:404,to?{location:to,'cache-control':'no-store'}:{'content-type':'text/plain; charset=utf-8'});return res.end(to?'':'not found');}
   if(url.pathname==='/api/quantum/check')return await quantumApi(req,res,url);
   if(url.pathname.startsWith('/api/quantum/audit/'))return await quantumAuditApi(req,res,url);
+  if(req.method==='GET'&&url.pathname==='/api/threads-giveaway'){const st=await threadsGiveawayStatus();return json(res,200,{enabled:st.enabled,amount:st.amount,events:st.events.filter(e=>e.enabled).map(e=>({cap:e.cap,sent:e.sent,remaining:Math.max(0,Math.min(e.cap,st.cap)-e.claims)}))});}
+
   if(url.pathname==='/api/contract-review/assess'||url.pathname==='/api/contract-review/check')return await reviewAssessApi(req,res,url);
   if(url.pathname.startsWith('/api/contract-sign/')||url.pathname.startsWith('/api/contract/')||url.pathname.startsWith('/api/vault/'))return await contractPublicApi(req,res,url);
   if(url.pathname.startsWith('/badge/'))return await badgeRoute(req,res,url);
@@ -1531,7 +1632,7 @@ async function handleRequest(req,res){
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   // 1.0.0.46은 19·28이 만든 테이블에 열을 더하므로 순서대로 적용합니다. 하나가 실패해도 다음 것을 시도합니다.
-  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74','1.0.0.78','1.0.0.79','1.0.0.82','1.0.0.93','1.0.0.95']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
+  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74','1.0.0.78','1.0.0.79','1.0.0.82','1.0.0.93','1.0.0.95','1.0.0.96']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
   setInterval(sweepProofBatches,5000).unref();
   setInterval(scanProofPayments,30_000).unref();
@@ -1539,6 +1640,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   setInterval(()=>purgeOldJobs(query).catch(()=>{}),3600_000).unref();
   setInterval(()=>purgeFunnel(query).catch(()=>{}),3600_000).unref();
   setInterval(runQuantumWatch,10_000).unref();
+  setInterval(runThreadsGiveaway,threadsCfg.pollMs).unref();
   setInterval(()=>purgeWatchEvents(query).catch(()=>{}),3600_000).unref();
   // 토큰이 없으면 봇은 켜지지 않는다. 롱폴링이라 웹 경로를 따로 열지 않는다.
   createTelegramBot({cfg:telegramConfig(),snapshot,query}).start();
