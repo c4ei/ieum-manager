@@ -1047,7 +1047,7 @@ async function claimFaucet(target,ip,captchaToken,legacy=''){
 // Threads 댓글 이벤트(1.0.0.96): 내 게시물 댓글의 주소로 한 번 지급합니다.
 const threadsCfg=threadsGiveawayConfig();
 const threadsWei=(()=>{try{const v=parseVoucherAmount(threadsCfg.amount);return v>0n&&v<=10n**18n?v:0n;}catch{return 0n;}})();
-const threadsState={busy:false,lastRun:null,lastError:null,tokenSource:null,preview:null};
+const threadsState={busy:false,lastRun:null,lastError:null,tokenSource:null,preview:null,stats:{}};
 async function threadsToken(){
   const row=(await query('SELECT token,refreshed_at FROM ieum_threads_token WHERE id=1').catch(()=>({rows:[]}))).rows[0];
   if(row?.token){threadsState.tokenSource='db';return row;}
@@ -1102,13 +1102,18 @@ async function runThreadsGiveaway(){
         const taken=(await query('SELECT reply_id,username,address,media_id FROM ieum_threads_claims')).rows;
         const used=taken.filter(t=>t.media_id===ev.media_id).length;
         const cap=Math.min(ev.cap,threadsCfg.cap);
+        const stats={};
         const plan=planClaims(replies,{account:threadsCfg.account,remaining:Math.max(0,cap-used),
-          taken:{usernames:new Set(taken.map(t=>t.username)),addresses:new Set(taken.map(t=>t.address)),replyIds:new Set(taken.map(t=>t.reply_id))}});
-        if(threadsCfg.dryRun){threadsState.preview={mediaId:ev.media_id,replies:replies.length,wouldPay:plan};continue;}
+          taken:{usernames:new Set(taken.map(t=>t.username)),addresses:new Set(taken.map(t=>t.address)),replyIds:new Set(taken.map(t=>t.reply_id))}},stats);
+        threadsState.stats[ev.media_id]={...stats,comments:replies.length,at:new Date().toISOString()};
+        if(threadsCfg.dryRun){threadsState.preview={mediaId:ev.media_id,comments:replies.length,stats,wouldPay:plan,
+          sampleReply:replyText(formatVoucherAmount(threadsWei),'0x'+'0'.repeat(64))};continue;}
         for(const claim of plan){
           const paid=await payThreadsClaim(ev.media_id,claim);
           if(paid?.txHash&&threadsCfg.reply){
-            try{await postReply(token,claim.replyId,replyText(formatVoucherAmount(threadsWei),paid.txHash));await query('UPDATE ieum_threads_claims SET replied=true WHERE reply_id=$1',[claim.replyId]);}
+            const today=Number((await query("SELECT count(*)::int n FROM ieum_threads_claims WHERE replied_at>=date_trunc('day',now() AT TIME ZONE 'Asia/Seoul') AT TIME ZONE 'Asia/Seoul'")).rows[0].n);
+            if(today>=threadsCfg.replyPerDay)continue;
+            try{await postReply(token,claim.replyId,replyText(formatVoucherAmount(threadsWei),paid.txHash));await query('UPDATE ieum_threads_claims SET replied=true,replied_at=now() WHERE reply_id=$1',[claim.replyId]);}
             catch(error){await query('UPDATE ieum_threads_claims SET last_error=$2 WHERE reply_id=$1',[claim.replyId,String(error.message).slice(0,300)]);}
           }
         }
@@ -1123,7 +1128,10 @@ async function threadsGiveawayStatus(){
   const events=(await query(`SELECT e.media_id,e.label,e.enabled,e.cap,e.last_checked_at,e.last_error,
     count(c.id) FILTER (WHERE c.status='sent')::int sent,count(c.id)::int claims
     FROM ieum_threads_events e LEFT JOIN ieum_threads_claims c ON c.media_id=e.media_id GROUP BY e.media_id ORDER BY e.created_at DESC`)).rows;
+  const byStatus=Object.fromEntries((await query('SELECT status,count(*)::int n FROM ieum_threads_claims GROUP BY status')).rows.map(r=>[r.status,r.n]));
+  const replied=Number((await query('SELECT count(*)::int n FROM ieum_threads_claims WHERE replied')).rows[0].n);
   return {enabled:threadsCfg.enabled,ready:threadsWei>0n&&Boolean(payoutWallet.ready),amount:formatVoucherAmount(threadsWei),cap:threadsCfg.cap,
+    replyPerDay:threadsCfg.replyPerDay,report:{byStatus,replied,skippedLastRun:threadsState.stats},
     reply:threadsCfg.reply,dryRun:threadsCfg.dryRun,preview:threadsCfg.dryRun?threadsState.preview||null:undefined,lastRun:threadsState.lastRun,lastError:threadsState.lastError,tokenSource:threadsState.tokenSource,events};
 }
 
@@ -1632,7 +1640,7 @@ async function handleRequest(req,res){
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   // 1.0.0.46은 19·28이 만든 테이블에 열을 더하므로 순서대로 적용합니다. 하나가 실패해도 다음 것을 시도합니다.
-  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74','1.0.0.78','1.0.0.79','1.0.0.82','1.0.0.93','1.0.0.95','1.0.0.96']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
+  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74','1.0.0.78','1.0.0.79','1.0.0.82','1.0.0.93','1.0.0.95','1.0.0.96','1.0.0.97']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
   setInterval(sweepProofBatches,5000).unref();
   setInterval(scanProofPayments,30_000).unref();
