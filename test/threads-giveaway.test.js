@@ -70,3 +70,14 @@ test('Threads 이벤트: 서버 연결·지급 nonce 공유·토큰은 코드에
   const lib=await readFile(new URL('../lib/threads-giveaway.js',import.meta.url),'utf8');
   assert.doesNotMatch(lib,/THQ[A-Za-z0-9]{20,}/,'토큰 값이 코드에 들어가면 안 됨');
 });
+test('Threads 이벤트 현황 페이지: 경로·공개 API(이름 비공개)·개인키 경고', async()=>{
+  const s=await readFile(new URL('../server.js',import.meta.url),'utf8');
+  const html=await readFile(new URL('../public/event-threads.html',import.meta.url),'utf8');
+  const js=await readFile(new URL('../public/event-threads.js',import.meta.url),'utf8');
+  assert.match(s,/pathname==='\/event\/threads'\?'event-threads\.html'/);
+  assert.match(s,/SELECT address,payout_hash,updated_at FROM ieum_threads_claims WHERE status='sent'/);
+  assert.doesNotMatch(s.match(/url\.pathname==='\/api\/threads-giveaway'[\s\S]*?recent\}\);\}/)[0],/username/,'공개 API에 Threads 이름을 넣지 않음');
+  for(const id of ['ev-sent','ev-remaining','ev-rows','ev-post'])assert.match(html,new RegExp(`id="${id}"`));
+  assert.match(html,/개인키·비밀번호·시드/);assert.match(html,/<script src="\/i18n\.js\?v=\d+"><\/script>/);
+  assert.ok(!/innerHTML/.test(js));
+});
