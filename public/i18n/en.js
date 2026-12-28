@@ -2463,5 +2463,7 @@ window.IEUM_I18N={
 "준비한 수량이 모두 나갔어요. 참여해 주셔서 고마워요.":"All of the supply has been paid out. Thank you for joining.",
 "아직 지급 내역이 없어요.":"No payouts yet.",
 "현황을 불러오지 못했어요. 잠시 후 새로고침해 주세요.":"Couldn't load the status. Please refresh in a moment.",
-"Threads 이벤트":"Threads event"
+"Threads 이벤트":"Threads event",
+"진행 중이에요. {n}분마다 새 댓글을 확인해요.":"In progress. New replies are checked every {n} minute.",
+"보통 {n}~{n}분 안에 지급되고, 내 댓글에 거래 링크 답글이 달려요.":"It usually arrives within {n}–{n} minutes, and a reply with the transaction link is added to your comment."
 };
