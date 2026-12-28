@@ -7,12 +7,14 @@ const when=iso=>new Date(iso).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',mont
 async function load(){
   try{
     const r=await fetch('/api/threads-giveaway',{cache:'no-store'});const d=await r.json();
-    const ev=(d.events||[])[0];
+    // 이벤트 게시물이 여럿이면(참여 글 + 오기입 구제용 글) 합계로 보여 주고, 버튼은 링크가 있는 참여 글로.
+    const evs=d.events||[],main=evs.find(e=>e.permalink)||evs[0];
+    const sent=evs.reduce((a,e)=>a+Number(e.sent||0),0),remaining=evs.reduce((a,e)=>a+Number(e.remaining||0),0);
     $('ev-amount').textContent=d.amount||'-';
-    $('ev-sent').textContent=ev?ev.sent:0;
-    $('ev-remaining').textContent=ev?ev.remaining:0;
-    $('ev-state').textContent=!d.enabled||!ev?'지금은 진행 중인 이벤트가 없어요.':ev.remaining>0?'진행 중이에요. 2분마다 새 댓글을 확인해요.':'준비한 수량이 모두 나갔어요. 참여해 주셔서 고마워요.';
-    if(ev?.permalink)$('ev-post').href=ev.permalink;
+    $('ev-sent').textContent=sent;
+    $('ev-remaining').textContent=remaining;
+    $('ev-state').textContent=!d.enabled||!evs.length?'지금은 진행 중인 이벤트가 없어요.':remaining>0?'진행 중이에요. 1분마다 새 댓글을 확인해요.':'준비한 수량이 모두 나갔어요. 참여해 주셔서 고마워요.';
+    if(main?.permalink)$('ev-post').href=main.permalink;
     const rows=$('ev-rows');rows.replaceChildren();
     if(!(d.recent||[]).length){const tr=el('tr');const td=el('td','아직 지급 내역이 없어요.');td.colSpan=3;tr.append(td);rows.append(tr);return;}
     for(const x of d.recent){
