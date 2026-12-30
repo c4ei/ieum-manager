@@ -651,7 +651,8 @@ async function proofApi(req,res,url){
     if(kind==='status')return json(res,200,{enabled:true,contract,chainId:21004,fileSchema:FILE_SCHEMA});
     if(kind==='hash'){if(!HASH_PATTERN.test(arg))return json(res,400,{error:'파일 해시(0x + 64자리)가 올바르지 않습니다.'});return json(res,200,{enabled:true,hash:arg.toLowerCase(),...await cachedNames(`ph:${arg.toLowerCase()}`,()=>attestationsByHash(voucherRpcUrl,contract,arg))});}
     if(kind==='uid'){if(!HASH_PATTERN.test(arg))return json(res,400,{error:'증명 번호가 올바르지 않습니다.'});const item=await cachedNames(`pu:${arg.toLowerCase()}`,()=>getAttestation(voucherRpcUrl,contract,arg));return item?json(res,200,{enabled:true,item}):json(res,404,{error:'없는 증명 번호예요.'});}
-    if(kind==='account'){const pqArg=isPqAddress(String(arg).toLowerCase());if(!validAddress(arg)&&!pqArg)return json(res,400,{error:'올바른 지갑 주소(ieum1… 또는 0x…)를 입력하세요.'});
+    // 'account'는 공증 API 계정 경로(/api/proof/account/…)가 먼저 가로채므로, 내 기록은 'attester'로 받습니다.
+    if(kind==='account'||kind==='attester'){const pqArg=isPqAddress(String(arg).toLowerCase());if(!validAddress(arg)&&!pqArg)return json(res,400,{error:'올바른 지갑 주소(ieum1… 또는 0x…)를 입력하세요.'});
       if(pqArg)arg=pqEvmAlias(String(arg).toLowerCase());return json(res,200,{enabled:true,address:arg,...await cachedNames(`pa:${arg.toLowerCase()}`,()=>attestationsByAttester(voucherRpcUrl,contract,arg))});}
     if(kind==='tx'){const action=url.searchParams.get('action'),value=String(url.searchParams.get('value')||'');
       if(action==='notarize')return json(res,200,{chainId:21004,tx:notarizeTx(contract,value)});

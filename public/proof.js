@@ -185,7 +185,7 @@ async function loadMine(){
   const box=$('mine'),address=savedAddress();
   if(!enabled||!address)return;
   box.replaceChildren(el('p',{className:'muted'},'불러오는 중…'));
-  try{const r=await api(`/api/proof/account/${address}`);
+  try{const r=await api(`/api/proof/attester/${address}`);
     if(!r.items.length){box.replaceChildren(el('p',{className:'muted'},'아직 공증한 파일이 없어요.'));return;}
     box.replaceChildren(el('ul',{className:'proof-list'},...r.items.slice().reverse().map(it=>el('li',{},
       el('b',{},labelOf(it.dataHash)||'(이름 모름)'),` · ${when(it.time)} · ${stateText(it)} · `,el('a',{href:`/proof/${it.uid}`},'증명서')))),

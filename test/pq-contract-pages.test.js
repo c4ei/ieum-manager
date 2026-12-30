@@ -19,3 +19,8 @@ test('안전거래·공증 조회 API는 ieum1 주소를 계약 별칭(0x)으로
   assert.match(s,/if\(isPqAddress\(value\.toLowerCase\(\)\)\)return pqEvmAlias\(value\.toLowerCase\(\)\);/);
   assert.equal((s.match(/if\(pqArg\)arg=pqEvmAlias\(String\(arg\)\.toLowerCase\(\)\);/g)||[]).length,2);
 });
+test('파일 공증 "내 기록"은 공증 API 계정 경로와 겹치지 않는 /api/proof/attester/를 쓴다', async()=>{
+  const js=await read('public/proof.js'),s=await read('server.js');
+  assert.match(js,/\/api\/proof\/attester\/\$\{address\}/);assert.doesNotMatch(js,/\/api\/proof\/account\/\$\{address\}/);
+  assert.match(s,/kind==='account'\|\|kind==='attester'/);
+});
