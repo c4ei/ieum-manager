@@ -2465,5 +2465,14 @@ window.IEUM_I18N={
 "현황을 불러오지 못했어요. 잠시 후 새로고침해 주세요.":"Couldn't load the status. Please refresh in a moment.",
 "Threads 이벤트":"Threads event",
 "진행 중이에요. {n}분마다 새 댓글을 확인해요.":"In progress. New replies are checked every {n} minute.",
-"보통 {n}~{n}분 안에 지급되고, 내 댓글에 거래 링크 답글이 달려요.":"It usually arrives within {n}–{n} minutes, and a reply with the transaction link is added to your comment."
+"보통 {n}~{n}분 안에 지급되고, 내 댓글에 거래 링크 답글이 달려요.":"It usually arrives within {n}–{n} minutes, and a reply with the transaction link is added to your comment.",
+"· 계약에서 보이는 주소":"· address seen by contracts",
+"· 공증자 주소":"· notary address",
+"복구 문구가 없는 예전 지갑이라 안전거래를 쓸 수 없어요. 웹 지갑에서 새 지갑으로 옮겨 주세요.":"This is an old wallet without a recovery phrase, so it can't use escrow. Please move to a new wallet in the web wallet.",
+"예전 {n}x 지갑으로 만든 거래예요. 체인 v{n}부터 {n}x 서명 호출이 막혀 이 화면에서 버튼을 쓸 수 없어요. 운영자에게 문의해 주세요.":"This deal was created with an old {n}x wallet. Since chain v{n}, {n}x-signed calls are blocked, so the buttons can't be used here. Please contact the operator.",
+"잔액이 부족해요. 맡길 금액과 아주 적은 수수료(IEUM)가 함께 필요해요.":"Insufficient balance. You need the deposit amount plus a very small fee (IEUM).",
+"수수료로 쓸 IEUM이 부족해요.":"Not enough IEUM for the fee.",
+"복구 문구가 없는 예전 지갑이라 지갑 공증을 쓸 수 없어요. 아래 \"지갑 없이 무료로 공증하기\"를 쓰거나 웹 지갑을 새로 만들어 주세요.":"This is an old wallet without a recovery phrase, so it can't notarize. Use \"Notarize for free without a wallet\" below or create a new web wallet.",
+"수수료로 쓸 IEUM이 부족해요. 웹 지갑에서 첫 IEUM을 받거나 \"지갑 없이 무료로 공증하기\"를 써 주세요.":"Not enough IEUM for the fee. Get your first IEUM in the web wallet or use \"Notarize for free without a wallet\".",
+"올바른 지갑 주소(ieum{n}… 또는 {n}x…)를 입력하세요.":"Enter a valid wallet address (ieum{n}… or {n}x…)."
 };
