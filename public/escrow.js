@@ -1,5 +1,7 @@
 // IEUM 안전거래: 서명은 웹 지갑(브라우저)이, 체인 접근은 같은 출처 /rpc 로만 한다. 서버는 조회와 거래 데이터만 만든다.
-const {ethers}=window;
+const {ethers,IeumPQ:PQ}=window;
+const GWEI=1_000_000_000n;
+const getBal=async a=>BigInt(await provider.send('eth_getBalance',[a,'latest']));
 const CHAIN_ID=21004,WALLET_STORE='ieum.webwallet.v1',IDLE_MS=5*60_000;
 const $=id=>document.getElementById(id);
 const say=(id,t)=>{$(id).textContent=t;};
@@ -12,7 +14,10 @@ const ieum=v=>`${Number(v).toLocaleString('ko-KR',{maximumFractionDigits:6})} IE
 const provider=new ethers.JsonRpcProvider(`${location.origin}/rpc`,CHAIN_ID,{staticNetwork:true,cacheTimeout:-1});
 const api=async path=>{const res=await fetch(path,{credentials:'same-origin'});const body=await res.json().catch(()=>({}));if(!res.ok)throw new Error(body.error||'요청에 실패했어요.');return body;};
 const q=o=>new URLSearchParams(Object.entries(o).filter(([,v])=>v!==''&&v!=null)).toString();
-const savedAddress=()=>load(WALLET_STORE,null)?.address||'';
+// 체인 v12부터 계약 호출은 ieum1(양자내성) 서명만 받습니다. 계약에서 보이는 내 주소는 ieum1 주소의 별칭(0x)입니다.
+const aliasOf=a=>{try{return a?PQ.pqEvmAlias(a):'';}catch{return '';}};
+const savedAddress=()=>{const s=load(WALLET_STORE,null);return pq?aliasOf(pq.address):aliasOf(s?.pqAddress)||'';};
+const legacyAddress=()=>load(WALLET_STORE,null)?.address||'';
 function left(iso){
   const ms=new Date(iso)-Date.now();if(ms<=0)return '기한 지남';
   const d=Math.floor(ms/86400000),h=Math.floor(ms%86400000/3600000),m=Math.floor(ms%3600000/60000);
@@ -22,14 +27,14 @@ function left(iso){
 let status={enabled:false},deal=null;
 
 // ---------- 지갑 ----------
-let wallet=null,idle=null,failures=0,lockedUntil=0;
-function touch(){if(!wallet)return;clearTimeout(idle);idle=setTimeout(()=>{wallet=null;renderWallet();},IDLE_MS);}
+let wallet=null,pq=null,idle=null,failures=0,lockedUntil=0;
+function touch(){if(!wallet)return;clearTimeout(idle);idle=setTimeout(()=>{wallet=null;pq=null;renderWallet();},IDLE_MS);}
 function renderWallet(){
   const box=$('wallet-box');box.replaceChildren();const saved=load(WALLET_STORE,null);
   if(!saved?.keystore){box.append(el('p',{},'안전거래를 하려면 웹 지갑이 필요해요. ',el('a',{href:'/wallet'},'웹 지갑 만들기'),' 후 IEUM을 받아 오세요.'));refreshAll();return;}
   if(wallet){
-    box.append(el('p',{},'지갑 ',el('code',{},wallet.address),' ',el('span',{className:'muted',id:'wallet-balance'},'잔액 확인 중…'),' ',
-      el('button',{type:'button',className:'ghost small',textContent:'잠그기',onclick:()=>{wallet=null;renderWallet();}})));
+    box.append(el('p',{},'지갑 ',el('code',{},short(pq.address)),' · 계약에서 보이는 주소 ',el('code',{},savedAddress()),' ',el('span',{className:'muted',id:'wallet-balance'},'잔액 확인 중…'),' ',
+      el('button',{type:'button',className:'ghost small',textContent:'잠그기',onclick:()=>{wallet=null;pq=null;renderWallet();}})));
     refreshBalance();refreshAll();return;
   }
   const pw=el('input',{type:'password',autocomplete:'current-password',placeholder:'웹 지갑 비밀번호'});
@@ -37,32 +42,38 @@ function renderWallet(){
   const open=async()=>{
     if(Date.now()<lockedUntil){msg.textContent=`잠시 후 다시 시도해 주세요. (${Math.ceil((lockedUntil-Date.now())/1000)}초)`;return;}
     go.disabled=true;
-    try{wallet=await ethers.Wallet.fromEncryptedJson(saved.keystore,pw.value,p=>{msg.textContent=`여는 중… ${Math.round(p*100)}%`;});failures=0;touch();renderWallet();}
+    try{const w=await ethers.Wallet.fromEncryptedJson(saved.keystore,pw.value,p=>{msg.textContent=`여는 중… ${Math.round(p*100)}%`;});failures=0;
+      if(!w.mnemonic?.phrase){msg.textContent='복구 문구가 없는 예전 지갑이라 안전거래를 쓸 수 없어요. 웹 지갑에서 새 지갑으로 옮겨 주세요.';return;}
+      wallet=w;pq=PQ.pqAccountFromMnemonic(w.mnemonic.phrase);touch();renderWallet();}
     catch{failures++;if(failures>=5)lockedUntil=Date.now()+30_000*2**Math.min(4,failures-5);msg.textContent='비밀번호가 맞지 않아요.';}
     finally{go.disabled=false;pw.value='';}
   };
   go.onclick=open;pw.onkeydown=e=>{if(e.key==='Enter')open();};
-  box.append(el('p',{},'지갑 ',el('code',{},short(saved.address)),' (잠김) · 거래를 만들거나 버튼을 누르려면 열어 주세요.'),el('div',{className:'row gap'},pw,go),msg);
+  box.append(el('p',{},'지갑 ',el('code',{},short(saved.pqAddress||saved.address)),' (잠김) · 거래를 만들거나 버튼을 누르려면 열어 주세요.'),el('div',{className:'row gap'},pw,go),msg);
   refreshAll();
 }
 let balanceWei=null;
 async function refreshBalance(){
   const bal=$('wallet-balance');if(!bal||!wallet)return;
-  try{balanceWei=await provider.getBalance(wallet.address);bal.textContent=`잔액 ${ieum(ethers.formatEther(balanceWei))}`;}
+  try{const [own,al]=await Promise.all([getBal(pq.address),getBal(savedAddress())]);balanceWei=own+al;bal.textContent=`잔액 ${ieum(ethers.formatEther(balanceWei))}`;}
   catch{bal.textContent='잔액을 불러오지 못했어요.';}
   updateCreate();
 }
 function refreshAll(){updateCreate();renderDeal();}
 
 async function signAndSend(tx,msgId){
-  if(!wallet)throw new Error('먼저 "내 지갑"에서 웹 지갑을 열어 주세요.');touch();
-  const value=BigInt(tx.value||0),req={from:wallet.address,to:tx.to,data:tx.data,value:ethers.toQuantity(value)};
+  if(!wallet||!pq)throw new Error('먼저 "내 지갑"에서 웹 지갑을 열어 주세요.');touch();
+  // ieum1 계정의 PqEvm 거래(체인 v11+). 가스는 별칭 주소로 추정하고, 서명·calldata 바이트 요금만큼 가스를 더 잡는다(웹 지갑과 같은 계산).
+  const from=savedAddress(),value=BigInt(tx.value||0),data=tx.data||'0x',req={from,to:tx.to,data,value:ethers.toQuantity(value)};
   let gas;try{gas=BigInt(await provider.send('eth_estimateGas',[req]));}catch(e){throw new Error(`실행할 수 없어요: ${explain(e)}`);}
-  const [price,balance,nonce]=await Promise.all([provider.send('eth_gasPrice',[]),provider.getBalance(wallet.address),provider.getTransactionCount(wallet.address,'pending')]);
-  const gasPrice=BigInt(price||1),gasLimit=gas*12n/10n+21000n;
-  if(balance<value+gasLimit*gasPrice)throw new Error(value?'잔액이 부족해요. 맡길 금액과 아주 적은 가스(IEUM)가 함께 필요해요.':'가스로 쓸 IEUM이 부족해요.');
-  const raw=await wallet.signTransaction({to:tx.to,data:tx.data,value,gasLimit,gasPrice,nonce,type:0,chainId:CHAIN_ID});
-  let hash;try{hash=await provider.send('eth_sendRawTransaction',[raw]);}catch(e){throw new Error(`거래를 보내지 못했어요: ${e?.error?.message||e?.info?.error?.message||e?.shortMessage||'잠시 후 다시 시도해 주세요.'}`);}
+  const [quote,own,al,nonce]=await Promise.all([provider.send('ieum_feeQuote',[{address:pq.address}]).catch(()=>({})),getBal(pq.address),getBal(from),
+    provider.send('eth_getTransactionCount',[pq.address,'pending']).then(n=>Number(BigInt(n)))]);
+  const rate=BigInt(quote.baseFeePerByte||GWEI),gasPrice=rate>GWEI?rate:GWEI;
+  const byteFee=PQ.quoteFee(quote,PQ.ML_DSA44_SIGNATURE_HEX,BigInt(data.replace(/^0x/,'').length));
+  const gasLimit=gas*12n/10n+(byteFee+gasPrice-1n)/gasPrice;
+  if(own+al<value+gasLimit*gasPrice)throw new Error(value?'잔액이 부족해요. 맡길 금액과 아주 적은 수수료(IEUM)가 함께 필요해요.':'수수료로 쓸 IEUM이 부족해요.');
+  const signed=PQ.signPqEvm(pq,{to:tx.to,value,nonce,data,gasLimit,gasPrice});
+  let hash;try{hash=await provider.send('ieum_sendSignedTransaction',[JSON.parse(signed.raw)])||signed.expectedHash;}catch(e){throw new Error(`거래를 보내지 못했어요: ${e?.error?.message||e?.info?.error?.message||e?.shortMessage||'잠시 후 다시 시도해 주세요.'}`);}
   say(msgId,`보냈어요. 블록에 담기길 기다리는 중… ${short(hash)}`);
   for(let i=0;i<45;i++){await new Promise(r=>setTimeout(r,2000));const receipt=await provider.send('eth_getTransactionReceipt',[hash]).catch(()=>null);
     if(receipt){if(receipt.status!=='0x1')throw new Error('거래가 실패했어요.');refreshBalance();return receipt;}}
@@ -110,7 +121,7 @@ async function create(ev){
   if(!confirm(`${ieum(v.amount)}을(를) 안전거래 계약에 맡길까요?\n판매자: ${sellerAddress}\n구매확정 기한: ${v.days}일`))return;
   btn.disabled=true;
   try{
-    const {tx}=await api(`/api/escrow/tx?${q({action:'create',seller:sellerAddress,arbiter:v.arbiter,from:wallet?.address||'',days:v.days,title:v.title,amount:v.amount})}`);
+    const {tx}=await api(`/api/escrow/tx?${q({action:'create',seller:sellerAddress,arbiter:v.arbiter,from:savedAddress()||'',days:v.days,title:v.title,amount:v.amount})}`);
     say('create-msg','거래를 서명하는 중…');
     const receipt=await signAndSend(tx,'create-msg');
     const log=receipt.logs.find(l=>same(l.address,tx.to));const id=log?.topics?.[1]?Number(BigInt(log.topics[1])):0;
@@ -156,7 +167,9 @@ function act(label,cls,action,extra,question){
 function renderActions(){
   const box=$('deal-actions'),role=myRole(),hint=t=>el('p',{className:'muted hint'},t);box.replaceChildren();
   if(!deal.open){box.append(hint(deal.state==='released'?'구매확정되어 판매자에게 보냈어요. 거래가 끝났어요.':deal.state==='refunded'?'판매자가 환불해 구매자에게 돌려줬어요.':'중재자가 판정해 나눠 보냈어요.'));return;}
-  if(!role){box.append(hint(savedAddress()?'이 거래의 구매자·판매자·중재자 지갑으로 열면 버튼이 보여요.':'거래 당사자라면 웹 지갑을 열어 주세요.'));return;}
+  if(!role){const old=legacyAddress();
+    if(old&&[deal.buyer,deal.seller,deal.arbiter].some(a=>same(a,old))){box.append(hint('예전 0x 지갑으로 만든 거래예요. 체인 v12부터 0x 서명 호출이 막혀 이 화면에서 버튼을 쓸 수 없어요. 운영자에게 문의해 주세요.'));return;}
+    box.append(hint(savedAddress()?'이 거래의 구매자·판매자·중재자 지갑으로 열면 버튼이 보여요.':'거래 당사자라면 웹 지갑을 열어 주세요.'));return;}
   const row=el('div',{className:'actions'}),lockHint=wallet?null:hint('버튼을 누르기 전에 "내 지갑"에서 지갑을 열어 주세요.');
   if(role==='buyer'){
     row.append(hint(deal.state==='disputed'?'분쟁 중이에요. 중재자 판정을 기다리거나, 원만히 해결됐다면 구매확정을 눌러 주세요.':'물건·서비스를 받았다면 구매확정을 눌러 주세요. 판매자에게 바로 보내지고 되돌릴 수 없어요.'),

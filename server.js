@@ -646,12 +646,13 @@ async function namesApi(req,res,url){
 async function proofApi(req,res,url){
   if(req.method!=='GET')return json(res,405,{error:'GET만 지원합니다.'});
   const contract=attestContract();if(!contract||!voucherRpcUrl)return json(res,200,{enabled:false});
-  const [kind,arg='']=url.pathname.slice(11).split('/');
+  let [kind,arg='']=url.pathname.slice(11).split('/');
   try{
     if(kind==='status')return json(res,200,{enabled:true,contract,chainId:21004,fileSchema:FILE_SCHEMA});
     if(kind==='hash'){if(!HASH_PATTERN.test(arg))return json(res,400,{error:'파일 해시(0x + 64자리)가 올바르지 않습니다.'});return json(res,200,{enabled:true,hash:arg.toLowerCase(),...await cachedNames(`ph:${arg.toLowerCase()}`,()=>attestationsByHash(voucherRpcUrl,contract,arg))});}
     if(kind==='uid'){if(!HASH_PATTERN.test(arg))return json(res,400,{error:'증명 번호가 올바르지 않습니다.'});const item=await cachedNames(`pu:${arg.toLowerCase()}`,()=>getAttestation(voucherRpcUrl,contract,arg));return item?json(res,200,{enabled:true,item}):json(res,404,{error:'없는 증명 번호예요.'});}
-    if(kind==='account'){if(!validAddress(arg))return json(res,400,{error:'0x로 시작하는 올바른 지갑 주소를 입력하세요.'});return json(res,200,{enabled:true,address:arg,...await cachedNames(`pa:${arg.toLowerCase()}`,()=>attestationsByAttester(voucherRpcUrl,contract,arg))});}
+    if(kind==='account'){const pqArg=isPqAddress(String(arg).toLowerCase());if(!validAddress(arg)&&!pqArg)return json(res,400,{error:'올바른 지갑 주소(ieum1… 또는 0x…)를 입력하세요.'});
+      if(pqArg)arg=pqEvmAlias(String(arg).toLowerCase());return json(res,200,{enabled:true,address:arg,...await cachedNames(`pa:${arg.toLowerCase()}`,()=>attestationsByAttester(voucherRpcUrl,contract,arg))});}
     if(kind==='tx'){const action=url.searchParams.get('action'),value=String(url.searchParams.get('value')||'');
       if(action==='notarize')return json(res,200,{chainId:21004,tx:notarizeTx(contract,value)});
       if(action==='revoke')return json(res,200,{chainId:21004,tx:revokeTx(contract,value)});
@@ -968,18 +969,21 @@ async function sweepProofBatches(){
 async function resolveParty(input,label){
   const value=String(input||'').trim();if(!value)return '';
   if(validAddress(value))return value;
+  // ieum1 주소는 계약에서 보이는 별칭(0x)으로 바꿉니다(체인 v12부터 계약 호출은 ieum1 서명만).
+  if(isPqAddress(value.toLowerCase()))return pqEvmAlias(value.toLowerCase());
   const names=namesContract();
   if(names&&/\.ieum$/i.test(value)){const info=await lookupName(voucherRpcUrl,names,value);if(info.address)return info.address;throw new Error(`${label} 이름(${value})에 연결된 지갑이 없습니다.`);}
-  throw new Error(`${label} 지갑 주소(0x…) 또는 .ieum 이름이 올바르지 않습니다.`);
+  throw new Error(`${label} 지갑 주소(ieum1… 또는 0x…) 또는 .ieum 이름이 올바르지 않습니다.`);
 }
 async function escrowApi(req,res,url){
   if(req.method!=='GET')return json(res,405,{error:'GET만 지원합니다.'});
   const contract=escrowContract();if(!contract||!voucherRpcUrl)return json(res,200,{enabled:false});
-  const [kind,arg='']=url.pathname.slice(12).split('/'),p=k=>String(url.searchParams.get(k)||'').trim();
+  let [kind,arg='']=url.pathname.slice(12).split('/');const p=k=>String(url.searchParams.get(k)||'').trim();
   try{
     if(kind==='status')return json(res,200,{enabled:true,contract,chainId:21004,arbiter:defaultArbiter()||null,days:DURATION_DAYS});
     if(kind==='deal'){const deal=await getDeal(voucherRpcUrl,contract,arg);return deal?json(res,200,{enabled:true,deal}):json(res,404,{error:'없는 거래 번호예요.'});}
-    if(kind==='account'){if(!validAddress(arg))return json(res,400,{error:'0x로 시작하는 올바른 지갑 주소를 입력하세요.'});
+    if(kind==='account'){const pqArg=isPqAddress(String(arg).toLowerCase());if(!validAddress(arg)&&!pqArg)return json(res,400,{error:'올바른 지갑 주소(ieum1… 또는 0x…)를 입력하세요.'});
+      if(pqArg)arg=pqEvmAlias(String(arg).toLowerCase());
       const [list,pending]=await Promise.all([dealsOf(voucherRpcUrl,contract,arg),pendingOf(voucherRpcUrl,contract,arg)]);
       return json(res,200,{enabled:true,address:arg,pending,...list});}
     if(kind==='party')return json(res,200,{address:await resolveParty(p('value'),'판매자')});
