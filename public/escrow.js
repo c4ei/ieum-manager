@@ -28,12 +28,18 @@ let status={enabled:false},deal=null;
 
 // ---------- 지갑 ----------
 let wallet=null,pq=null,idle=null,failures=0,lockedUntil=0;
-function touch(){if(!wallet)return;clearTimeout(idle);idle=setTimeout(()=>{wallet=null;pq=null;renderWallet();},IDLE_MS);}
+function touch(){if(!wallet||wallet.ext)return;clearTimeout(idle);idle=setTimeout(()=>{wallet=null;pq=null;renderWallet();},IDLE_MS);}
+// 이음 지갑 확장(window.ieum)이 있으면 비밀번호 없이 확장 승인 창으로 서명한다. 키는 확장 밖으로 나오지 않는다.
+const hasExt=()=>Boolean(window.ieum?.isIeum);
+function useExt(address){wallet={ext:true};pq={address};renderWallet();}
+async function connectExt(msg){try{const [a]=await window.ieum.request({method:'ieum_requestAccounts'});if(a)useExt(a);}catch(e){if(msg)msg.textContent=e?.code===4001?'확장에서 연결을 거절했어요.':`확장 연결 실패: ${e?.message||e}`;}}
+const extButton=msg=>hasExt()?el('button',{type:'button',className:'ghost',textContent:'이음 지갑 확장으로 연결',onclick:()=>connectExt(msg)}):null;
+if(hasExt()){window.ieum.request({method:'ieum_accounts'}).then(([a])=>{if(a&&!wallet)useExt(a);}).catch(()=>{});window.ieum.on('accountsChanged',([a])=>{if(wallet?.ext&&!a){wallet=null;pq=null;renderWallet();}});}
 function renderWallet(){
   const box=$('wallet-box');box.replaceChildren();const saved=load(WALLET_STORE,null);
-  if(!saved?.keystore){box.append(el('p',{},'안전거래를 하려면 웹 지갑이 필요해요. ',el('a',{href:'/wallet'},'웹 지갑 만들기'),' 후 IEUM을 받아 오세요.'));refreshAll();return;}
+  if(!saved?.keystore&&!wallet){const em=el('span',{className:'muted'});box.append(el('p',{},'안전거래를 하려면 웹 지갑이 필요해요. ',el('a',{href:'/wallet'},'웹 지갑 만들기'),' 후 IEUM을 받아 오세요.'),el('div',{className:'row gap'},extButton(em)),em);refreshAll();return;}
   if(wallet){
-    box.append(el('p',{},'지갑 ',el('code',{},short(pq.address)),' · 계약에서 보이는 주소 ',el('code',{},savedAddress()),' ',el('span',{className:'muted',id:'wallet-balance'},'잔액 확인 중…'),' ',
+    box.append(el('p',{},wallet.ext?'확장 지갑 ':'지갑 ',el('code',{},short(pq.address)),' · 계약에서 보이는 주소 ',el('code',{},savedAddress()),' ',el('span',{className:'muted',id:'wallet-balance'},'잔액 확인 중…'),' ',
       el('button',{type:'button',className:'ghost small',textContent:'잠그기',onclick:()=>{wallet=null;pq=null;renderWallet();}})));
     refreshBalance();refreshAll();return;
   }
@@ -49,7 +55,7 @@ function renderWallet(){
     finally{go.disabled=false;pw.value='';}
   };
   go.onclick=open;pw.onkeydown=e=>{if(e.key==='Enter')open();};
-  box.append(el('p',{},'지갑 ',el('code',{},short(saved.pqAddress||saved.address)),' (잠김) · 거래를 만들거나 버튼을 누르려면 열어 주세요.'),el('div',{className:'row gap'},pw,go),msg);
+  box.append(el('p',{},'지갑 ',el('code',{},short(saved.pqAddress||saved.address)),' (잠김) · 거래를 만들거나 버튼을 누르려면 열어 주세요.'),el('div',{className:'row gap'},pw,go,extButton(msg)),msg);
   refreshAll();
 }
 let balanceWei=null;
@@ -72,8 +78,10 @@ async function signAndSend(tx,msgId){
   const byteFee=PQ.quoteFee(quote,PQ.ML_DSA44_SIGNATURE_HEX,BigInt(data.replace(/^0x/,'').length));
   const gasLimit=gas*12n/10n+(byteFee+gasPrice-1n)/gasPrice;
   if(own+al<value+gasLimit*gasPrice)throw new Error(value?'잔액이 부족해요. 맡길 금액과 아주 적은 수수료(IEUM)가 함께 필요해요.':'수수료로 쓸 IEUM이 부족해요.');
-  const signed=PQ.signPqEvm(pq,{to:tx.to,value,nonce,data,gasLimit,gasPrice});
-  let hash;try{hash=await provider.send('ieum_sendSignedTransaction',[JSON.parse(signed.raw)])||signed.expectedHash;}catch(e){throw new Error(`거래를 보내지 못했어요: ${e?.error?.message||e?.info?.error?.message||e?.shortMessage||'잠시 후 다시 시도해 주세요.'}`);}
+  let hash;
+  if(wallet.ext){try{hash=await window.ieum.request({method:'ieum_sendTransaction',params:[{to:tx.to,data,value:ethers.toQuantity(value)}]});}catch(e){throw new Error(e?.code===4001?'확장에서 거절했어요.':`거래를 보내지 못했어요: ${e?.message||e}`);}}
+  else{const signed=PQ.signPqEvm(pq,{to:tx.to,value:value,nonce,data,gasLimit,gasPrice});
+  try{hash=await provider.send('ieum_sendSignedTransaction',[JSON.parse(signed.raw)])||signed.expectedHash;}catch(e){throw new Error(`거래를 보내지 못했어요: ${e?.error?.message||e?.info?.error?.message||e?.shortMessage||'잠시 후 다시 시도해 주세요.'}`);}}
   say(msgId,`보냈어요. 블록에 담기길 기다리는 중… ${short(hash)}`);
   for(let i=0;i<45;i++){await new Promise(r=>setTimeout(r,2000));const receipt=await provider.send('eth_getTransactionReceipt',[hash]).catch(()=>null);
     if(receipt){if(receipt.status!=='0x1')throw new Error('거래가 실패했어요.');refreshBalance();return receipt;}}

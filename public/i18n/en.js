@@ -2474,5 +2474,15 @@ window.IEUM_I18N={
 "수수료로 쓸 IEUM이 부족해요.":"Not enough IEUM for the fee.",
 "복구 문구가 없는 예전 지갑이라 지갑 공증을 쓸 수 없어요. 아래 \"지갑 없이 무료로 공증하기\"를 쓰거나 웹 지갑을 새로 만들어 주세요.":"This is an old wallet without a recovery phrase, so it can't notarize. Use \"Notarize for free without a wallet\" below or create a new web wallet.",
 "수수료로 쓸 IEUM이 부족해요. 웹 지갑에서 첫 IEUM을 받거나 \"지갑 없이 무료로 공증하기\"를 써 주세요.":"Not enough IEUM for the fee. Get your first IEUM in the web wallet or use \"Notarize for free without a wallet\".",
-"올바른 지갑 주소(ieum{n}… 또는 {n}x…)를 입력하세요.":"Enter a valid wallet address (ieum{n}… or {n}x…)."
+"올바른 지갑 주소(ieum{n}… 또는 {n}x…)를 입력하세요.":"Enter a valid wallet address (ieum{n}… or {n}x…).",
+"확장 지갑 ⟦A⟧ · 계약에서 보이는 주소 ⟦B⟧":"Extension wallet ⟦A⟧ · address seen by contracts ⟦B⟧",
+"확장 지갑":"Extension wallet",
+"이음 지갑 확장으로 연결":"Connect with IEUM Wallet extension",
+"확장에서 연결을 거절했어요.":"The connection was rejected in the extension.",
+"확장 연결 실패: {s}":"Extension connection failed: {s}",
+"확장에서 거절했어요.":"Rejected in the extension.",
+"정책 · 확장":"Policies · Extension",
+"개인정보처리방침":"Privacy policy",
+"이용약관":"Terms of service",
+"이음 지갑 크롬 확장":"IEUM Wallet Chrome extension"
 };
