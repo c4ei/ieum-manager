@@ -1,5 +1,16 @@
 # IEUM Manager 변경 내역
 
+## 1.0.0.103 - 2026-12-30
+
+- **노드 한 줄 설치(`/install.sh`)와 "내 노드 켜기" 페이지(`/node`).**
+  - `curl -fsSL https://iem.aah.name/install.sh | sudo bash`: 최신 체인 릴리스(x86_64·64비트 ARM)를 받아 sha256을 확인하고 `/opt/ieum-node`에 두고, 전용 사용자 `ieum`으로 도는 systemd 서비스 `ieum-node`를 등록합니다. 지갑 키는 다루지 않고, 이음 메인 노드 서버(`/opt/ieum-node1~4`)에는 설치하지 않습니다. 다시 실행하면 실행 파일만 바꿉니다.
+  - `/node`: 설치 안내, 보상 주소 연결(웹 지갑 비밀번호로 브라우저 안에서 ieum1 서명 → 노드에 넣을 `reward_link.json` 명령 생성), 내 적립·담보 진행 확인. 서명 형식은 Core `reward_link.rs`와 같고 Core로 검증해 확인했습니다.
+  - 웹 지갑 묶음(`vendor/ieum-pq.js`)에 `nodeRewardLink`·`signOwnerMessage` 추가.
+- **첫 외부 노드 이벤트(기본 꺼짐).** 외부 노드 적립을 7일 받은 보상 주소 선착순 10곳에 5 IEUM. 매시간 잠긴 적립을 날짜별로 기록하고, 늘어난 적립에서 출석 적립을 뺀 날을 노드 적립일로 셉니다. `IEUM_NODE_EVENT_ENABLED`, `_DRY_RUN`(기본 1, 집계만), `_AMOUNT_WEI`, `_CAP`, `_DAYS`. 공개 `GET /api/node-event`, 관리 `GET /api/admin/node-event`. 지급은 공유 지급 지갑 nonce 예약에 포함(`db/migrate-1.0.0.103.sql`).
+- **출석 7일 연속 보너스.** 연속 7일째(14일째…)에 0.005 IEUM을 더 적립합니다(`IEUM_CHECKIN_STREAK_BONUS_WEI`, 웹 보상 하루 상한 안). 출석 페이지에 안내.
+- 전체 메뉴 묶음을 "노드 · 확장 · 정책"으로 바꾸고 "내 노드 켜기"를 추가. 개인정보처리방침·약관 페이지의 상단 위치 표시가 "Threads 이벤트"로 나오던 것을 고침.
+- 다국어 문구 40개.
+
 ## 1.0.0.102 - 2026-12-30
 
 - **개인정보처리방침(`/privacy`)·이용약관(`/terms`) 페이지 추가.** 서비스별 처리 항목·목적·보유 기간, 블록체인 공개 기록, 위탁, 파기, 이용자 권리, 이음 지갑 크롬 확장 항목을 담았습니다(영문 요약 포함). 크롬 웹스토어 등록에 필요한 방침 주소로도 씁니다.
