@@ -24,6 +24,7 @@ import {questProgress} from './lib/learn.js';
 import {communityLinks} from './lib/community.js';
 import {createTelegramBot,telegramConfig} from './lib/telegram-bot.js';
 import {threadsGiveawayConfig,planClaims,fetchReplies,findMediaId,postReply,refreshToken,replyText,REFRESH_EVERY_MS} from './lib/threads-giveaway.js';
+import {nodeEventConfig,nodeAccrualDays,pickWinners} from './lib/node-event.js';
 import {buildTransparency} from './lib/transparency.js';
 import {consumeDaily,consumeMonthly,dailyLimits,monthlyLimits,quarantineEntry} from './lib/ip-limits.js';
 import {nextPayoutNonce} from './lib/payout-nonce.js';
@@ -200,6 +201,7 @@ async function adminApi(req,res,url){
       await audit({action:'proof-payment-assigned',ip,network:input.network,txHash:input.txHash,accountId:input.accountId,result:r.status});return json(res,200,r);}
     catch(error){return json(res,error.status||500,{error:error.message});}
   }
+  if(req.method==='GET'&&url.pathname==='/api/admin/node-event')return json(res,200,await nodeEventStatus({admin:true}));
   if(url.pathname==='/api/admin/threads-giveaway'){
     if(req.method==='GET')return json(res,200,{...await threadsGiveawayStatus(),claims:(await query('SELECT media_id,username,address,status,payout_hash,replied,last_error,created_at FROM ieum_threads_claims ORDER BY id DESC LIMIT 200')).rows});
     if(req.method==='POST'){
@@ -503,6 +505,15 @@ async function guildApi(req,res,url){
 }
 
 const checkinEnabled=()=>checkinAccrualWei>0n&&Boolean(payoutWallet.ready&&voucherRpcUrl);
+// 7일 연속 출석이면 그날 적립에 보너스를 더한다(웹 보상 하루 상한 안에서만).
+const checkinStreakBonusWei=(()=>{try{const value=BigInt(process.env.IEUM_CHECKIN_STREAK_BONUS_WEI??'5000000000000000');return value>=0n&&value<=ACCRUAL_DAILY_CAP_WEI?value:0n;}catch{return 0n;}})();
+export function checkinStreak(previousDays,today){
+  // previousDays: 이 계정이 출석한 날짜(YYYY-MM-DD) 목록. 어제부터 끊기지 않은 날 수 + 오늘 1
+  const set=new Set(previousDays);let n=1,day=new Date(`${today}T00:00:00Z`);
+  for(;;){day=new Date(day.getTime()-86400_000);if(!set.has(day.toISOString().slice(0,10)))break;n++;}
+  return n;
+}
+export const checkinAmountFor=(streak,base=checkinAccrualWei,bonus=checkinStreakBonusWei)=>streak%7===0?base+bonus:base;
 
 // 지갑·출석 화면과 관리자 사고 대응 화면이 함께 쓰는 체인 계정 조회입니다.
 async function chainAccountView(address){
@@ -529,11 +540,13 @@ async function payCheckin(identity,address,ip){
     const client=await pool.connect(),id=randomUUID();let signed;
     try{
       await client.query('SELECT pg_advisory_lock($1)',[210040006]);
-      try{await client.query('INSERT INTO ieum_accrual_checkins(id,user_id,address,kst_date,amount_wei,status) VALUES($1,$2,$3,$4,$5,$6)',[id,identity,target,today,checkinAccrualWei.toString(),'paying']);}
+      const past=(await client.query("SELECT kst_date::text AS d FROM ieum_accrual_checkins WHERE user_id=$1 AND status IN ('sent','confirmed') AND kst_date>=$2::date-70 AND kst_date<$2::date",[identity,today])).rows.map(r=>r.d);
+      const streak=checkinStreak(past,today),amountWei=checkinAmountFor(streak);
+      try{await client.query('INSERT INTO ieum_accrual_checkins(id,user_id,address,kst_date,amount_wei,status) VALUES($1,$2,$3,$4,$5,$6)',[id,identity,target,today,amountWei.toString(),'paying']);}
       catch(error){if(error.code==='23505')throw new Error('오늘은 이미 출석했어요. 내일 다시 와 주세요.');throw error;}
       const todayWeb=BigInt((await client.query('SELECT coalesce(sum(amount_wei),0)::text AS total FROM ieum_accrual_checkins WHERE address=$1 AND kst_date=$2',[target,today])).rows[0].total);
       if(todayWeb>webAccrualDailyCapWei){await client.query('DELETE FROM ieum_accrual_checkins WHERE id=$1',[id]);throw new Error(`웹 보상은 주소당 하루 ${formatVoucherAmount(webAccrualDailyCapWei)} IEUM까지예요. 내일 다시 와 주세요.`);}
-      signed=await payoutWallet.sign({kind:'accrual',to:target,value:checkinAccrualWei,nonce:await nextPayoutNonce(client,payoutRpc,payoutWallet),rpcCall:payoutRpc});
+      signed=await payoutWallet.sign({kind:'accrual',to:target,value:amountWei,nonce:await nextPayoutNonce(client,payoutRpc,payoutWallet),rpcCall:payoutRpc});
       await client.query('UPDATE ieum_accrual_checkins SET payout_nonce=$2,payout_raw_tx=$3,payout_hash=$4,payout_from=$5,updated_at=now() WHERE id=$1',[id,signed.nonce,signed.raw,signed.hash,payoutWallet.nonceScope]);
       try{await payoutWallet.submit(payoutRpc,signed.raw);}
       catch(error){
@@ -541,8 +554,9 @@ async function payCheckin(identity,address,ip){
         await client.query('DELETE FROM ieum_accrual_checkins WHERE id=$1',[id]);throw new Error(`체인이 적립을 거절했습니다: ${error.message}`);
       }
       await client.query("UPDATE ieum_accrual_checkins SET status='sent',updated_at=now() WHERE id=$1",[id]);
-      await audit({action:'accrual-checkin-sent',ip,userId:identity,address:target,txHash:signed.hash,nonce:signed.nonce});
-      return {ok:true,date:today,amount:formatVoucherAmount(checkinAccrualWei),txHash:signed.hash,explorerUrl:`${voucherExplorerUrl}${signed.hash}`,message:`${formatVoucherAmount(checkinAccrualWei)} IEUM이 잠긴 적립으로 들어갑니다. 1~2블록 뒤 진행 막대에 반영돼요.`};
+      await audit({action:'accrual-checkin-sent',ip,userId:identity,address:target,txHash:signed.hash,nonce:signed.nonce,streak});
+      const bonusNote=amountWei>checkinAccrualWei?` 연속 ${streak}일 출석 보너스 포함이에요.`:` 연속 ${streak}일째예요.`;
+      return {ok:true,date:today,streak,amount:formatVoucherAmount(amountWei),txHash:signed.hash,explorerUrl:`${voucherExplorerUrl}${signed.hash}`,message:`${formatVoucherAmount(amountWei)} IEUM이 잠긴 적립으로 들어갑니다.${bonusNote} 1~2블록 뒤 진행 막대에 반영돼요.`};
     }finally{await client.query('SELECT pg_advisory_unlock($1)',[210040006]).catch(()=>{});client.release();}
   };
   const payout=voucherPayout.then(run,run);voucherPayout=payout.catch(()=>{});return payout;
@@ -1130,6 +1144,76 @@ async function runThreadsGiveaway(){
   }catch(error){threadsState.lastError=String(error.message).slice(0,300);}
   finally{threadsState.busy=false;}
 }
+// ---------- 첫 외부 노드 이벤트 ----------
+const nodeEventCfg=nodeEventConfig();
+const nodeEventState={busy:false,lastRunAt:null,lastError:null,candidates:0};
+async function snapshotNodeAccruals(){
+  const overview=(await rpc(voucherRpcUrl,'ieum_accrualOverview',[])).result;
+  const today=kstDate();
+  for(const row of (overview?.top||[]).slice(0,200)){
+    const address=String(row.address||'').toLowerCase();if(!isPayoutRecipient(address))continue;
+    await query(`INSERT INTO ieum_node_event_snapshots(address,kst_date,locked_wei) VALUES($1,$2,$3)
+      ON CONFLICT(address,kst_date) DO UPDATE SET locked_wei=greatest(ieum_node_event_snapshots.locked_wei,EXCLUDED.locked_wei),updated_at=now()`,[address,today,String(row.amount)]);
+  }
+}
+async function nodeEventCandidates(){
+  const rows=(await query(`SELECT s.address,s.kst_date::text AS day,s.locked_wei::text AS locked,
+      coalesce((SELECT sum(c.amount_wei) FROM ieum_accrual_checkins c WHERE c.address=s.address AND c.kst_date=s.kst_date AND c.status IN ('sent','confirmed')),0)::text AS web,
+      EXISTS(SELECT 1 FROM ieum_node_event_claims x WHERE x.address=s.address) AS claimed
+    FROM ieum_node_event_snapshots s WHERE s.kst_date>=current_date-90 ORDER BY s.address,s.kst_date`)).rows;
+  const by=new Map();
+  for(const r of rows){if(!by.has(r.address))by.set(r.address,{address:r.address,claimed:r.claimed,rows:[]});by.get(r.address).rows.push({day:r.day,locked:BigInt(r.locked),web:BigInt(r.web)});}
+  return [...by.values()].map(c=>({address:c.address,claimed:c.claimed,days:nodeAccrualDays(c.rows)}));
+}
+const NODE_EVENT_ACTIVE="SELECT count(*)::int n FROM ieum_node_event_claims WHERE status IN ('paying','sent','confirmed','uncertain')";
+async function payNodeEvent(winner){
+  const run=async()=>{
+    const client=await pool.connect();let signed;
+    try{
+      await client.query('SELECT pg_advisory_lock($1)',[210040006]);
+      if(Number((await client.query(NODE_EVENT_ACTIVE)).rows[0].n)>=nodeEventCfg.cap)return null;
+      try{await client.query("INSERT INTO ieum_node_event_claims(address,amount_wei,node_days,status) VALUES($1,$2,$3,'paying')",[winner.address,nodeEventCfg.amountWei.toString(),winner.days]);}
+      catch(error){if(error.code==='23505')return null;throw error;}
+      const freeze=await rpc(voucherRpcUrl,'ieum_freezeStatus',[winner.address]).then(r=>r.result).catch(()=>null);
+      if(freeze?.frozen){await client.query("UPDATE ieum_node_event_claims SET status='rejected',last_error='frozen',updated_at=now() WHERE address=$1",[winner.address]);return null;}
+      const nonceNext=await nextPayoutNonce(client,payoutRpc,payoutWallet);
+      signed=await payoutWallet.sign({to:winner.address,value:nodeEventCfg.amountWei,nonce:nonceNext,rpcCall:payoutRpc});
+      await client.query('UPDATE ieum_node_event_claims SET payout_nonce=$2,payout_raw_tx=$3,payout_hash=$4,payout_from=$5,updated_at=now() WHERE address=$1',[winner.address,nonceNext,signed.raw,signed.expectedHash,payoutWallet.nonceScope]);
+      let returned;
+      try{returned=await payoutWallet.submit(payoutRpc,signed.raw);}
+      catch(error){
+        await client.query('UPDATE ieum_node_event_claims SET status=$2,last_error=$3,updated_at=now() WHERE address=$1',[winner.address,uncertainSend(error)?'uncertain':'failed',String(error.message).slice(0,500)]);return null;
+      }
+      if(!isPayoutHash(returned,signed.raw,signed.expectedHash)){await client.query("UPDATE ieum_node_event_claims SET status='uncertain',last_error='hash mismatch',updated_at=now() WHERE address=$1",[winner.address]);return null;}
+      await client.query("UPDATE ieum_node_event_claims SET status='sent',updated_at=now() WHERE address=$1",[winner.address]);
+      await audit({action:'node-event-sent',address:winner.address,days:winner.days,txHash:signed.expectedHash});
+      return {txHash:signed.expectedHash};
+    }finally{await client.query('SELECT pg_advisory_unlock($1)',[210040006]).catch(()=>{});client.release();}
+  };
+  const payout=voucherPayout.then(run,run);voucherPayout=payout.catch(()=>{});return payout;
+}
+async function runNodeEvent(){
+  if(!nodeEventCfg.enabled||nodeEventState.busy||!voucherRpcUrl)return;
+  nodeEventState.busy=true;
+  try{
+    await snapshotNodeAccruals();
+    const candidates=await nodeEventCandidates();nodeEventState.candidates=candidates.filter(c=>c.days>0).length;
+    const paid=Number((await query(NODE_EVENT_ACTIVE)).rows[0].n);
+    const exclude=new Set([payoutWallet.address,FOUNDATION_ADDRESS].filter(Boolean).map(a=>String(a).toLowerCase()));
+    const winners=pickWinners(candidates,{requiredDays:nodeEventCfg.requiredDays,cap:nodeEventCfg.cap,paid,exclude});
+    if(!nodeEventCfg.dryRun&&nodeEventCfg.amountWei>0n&&payoutWallet.ready)for(const w of winners)await payNodeEvent(w);
+    nodeEventState.lastError=null;
+  }catch(error){nodeEventState.lastError=String(error.message||error).slice(0,300);}
+  finally{nodeEventState.lastRunAt=new Date().toISOString();nodeEventState.busy=false;}
+}
+async function nodeEventStatus({admin=false}={}){
+  const paid=Number((await query(NODE_EVENT_ACTIVE).catch(()=>({rows:[{n:0}]}))).rows[0].n);
+  const base={enabled:nodeEventCfg.enabled,amount:formatVoucherAmount(nodeEventCfg.amountWei),cap:nodeEventCfg.cap,requiredDays:nodeEventCfg.requiredDays,paid,remaining:Math.max(0,nodeEventCfg.cap-paid),candidates:nodeEventState.candidates};
+  if(!admin)return base;
+  const claims=(await query('SELECT address,node_days,status,payout_hash,last_error,created_at FROM ieum_node_event_claims ORDER BY created_at DESC LIMIT 100').catch(()=>({rows:[]}))).rows;
+  const ranking=(await nodeEventCandidates().catch(()=>[])).filter(c=>c.days>0).sort((a,b)=>b.days-a.days).slice(0,50);
+  return {...base,dryRun:nodeEventCfg.dryRun,ready:Boolean(payoutWallet.ready),state:nodeEventState,claims,ranking};
+}
 async function threadsGiveawayStatus(){
   const events=(await query(`SELECT e.media_id,e.label,e.enabled,e.cap,e.permalink,e.last_checked_at,e.last_error,
     count(c.id) FILTER (WHERE c.status='sent')::int sent,count(c.id)::int claims
@@ -1334,7 +1418,7 @@ async function publicRpc(req,res){
 
 async function rewardApi(req,res,url){
   if(!sameOrigin(req))return json(res,403,{error:'허용되지 않은 Origin입니다.'});
-  if(req.method==='GET'&&url.pathname==='/api/rewards/accrual'){const address=normalizeRecipient(url.searchParams.get('address'));if(!isPayoutRecipient(address))return json(res,400,{error:'0x 또는 ieum1로 시작하는 올바른 지갑 주소를 입력하세요.'});return json(res,200,{...await chainAccountView(address),checkin:{enabled:checkinEnabled(),amount:formatVoucherAmount(checkinAccrualWei),webDailyCap:formatVoucherAmount(webAccrualDailyCapWei)}});}
+  if(req.method==='GET'&&url.pathname==='/api/rewards/accrual'){const address=normalizeRecipient(url.searchParams.get('address'));if(!isPayoutRecipient(address))return json(res,400,{error:'0x 또는 ieum1로 시작하는 올바른 지갑 주소를 입력하세요.'});return json(res,200,{...await chainAccountView(address),checkin:{enabled:checkinEnabled(),amount:formatVoucherAmount(checkinAccrualWei),streakBonus:formatVoucherAmount(checkinStreakBonusWei),webDailyCap:formatVoucherAmount(webAccrualDailyCapWei)}});}
   const user=aahUser(req);if(!user)return json(res,401,{error:'AAH 로그인이 필요합니다.'});
   if(req.method==='GET'&&url.pathname==='/api/rewards/checkin/me'){const identity=String(user.email||user.username||user.sub);await confirmCheckins(identity);const rows=(await query('SELECT kst_date::text,address,amount_wei::text,status,payout_hash,created_at FROM ieum_accrual_checkins WHERE user_id=$1 ORDER BY kst_date DESC LIMIT 30',[identity])).rows;return json(res,200,{today:kstDate(),items:rows.map(row=>({date:row.kst_date,address:row.address,amount:formatVoucherAmount(row.amount_wei),status:row.status,txHash:row.payout_hash,createdAt:row.created_at}))});}
   if(req.method==='POST'&&url.pathname==='/api/rewards/checkin'){const input=await readJson(req);return json(res,200,await payCheckin(String(user.email||user.username||user.sub),String(input.address||'').trim(),requestIp(req)));}
@@ -1569,7 +1653,7 @@ async function snapshot() {
   return cache.pending;
 }
 
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.xml':'application/xml; charset=utf-8','.txt':'text/plain; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon','.ttf':'font/ttf'};
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.xml':'application/xml; charset=utf-8','.txt':'text/plain; charset=utf-8','.sh':'text/plain; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon','.ttf':'font/ttf'};
 export const server=http.createServer((req,res)=>handleRequest(req,res).catch(error=>{
   // 요청 하나의 예기치 못한 오류로 Manager 전체가 죽지 않게 막습니다.
   console.error(`요청 처리 오류 ${req.method} ${String(req.url).slice(0,200)}: ${error?.stack||error}`);
@@ -1597,6 +1681,7 @@ async function handleRequest(req,res){
   if(url.pathname.startsWith('/go/')){const to=goRedirect(url.pathname,url.searchParams);res.writeHead(to?302:404,{...(to?{location:to,'cache-control':'no-store'}:{'content-type':'text/plain; charset=utf-8'}),'x-robots-tag':'noindex, nofollow'});return res.end(to?'':'not found');}
   if(url.pathname==='/api/quantum/check')return await quantumApi(req,res,url);
   if(url.pathname.startsWith('/api/quantum/audit/'))return await quantumAuditApi(req,res,url);
+  if(req.method==='GET'&&url.pathname==='/api/node-event')return json(res,200,await nodeEventStatus());
   if(req.method==='GET'&&url.pathname==='/api/threads-giveaway'){const st=await threadsGiveawayStatus();
     // 최근 지급: Threads 이름은 공개하지 않고 받은 주소와 거래만 보여 줍니다.
     const recent=(await query("SELECT address,payout_hash,updated_at FROM ieum_threads_claims WHERE status='sent' AND payout_hash IS NOT NULL ORDER BY updated_at DESC LIMIT 20")).rows.map(r=>({address:r.address,txHash:r.payout_hash,at:r.updated_at}));
@@ -1641,7 +1726,7 @@ async function handleRequest(req,res){
   }
   const pathname = new URL(req.url, 'http://localhost').pathname;
   const detailRoutes=new Set(['/nodes','/validators','/accounts','/transactions','/explorer']);const entityRoute=/^\/(?:tx|address|block)\/[^/]+$/;const adminRoutes=/^\/admin(?:\/dashboard|\/rpc|\/waf|\/blocked|\/audit|\/peers|\/rewards)?$/;
-  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/admin/funnel'?'funnel-admin.html':pathname==='/admin/reviews'?'reviews-admin.html':pathname==='/aah'?'aah-migration.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/join'?'join.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/dev'?'dev.html':pathname==='/dev/quickstart'?'quickstart.html':pathname==='/quantum'?'quantum.html':pathname==='/en/quantum'?'en-quantum.html':pathname==='/ja/quantum'?'ja-quantum.html':pathname==='/zh/quantum'?'zh-quantum.html':pathname==='/ja/quantum/check'?'ja-quantum-check.html':pathname==='/zh/quantum/check'?'zh-quantum-check.html':pathname==='/quantum/check'?'quantum-check.html':pathname==='/quantum/audit'?'quantum-audit.html':pathname==='/event/threads'?'event-threads.html':pathname==='/privacy'?'privacy.html':pathname==='/terms'?'terms.html':pathname==='/en/quantum/check'?'en-quantum-check.html':pathname==='/proof/api'?'proof-api.html':pathname==='/proof/cert'?'proof-cert.html':pathname==='/contracts'?'contracts.html':pathname==='/contracts/templates'?'contract-templates.html':pathname==='/contracts/sample'?'contract-sample.html':/^\/contracts\/templates\/[a-z-]{2,30}$/.test(pathname)?`contract-template-${pathname.split('/').pop()}.html`:/^\/sign\/[A-Za-z0-9_-]{43}$/.test(pathname)?'sign.html':/^\/contract\/[A-Za-z0-9_-]{16}$/.test(pathname)?'contract-cert.html':pathname==='/vault'?'vault.html':/^\/vault\/[A-Za-z0-9_-]{16}$/.test(pathname)?'vault-cert.html':pathname==='/proof'||/^\/proof\/0x[0-9a-fA-F]{64}$/.test(pathname)?'proof.html':pathname==='/escrow'||/^\/escrow\/[1-9]\d{0,9}$/.test(pathname)?'escrow.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
+  const requested = pathname === '/' ? 'index.html' : pathname==='/admin/peers'?'peers.html':pathname==='/admin/incidents'?'incidents-admin.html':pathname==='/admin/funnel'?'funnel-admin.html':pathname==='/admin/reviews'?'reviews-admin.html':pathname==='/aah'?'aah-migration.html':pathname==='/checkin'?'checkin.html':pathname==='/names'?'names.html':pathname==='/learn'?'learn.html':pathname==='/join'?'join.html':pathname==='/wallet'?'wallet.html':pathname==='/transparency'?'transparency.html':pathname==='/dev'?'dev.html':pathname==='/dev/quickstart'?'quickstart.html':pathname==='/quantum'?'quantum.html':pathname==='/en/quantum'?'en-quantum.html':pathname==='/ja/quantum'?'ja-quantum.html':pathname==='/zh/quantum'?'zh-quantum.html':pathname==='/ja/quantum/check'?'ja-quantum-check.html':pathname==='/zh/quantum/check'?'zh-quantum-check.html':pathname==='/quantum/check'?'quantum-check.html':pathname==='/quantum/audit'?'quantum-audit.html':pathname==='/event/threads'?'event-threads.html':pathname==='/node'?'node.html':pathname==='/privacy'?'privacy.html':pathname==='/terms'?'terms.html':pathname==='/en/quantum/check'?'en-quantum-check.html':pathname==='/proof/api'?'proof-api.html':pathname==='/proof/cert'?'proof-cert.html':pathname==='/contracts'?'contracts.html':pathname==='/contracts/templates'?'contract-templates.html':pathname==='/contracts/sample'?'contract-sample.html':/^\/contracts\/templates\/[a-z-]{2,30}$/.test(pathname)?`contract-template-${pathname.split('/').pop()}.html`:/^\/sign\/[A-Za-z0-9_-]{43}$/.test(pathname)?'sign.html':/^\/contract\/[A-Za-z0-9_-]{16}$/.test(pathname)?'contract-cert.html':pathname==='/vault'?'vault.html':/^\/vault\/[A-Za-z0-9_-]{16}$/.test(pathname)?'vault-cert.html':pathname==='/proof'||/^\/proof\/0x[0-9a-fA-F]{64}$/.test(pathname)?'proof.html':pathname==='/escrow'||/^\/escrow\/[1-9]\d{0,9}$/.test(pathname)?'escrow.html':pathname==='/admin/vouchers'?'vouchers-admin.html':pathname==='/admin/trial-campaigns'?'trial-campaigns-admin.html':pathname==='/admin/trial-audience'?'trial-audience-admin.html':pathname==='/trial/verify'?'trial-verify.html':/^\/voucher\/[2-9A-HJ-NP-Z]{10}$/.test(pathname)?'voucher.html':/^\/trial\/[A-F0-9]{12}$/.test(pathname)?'trial.html':detailRoutes.has(pathname)||entityRoute.test(pathname)?'detail.html':adminRoutes.test(pathname)?'admin.html':pathname.replace(/^\//, '');
   const safe=normalize(requested).replace(/^(\.\.(\/|\\|$))+/,''); const path=join(root,'public',safe);
   try{let body=await readFile(path);const contentType=mime[extname(path)]||'application/octet-stream';if(contentType.startsWith('text/html')&&/^\/trial\/[A-F0-9]{12}$/.test(pathname)){const campaign=(await query('SELECT * FROM ieum_trial_campaigns WHERE public_id=$1',[pathname.slice(-12)])).rows[0];let html=body.toString('utf8'),metadata=campaign?trialMetadata(campaign):'<meta name="robots" content="noindex,nofollow">';html=html.replace('</head>',`${metadata}</head>`);if(campaign)html=html.replace('<title>IEUM 첫 체험</title>',`<title>${escapeMeta(campaign.name)} · ${escapeMeta(formatVoucherAmount(campaign.reward_wei))} IEUM 첫 체험</title>`);body=Buffer.from(html);}if(/^\/(privacy|terms)(\.html)?$/.test(pathname))body=Buffer.from(legalPage(body.toString('utf8')));if(seoMeta&&contentType.startsWith('text/html')&&!pathname.startsWith('/admin'))body=Buffer.from(injectVerification(body.toString('utf8'),seoMeta));if(/^\/(?:(en|ja|zh)\/)?quantum\/check$/.test(pathname)&&url.searchParams.get('r'))body=Buffer.from(shareMeta(body.toString('utf8'),pathname.match(/^\/(en|ja|zh)\//)?.[1]||'ko',url.searchParams.get('r')));if(contentType.startsWith('text/html')&&pathname.startsWith('/admin/')){let html=body.toString('utf8');if(!html.includes('/admin-nav.css'))html=html.replace('</head>','<link rel="stylesheet" href="/admin-nav.css?v=10014"></head>');if(!html.includes('/admin-nav.js'))html=html.replace('</body>','<script src="/admin-nav.js?v=10068"></script></body>');body=Buffer.from(html);}res.writeHead(200,{'content-type':contentType,'cache-control':'public, max-age=300'});res.end(body);}
   catch{res.writeHead(404);res.end('Not found');}
@@ -1657,7 +1742,7 @@ export const purgeIpUsage=query=>Promise.all([query("DELETE FROM ieum_ip_daily_u
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   // 1.0.0.19 테이블이 없으면 상품권·체험 지급의 nonce 예약 쿼리도 실패하므로 시작할 때 멱등 마이그레이션을 적용합니다.
   // 1.0.0.46은 19·28이 만든 테이블에 열을 더하므로 순서대로 적용합니다. 하나가 실패해도 다음 것을 시도합니다.
-  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74','1.0.0.78','1.0.0.79','1.0.0.82','1.0.0.93','1.0.0.95','1.0.0.96','1.0.0.97','1.0.0.98']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
+  (async()=>{for(const version of ['1.0.0.19','1.0.0.27','1.0.0.28','1.0.0.46','1.0.0.54','1.0.0.55','1.0.0.58','1.0.0.59','1.0.0.61','1.0.0.64','1.0.0.65','1.0.0.67','1.0.0.68','1.0.0.74','1.0.0.78','1.0.0.79','1.0.0.82','1.0.0.93','1.0.0.95','1.0.0.96','1.0.0.97','1.0.0.98','1.0.0.103']){try{await query(await readFile(join(root,`db/migrate-${version}.sql`),'utf8'));console.log(`DB ${version} 스키마 확인 완료`);}catch(error){console.error(`DB ${version} 스키마 적용 실패: ${error.message}`);}}})();
   server.listen(port,host,()=>console.log(`IEUM Manager listening on http://${host}:${port}`));
   setInterval(sweepProofBatches,5000).unref();
   setInterval(scanProofPayments,30_000).unref();
@@ -1667,6 +1752,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   setInterval(()=>purgeIpUsage(query).catch(()=>{}),3600_000).unref();
   setInterval(runQuantumWatch,10_000).unref();
   setInterval(runThreadsGiveaway,threadsCfg.pollMs).unref();
+  setInterval(runNodeEvent,nodeEventCfg.pollMs).unref();setTimeout(runNodeEvent,60_000).unref();
   setInterval(()=>purgeWatchEvents(query).catch(()=>{}),3600_000).unref();
   // 토큰이 없으면 봇은 켜지지 않는다. 롱폴링이라 웹 경로를 따로 열지 않는다.
   createTelegramBot({cfg:telegramConfig(),snapshot,query}).start();

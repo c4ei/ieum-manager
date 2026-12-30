@@ -7,7 +7,7 @@ function loginHint(target,message){needLogin=true;const p=document.createElement
 const remember=v=>{try{localStorage.setItem('ieum-checkin-address',v);}catch{}};
 try{$('address').value=localStorage.getItem('ieum-checkin-address')||localStorage.getItem('ieum.learn.address')||'';}catch{}
 async function showStatus(){const address=$('address').value.trim();if(!valid(address)){$('message').textContent='0x(42자리) 또는 ieum1로 시작하는 주소를 넣어 주세요.';return;}remember(address);
-  const d=await api(`/api/rewards/accrual?address=${address}`);$('amount').textContent=d.checkin.amount;$('web-cap').textContent=d.checkin.webDailyCap;$('checkin').disabled=!d.checkin.enabled;$('status').hidden=false;
+  const d=await api(`/api/rewards/accrual?address=${address}`);$('amount').textContent=d.checkin.amount;$('web-cap').textContent=d.checkin.webDailyCap;if(d.checkin.streakBonus&&$('streak-bonus'))$('streak-bonus').textContent=d.checkin.streakBonus;$('checkin').disabled=!d.checkin.enabled;$('status').hidden=false;
   if(!d.accrual){$('freeze').textContent='체인 적립 정보를 불러오지 못했어요.';return;}const a=d.accrual;
   const pct=a.percent>0&&a.percent<0.01?'0.01% 미만':`${a.percent}%`;$('bar').style.width=a.percent>0?`max(4px, ${Math.min(a.percent,100)}%)`:'0';$('bond').textContent=`${a.bond} / ${a.required} IEUM (${pct})`;$('remaining').textContent=`${a.remaining} IEUM`;$('today').textContent=`${a.todayUsed} / ${a.dailyCap}`;$('days').textContent=a.bonded?'완료':`${a.minimumDays}일`;
   $('freeze').innerHTML=d.freeze?.frozen?'<span class="frozen">이 주소는 보안 사고로 동결되어 있어요.</span>':a.bonded?'<span class="ok">담보를 모두 채웠어요. 노드를 이 주소로 연결하면 보상을 받아요.</span>':`잠긴 적립 ${esc(a.locked)} IEUM 포함`;}
