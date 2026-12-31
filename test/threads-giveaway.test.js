@@ -81,7 +81,7 @@ test('Threads 이벤트 현황 페이지: 경로·공개 API(이름 비공개)·
   assert.match(html,/개인키·비밀번호·시드/);assert.match(html,/<script src="\/i18n\.js\?v=\d+"><\/script>/);
   assert.ok(!/innerHTML/.test(js));
 });
-test('Threads 이벤트 현황 페이지: 게시물이 여럿이면 합계, 버튼은 링크 있는 참여 글', async()=>{
+test('Threads 이벤트 현황 페이지: 게시물이 여럿이면 합계, 버튼은 상한이 가장 큰 원글', async()=>{
   const js=await readFile(new URL('../public/event-threads.js',import.meta.url),'utf8');
-  assert.match(js,/evs\.find\(e=>e\.permalink\)/);assert.match(js,/reduce\(\(a,e\)=>a\+Number\(e\.sent/);
+  assert.match(js,/evs\.filter\(e=>e\.permalink\)\.sort/);assert.match(js,/reduce\(\(a,e\)=>a\+Number\(e\.sent/);
 });

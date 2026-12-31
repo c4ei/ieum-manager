@@ -34,7 +34,7 @@ esac
 BASE="https://github.com/$REPO/releases/latest/download"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 say "실행 파일 받기: $ASSET"
-curl -fsSL --retry 3 -o "$TMP/ieum-chain" "$BASE/$ASSET" || die "내려받기 실패. ARM용 파일은 체인 1.0.39.0부터 있어요."
+curl -fsSL --retry 3 -o "$TMP/ieum-chain" "$BASE/$ASSET" || die "내려받기 실패. ARM용 파일은 체인 1.0.40.0부터 있어요."
 curl -fsSL --retry 3 -o "$TMP/ieum-chain.sha256" "$BASE/$ASSET.sha256" || die "체크섬 파일을 받지 못했어요."
 want="$(awk '{print $1}' "$TMP/ieum-chain.sha256")"; got="$(sha256sum "$TMP/ieum-chain" | awk '{print $1}')"
 [ -n "$want" ] && [ "$want" = "$got" ] || die "sha256이 맞지 않아요(받은 파일 $got). 설치를 멈춥니다."

@@ -8,7 +8,7 @@ async function load(){
   try{
     const r=await fetch('/api/threads-giveaway',{cache:'no-store'});const d=await r.json();
     // 이벤트 게시물이 여럿이면(참여 글 + 오기입 구제용 글) 합계로 보여 주고, 버튼은 링크가 있는 참여 글로.
-    const evs=d.events||[],main=evs.find(e=>e.permalink)||evs[0];
+    const evs=d.events||[],main=evs.filter(e=>e.permalink).sort((a,b)=>b.cap-a.cap)[0]||evs[0];// 지급 대상 원글(상한이 가장 큰 글)로 안내
     const sent=evs.reduce((a,e)=>a+Number(e.sent||0),0),remaining=evs.reduce((a,e)=>a+Number(e.remaining||0),0);
     $('ev-amount').textContent=d.amount||'-';
     $('ev-sent').textContent=sent;
