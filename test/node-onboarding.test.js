@@ -93,3 +93,9 @@ test('설치 스크립트: 문법, sha256 확인, 메인 노드 서버 거부, A
   assert.match(server,/pathname==='\/node'\?'node\.html'/);
   assert.match(server,/'1\.0\.0\.98','1\.0\.0\.103'\]/);
 });
+
+test('Threads 이벤트 페이지는 상한이 가장 큰 원글로 안내', async()=>{
+  const js=await pub('event-threads.js');
+  assert.match(js,/filter\(e=>e\.permalink\)\.sort\(\(a,b\)=>b\.cap-a\.cap\)\[0\]/);
+  assert.match(await pub('install.sh'),/체인 1\.0\.40\.0부터/);
+});
